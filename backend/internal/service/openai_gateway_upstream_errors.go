@@ -1052,6 +1052,6 @@ func (s *OpenAIGatewayService) handleCompatErrorResponse(
 	}
 
 	SetUpstreamRateLimitRetryAfter(c, resp.StatusCode, resp.Header, body, s.cfg)
-	writeError(c, resp.StatusCode, errType, PublicUpstreamMessage(upstreamMsg))
+	writeError(c, clientStatus, errType, PublicUpstreamMessage(upstreamMsg))
 	return nil, fmt.Errorf("upstream error: %d %s", resp.StatusCode, upstreamMsg)
 }

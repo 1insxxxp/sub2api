@@ -323,9 +323,8 @@ func TestResponsesStreamCommittedFailureKeepsOpsPayload(t *testing.T) {
 		"ops must keep the original upstream message for diagnostics")
 }
 
-// TestResponsesStreamCommittedFailurePassthroughBodyKeepsUpstreamMessage 证明显式
-// passthrough_body=true 的规则不会改写文案（管理员要求透传原文）。
-func TestResponsesStreamCommittedFailurePassthroughBodyKeepsUpstreamMessage(t *testing.T) {
+// Passthrough rules cannot disable the public error privacy filter.
+func TestResponsesStreamCommittedFailurePassthroughBodyRedactsUpstreamDetails(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	stream := committedStreamPrefix() + "event: response.failed\n" + "data: " + internalHintErrorPayload(2) + "\n\n"
 
@@ -335,13 +334,14 @@ func TestResponsesStreamCommittedFailurePassthroughBodyKeepsUpstreamMessage(t *t
 	require.Error(t, err)
 	require.Equal(t, http.StatusOK, rec.Code)
 	terminal := findSSEDataPayload(t, rec.Body.String(), "response.failed")
-	require.Equal(t, streamFailedInternalHint+": vendor A aborted, request_id: "+streamFailedRequestID,
-		terminal.Get("response.error.message").String())
+	message := terminal.Get("response.error.message").String()
+	require.NotEmpty(t, message)
+	require.NotContains(t, message, streamFailedInternalHint)
+	require.NotContains(t, message, streamFailedRequestID)
+	require.NotContains(t, message, streamFailedCustomMessage)
 }
 
-// TestResponsesStreamFailedAfterOutputWithoutRuleKeepsUpstreamMessage 证明零行为变化：
-// 没有绑定规则时不改写任何字节（本 PR 只补“规则已配置却失效”的缺口，不改变默认策略）。
-func TestResponsesStreamFailedAfterOutputWithoutRuleKeepsUpstreamMessage(t *testing.T) {
+func TestResponsesStreamFailedAfterOutputWithoutRuleRedactsUpstreamDetails(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	for _, tt := range []struct {
@@ -357,10 +357,12 @@ func TestResponsesStreamFailedAfterOutputWithoutRuleKeepsUpstreamMessage(t *test
 			rec, _, err := runStreamScenario(t, stream, tt.account, tt.passthrough, nil)
 			require.Error(t, err)
 			require.Equal(t, http.StatusOK, rec.Code)
-			// 既有默认策略就是把上游文案写给客户端；本 PR 不改变它。
 			terminal := findSSEDataPayload(t, rec.Body.String(), "response.failed")
-			require.Equal(t, streamFailedInternalHint+": vendor A aborted, request_id: "+streamFailedRequestID,
-				terminal.Get("response.error.message").String(), "without a rule the frame must stay byte-identical")
+			message := terminal.Get("response.error.message").String()
+			require.NotEmpty(t, message)
+			require.NotContains(t, message, streamFailedInternalHint)
+			require.NotContains(t, message, streamFailedRequestID)
+			require.NotContains(t, message, streamFailedCustomMessage)
 		})
 	}
 }

@@ -1833,7 +1833,7 @@ func (s *GatewayService) getAvailableModels(ctx context.Context, groupID *int64,
 
 	models := availableModelsForAccounts(accounts, platform)
 	if useCache && s.modelsListCache != nil {
-		s.modelsListCache.Set(cacheKey, cloneStringSlice(models), s.modelsListCacheTTL)
+		s.modelsListCache.Set(cacheKey, modelsListCacheEntry{models: cloneStringSlice(models), shared: shared}, s.modelsListCacheTTL)
 		modelsListCacheStoreTotal.Add(1)
 	}
 	return cloneStringSlice(models)

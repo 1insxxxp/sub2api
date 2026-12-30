@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/stretchr/testify/require"
 )
 
@@ -78,6 +79,20 @@ func TestImageTaskServiceLifecycleAndOwnership(t *testing.T) {
 	require.Equal(t, "https://example.test/image.png", completed.ImageURL)
 	require.JSONEq(t, string(result), string(completed.Result))
 	require.NotNil(t, completed.CompletedAt)
+}
+
+func TestProvideImageTaskServiceResultTTL(t *testing.T) {
+	store := &imageTaskMemoryStore{}
+	require.Equal(t, defaultImageTaskTTL, ProvideImageTaskService(store, nil, nil).resultTTL)
+	for _, enabled := range []bool{false, true} {
+		cfg := &config.Config{ImageTaskResultTTLSeconds: 420, ImageStorage: config.ImageStorageConfig{
+			Enabled: enabled, Bucket: "test", AccessKeyID: "test", SecretAccessKey: "test",
+		}}
+		svc := ProvideImageTaskService(store, nil, cfg)
+		require.Equal(t, enabled, svc.enabled)
+		require.Equal(t, 7*time.Minute, svc.resultTTL)
+		require.Equal(t, defaultImageTaskTTL, svc.ttl)
+	}
 }
 
 func TestImageTaskServiceConfiguredResultTTLIsUsedForTerminalRetention(t *testing.T) {

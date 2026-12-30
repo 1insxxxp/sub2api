@@ -17,13 +17,13 @@ import (
 	"github.com/tidwall/sjson"
 )
 
-type chatReasoningPolicyUpstream struct {
+type openAIChatReasoningPolicyUpstream struct {
 	service.HTTPUpstream
 	bodies [][]byte
 	paths  []string
 }
 
-func (upstream *chatReasoningPolicyUpstream) Do(request *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+func (upstream *openAIChatReasoningPolicyUpstream) Do(request *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
 	body, err := io.ReadAll(request.Body)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func TestChatCompletionsReasoningPolicyForwardedBoundary(t *testing.T) {
 					apiKey.Group.Platform = service.PlatformOpenAI
 				}
 				require.True(t, openAICompatibleTextTargetAllowed(ginContext, apiKey, model))
-				upstream := &chatReasoningPolicyUpstream{}
+				upstream := &openAIChatReasoningPolicyUpstream{}
 				cfg := &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{AllowInsecureHTTP: true}}}
 				gateway := service.NewOpenAIGatewayService(nil, nil, nil, nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil, upstream, nil, nil, nil, nil, nil, nil, nil, nil)
 				account := &service.Account{ID: 101, Platform: platform, Type: service.AccountTypeAPIKey, Credentials: map[string]any{
@@ -231,7 +231,7 @@ func TestCNReasoningPolicyOriginalModelRewrites(t *testing.T) {
 						require.Equal(t, "medium", gjson.GetBytes(got, field).String())
 						require.Equal(t, "deepseek-flash", gjson.GetBytes(got, "model").String())
 						if endpoint == "chat" {
-							upstream := &chatReasoningPolicyUpstream{}
+							upstream := &openAIChatReasoningPolicyUpstream{}
 							cfg := &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{AllowInsecureHTTP: true}}}
 							gateway := service.NewOpenAIGatewayService(nil, nil, nil, nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil, upstream, nil, nil, nil, nil, nil, nil, nil, nil)
 							account := &service.Account{ID: 101, Platform: service.PlatformDeepseek, Type: service.AccountTypeAPIKey, Credentials: map[string]any{
@@ -407,7 +407,7 @@ func TestCNReasoningDiagnosticPreservesIngressToken(t *testing.T) {
 					require.True(t, changed)
 					require.Equal(t, "xhigh", gjson.GetBytes(forwardBody, field).String())
 					require.Equal(t, service.CanonicalRequestedReasoningEffort(body), service.RequestedReasoningEffortFromContext(ginContext.Request.Context()))
-					upstream := &chatReasoningPolicyUpstream{}
+					upstream := &openAIChatReasoningPolicyUpstream{}
 					cfg := &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{AllowInsecureHTTP: true}}}
 					gateway := service.NewOpenAIGatewayService(nil, nil, nil, nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil, upstream, nil, nil, nil, nil, nil, nil, nil, nil)
 					account := &service.Account{ID: 101, Platform: service.PlatformZhipu, Type: service.AccountTypeAPIKey, Credentials: map[string]any{

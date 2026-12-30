@@ -85,7 +85,8 @@ func (s *GatewayService) ForwardAsChatCompletions(
 		dropChatHistoryReasoning(ccReq.Messages)
 	}
 	responsesReq, err := apicompat.ChatCompletionsToResponsesWithOptions(&ccReq, apicompat.ChatCompletionsToResponsesOptions{
-		MinOutputTokens:         configuredMinOutputTokens(s.cfg),
+		// Preserve the client budget across the intermediate Responses format.
+		MinOutputTokens:         0,
 		ReplayAnthropicThinking: chatReplaysAnthropicThinking(mappedModel),
 		PreserveCacheControl:    true,
 	})

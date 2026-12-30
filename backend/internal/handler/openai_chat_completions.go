@@ -179,6 +179,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 
 	maxAccountSwitches := h.maxAccountSwitches
 	switchCount := 0
+	firstOutputTimeoutSwitchCount := 0
 	firstOutputTimeoutPoolTraversal := false
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
@@ -350,6 +351,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			if isPoolAttempt {
 				forwardCtx = attemptPolicy.AttemptCtx
 			}
+			forwardCtx = compositePoolReasoningEffortContext(forwardCtx, c, apiKey, account, body, false)
 			return h.gatewayService.ForwardAsChatCompletions(forwardCtx, c, account, forwardBody, promptCacheKey, attemptForwardModel)
 		}()
 		var cyberBlockBodyChat []byte
@@ -446,12 +448,12 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 						)
 						return
 					}
-					if !gatewayForwardMayFailoverAfterWrite(writerSizeBeforeForward, c.Writer.Size(), failoverErr) {
+					if !gatewayForwardMayFailoverAfterWrite(writerSizeBeforeForward, service.OpenAICompactKeepaliveAdjustedWrittenSize(c), failoverErr) {
 						h.gatewayService.ObserveOpenAIAccountHealthFailure(c.Request.Context(), account, err)
 						h.handleFailoverExhausted(c, failoverErr, true)
 						return
 					}
-					if c.Writer.Size() != writerSizeBeforeForward {
+					if c.Writer.Written() {
 						streamStarted = true
 					}
 					if failoverErr.ShouldReportAccountScheduleFailure() {
@@ -490,7 +492,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					failedAccountIDs[account.ID] = struct{}{}
 					lastFailoverErr = failoverErr
-					if shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
+					if openAIFirstOutputFailoverExhausted(h.cfg, failoverErr, &firstOutputTimeoutSwitchCount) || shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}

@@ -610,6 +610,7 @@ func (s *GatewayService) handleStreamingResponseAnthropicAPIKeyPassthrough(
 	usage := &ClaudeUsage{}
 	var firstTokenMs *int
 	replayState := newAnthropicStreamReplayState(c)
+	sawInBandError, sawNonPingData := false, false
 	clientDisconnected := false
 	sawTerminalEvent := false
 
@@ -740,6 +741,7 @@ func (s *GatewayService) handleStreamingResponseAnthropicAPIKeyPassthrough(
 	//   - 若响应尚未提交且语义状态码满足 failover 条件，返回 UpstreamFailoverError 供上层切号；
 	//   - 否则将原始错误事件透传刷出给客户端并标记 ResponseCommitted，防止上层再补写通用 502 帧。
 	finalizeInBandError := func(appendBlankLine bool) *UpstreamFailoverError {
+		sawInBandError = true
 		rawBody := []byte(strings.TrimSpace(currentEventErrorData))
 		safeguardHit := MarkClaudeSafeguardError(c, claudeAccountPlatform(account), http.StatusOK, rawBody, usage)
 		if !safeguardHit {
@@ -792,7 +794,7 @@ func (s *GatewayService) handleStreamingResponseAnthropicAPIKeyPassthrough(
 						return nil, failoverErr
 					}
 					resetCurrentEvent()
-				} else if len(pendingEventLines) > 0 && (!isClientUncommitted() || (!currentEventIsPing && !sseLinesOnlyComments(pendingEventLines))) {
+				} else if len(pendingEventLines) > 0 && (!isClientUncommitted() || !sseLinesOnlyComments(pendingEventLines)) {
 					for _, pending := range pendingEventLines {
 						writeLineToClient(pending)
 					}
@@ -808,6 +810,11 @@ func (s *GatewayService) handleStreamingResponseAnthropicAPIKeyPassthrough(
 						if time.Since(lastRead) >= streamInterval {
 							return &streamingResult{usage: usage, firstTokenMs: firstTokenMs, clientDisconnect: true}, fmt.Errorf("stream usage incomplete after timeout")
 						}
+					}
+					if !sawInBandError && !clientDisconnected && !sawNonPingData && !usage.hasObservedTokens() {
+						emptyBody := []byte(anthropicEmptyStreamErrorJSON)
+						s.applyAnthropicPassthroughStreamTempUnsched(ctx, c, account, http.StatusBadGateway, emptyBody, model)
+						s.recordAnthropicPassthroughStreamErrorOps(c, account, resp, http.StatusBadGateway, emptyBody)
 					}
 					if failoverErr := replayState.incompleteEOF(ctx, c, resp, account, clientDisconnected, outcomeCollector.Snapshot()); failoverErr != nil {
 						return nil, failoverErr
@@ -851,7 +858,7 @@ func (s *GatewayService) handleStreamingResponseAnthropicAPIKeyPassthrough(
 					resetCurrentEvent()
 					continue
 				}
-				if isClientUncommitted() && (len(pendingEventLines) == 0 || currentEventIsPing || sseLinesOnlyComments(pendingEventLines)) {
+				if isClientUncommitted() && (len(pendingEventLines) == 0 || (currentEventIsPing && anthropicSSEBlockIsHeartbeat(strings.Join(pendingEventLines, "\n"))) || sseLinesOnlyComments(pendingEventLines)) {
 					// 首条有效内容到达前的上游 ping / 注释 / 前导空行不提交响应头，保留切号窗口。
 					resetCurrentEvent()
 					continue
@@ -878,7 +885,33 @@ func (s *GatewayService) handleStreamingResponseAnthropicAPIKeyPassthrough(
 				if trimmed != "" && trimmed != "[DONE]" && strings.HasPrefix(trimmed, "{") {
 					dataType = strings.TrimSpace(gjson.Get(trimmed, "type").String())
 				}
+				if currentEventIsError || strings.EqualFold(dataType, "error") {
+					currentEventIsError = true
+					currentEventHasErrorData = true
+					currentEventIsPing = false
+					if trimmed != "" && len(currentEventErrorData) < tempUnschedBodyMaxBytes {
+						if currentEventErrorData == "" {
+							currentEventErrorData = trimmed
+						} else {
+							currentEventErrorData += "\n" + trimmed
+						}
+					}
+					pendingEventLines = append(pendingEventLines, line)
+					inPartialEvent = true
+					continue
+				}
 				isPingEvent := strings.EqualFold(dataType, "ping") || (dataType == "" && currentEventIsPing)
+				if isClientUncommitted() && isPingEvent {
+					currentEventIsPing = true
+					pendingEventLines = append(pendingEventLines, line)
+					inPartialEvent = true
+					continue
+				}
+
+				if !isPingEvent {
+					currentEventIsPing = false
+					sawNonPingData = true
+				}
 				outcomeCollector.ObserveAnthropicSSEData(data)
 				observer.ObserveAnthropic([]byte(trimmed))
 				parseSSEUsagePassthrough(data, usage)

@@ -28,9 +28,9 @@ func TestAnthropicStreamEOFReplayBoundary(t *testing.T) {
 		writeFails       bool
 	}{
 		{name: "empty", wantRetry: true, passthroughRetry: true},
-		{name: "upstream ping", body: "event: ping\ndata: {\"type\":\"ping\"}\n\n", wantRetry: true},
+		{name: "upstream ping", body: "event: ping\ndata: {\"type\":\"ping\"}\n\n", wantRetry: true, passthroughRetry: true},
 		{name: "ping with unknown fields", body: "event: ping\ndata: {\"type\":\"ping\",\"unknown\":\"opaque\"}\n\n"},
-		{name: "upstream comment", body: ": keepalive\n\n", wantRetry: true},
+		{name: "upstream comment", body: ": keepalive\n\n", wantRetry: true, passthroughRetry: true},
 		{name: "metadata already committed", body: "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"content\":[],\"usage\":{\"input_tokens\":11}}}\n\n"},
 		{name: "text", body: "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"hello\"}}\n\n"},
 		{name: "tool", body: "data: {\"type\":\"content_block_start\",\"content_block\":{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"Read\",\"input\":{}}}\n\n"},

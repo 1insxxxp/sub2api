@@ -45,7 +45,7 @@ func newCodexIdentityAccountProbe() (*AccountTestService, *httpUpstreamRecorder,
 	upstream := &httpUpstreamRecorder{resp: &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-		Body:       io.NopCloser(strings.NewReader("data: {\"type\":\"response.completed\"}\n\n")),
+		Body:       io.NopCloser(strings.NewReader("data: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\ndata: {\"type\":\"response.completed\"}\n\n")),
 	}}
 	return &AccountTestService{httpUpstream: upstream}, upstream, ctx
 }

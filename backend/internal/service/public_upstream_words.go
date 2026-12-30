@@ -62,6 +62,10 @@ var publicLocalErrorVocabulary = func() map[string]bool {
 
 // PublicUpstreamMessage cleans public error prose, never protocol codes or rule matching input.
 func PublicUpstreamMessage(raw string) string {
+	// Keep a useful, fixed recovery hint without exposing provider-specific details.
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), openAIAccountBoundHistoryMessage) {
+		return "This request contains account-bound history or file references. Start a new conversation."
+	}
 	return cleanPublicErrorMessage(raw, false)
 }
 

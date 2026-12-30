@@ -1068,8 +1068,8 @@ func TestGetFallbackPricing_DomesticModels(t *testing.T) {
 		longContextInput      float64
 		longContextOutput     float64
 	}{
-		{name: "kimi k3", model: "kimi-k3", input: 3e-6, output: 15e-6, cacheRead: 0.30e-6},
-		{name: "kimi k3 production alias", model: "cline-pass/kimi-k3", input: 3e-6, output: 15e-6, cacheRead: 0.30e-6},
+		{name: "kimi k3", model: "kimi-k3", input: 3e-6, output: 15e-6, cacheRead: 0.30e-6, cacheCreation: 3e-6},
+		{name: "kimi k3 production alias", model: "cline-pass/kimi-k3", input: 3e-6, output: 15e-6, cacheRead: 0.30e-6, cacheCreation: 3e-6},
 		{name: "kimi k2.7 code", model: "kimi-k2.7-code", input: 0.91e-6, output: 3.78e-6, cacheRead: 0.182e-6},
 		{name: "kimi k2.7 code production alias", model: "cline-pass/kimi-k2.7-code", input: 0.91e-6, output: 3.78e-6, cacheRead: 0.182e-6},
 		{name: "qwen 3.7 max", model: "qwen3.7-max", input: 1.68e-6, output: 5.04e-6, cacheRead: 0.336e-6, cacheCreation: 2.10e-6, cacheCreationExplicit: true},

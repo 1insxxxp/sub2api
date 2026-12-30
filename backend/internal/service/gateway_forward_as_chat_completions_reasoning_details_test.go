@@ -104,7 +104,7 @@ func runThinkingToolTurnBuffered(t *testing.T) []byte {
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-	_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", nil, time.Now())
+	_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", "", nil, time.Now())
 	require.NoError(t, err)
 	return rec.Body.Bytes()
 }
@@ -125,7 +125,7 @@ func TestHandleCCStreamingFromAnthropic_ReasoningDetails(t *testing.T) {
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-	_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", nil, time.Now())
+	_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", "", nil, time.Now())
 	require.NoError(t, err)
 
 	body := rec.Body.String()
@@ -310,7 +310,7 @@ func TestHandleCCStreamingFromAnthropic_ReasoningDetailsFollowMappedModel(t *tes
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(echoedModelThinkingToolTurnSSE(t)))}
-	_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "public-alias", "claude-opus-5-5", nil, time.Now())
+	_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "public-alias", "claude-opus-5-5", "", nil, time.Now())
 	require.NoError(t, err)
 
 	require.Contains(t, rec.Body.String(), `"format":"anthropic-claude-v1"`)
@@ -321,7 +321,7 @@ func TestHandleCCBufferedFromAnthropic_ReasoningDetailsFollowMappedModel(t *test
 	rec := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(rec)
 	resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(echoedModelThinkingToolTurnSSE(t)))}
-	_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "public-alias", "claude-opus-5-5", nil, time.Now())
+	_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "public-alias", "claude-opus-5-5", "", nil, time.Now())
 	require.NoError(t, err)
 
 	details := gjson.GetBytes(rec.Body.Bytes(), "choices.0.message.reasoning_details")
@@ -338,7 +338,7 @@ func TestHandleCC_ReasoningDetailsNeedRecognizedModelName(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(rec)
 			resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-			_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "public-alias", mapped, nil, time.Now())
+			_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "public-alias", mapped, "", nil, time.Now())
 			require.NoError(t, err)
 
 			require.False(t, gjson.GetBytes(rec.Body.Bytes(), "choices.0.message.reasoning_details").Exists(), "body: %s", rec.Body.String())
@@ -348,7 +348,7 @@ func TestHandleCC_ReasoningDetailsNeedRecognizedModelName(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(rec)
 			resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-			_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "public-alias", mapped, nil, time.Now())
+			_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "public-alias", mapped, "", nil, time.Now())
 			require.NoError(t, err)
 
 			require.NotContains(t, rec.Body.String(), "reasoning_details")
@@ -365,7 +365,7 @@ func TestHandleCC_ReasoningDetailsIgnoreRequestedModel(t *testing.T) {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-		_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-opus-5-5", "claude-sonnet-4-5", nil, time.Now())
+		_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-opus-5-5", "claude-sonnet-4-5", "", nil, time.Now())
 		require.NoError(t, err)
 
 		require.False(t, gjson.GetBytes(rec.Body.Bytes(), "choices.0.message.reasoning_details").Exists(), "body: %s", rec.Body.String())
@@ -375,7 +375,7 @@ func TestHandleCC_ReasoningDetailsIgnoreRequestedModel(t *testing.T) {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-		_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-opus-5-5", "claude-sonnet-4-5", nil, time.Now())
+		_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-opus-5-5", "claude-sonnet-4-5", "", nil, time.Now())
 		require.NoError(t, err)
 
 		require.NotContains(t, rec.Body.String(), "reasoning_details")
@@ -422,7 +422,7 @@ func TestChatReasoningDetails_ReplayedThinkingSurvivesToolNameReversal(t *testin
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(sse))}
-		_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", nil, time.Now())
+		_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", "", nil, time.Now())
 		require.NoError(t, err)
 
 		blocks := replayedAssistantBlocks(t, gjson.GetBytes(rec.Body.Bytes(), "choices.0.message").Raw)
@@ -434,7 +434,7 @@ func TestChatReasoningDetails_ReplayedThinkingSurvivesToolNameReversal(t *testin
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(sse))}
-		_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", nil, time.Now())
+		_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-opus-5-5", "claude-opus-5-5", "", nil, time.Now())
 		require.NoError(t, err)
 
 		details := collectChatStreamReasoningDetails(rec.Body.String())
@@ -456,7 +456,7 @@ func TestChatReasoningDetails_NotEmittedOutsideReplayGate(t *testing.T) {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-		_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-sonnet-4-5", "claude-sonnet-4-5", nil, time.Now())
+		_, err := (&GatewayService{}).handleCCBufferedFromAnthropic(resp, c, "claude-sonnet-4-5", "claude-sonnet-4-5", "", nil, time.Now())
 		require.NoError(t, err)
 
 		require.False(t, gjson.GetBytes(rec.Body.Bytes(), "choices.0.message.reasoning_details").Exists(), "body: %s", rec.Body.String())
@@ -466,7 +466,7 @@ func TestChatReasoningDetails_NotEmittedOutsideReplayGate(t *testing.T) {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
 		resp := &http.Response{Header: http.Header{}, Body: io.NopCloser(strings.NewReader(thinkingToolTurnSSE()))}
-		_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-sonnet-4-5", "claude-sonnet-4-5", nil, time.Now())
+		_, err := (&GatewayService{}).handleCCStreamingFromAnthropic(resp, c, "claude-sonnet-4-5", "claude-sonnet-4-5", "", nil, time.Now())
 		require.NoError(t, err)
 
 		require.NotContains(t, rec.Body.String(), "reasoning_details")

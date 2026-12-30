@@ -2182,12 +2182,12 @@ func (s *BillingService) calculateTokenCost(resolved *ResolvedPricing, input Cos
 
 	// 默认价卡（Source=LiteLLM）应用 DeepSeek 官方价强制覆盖（幂等，GetModelPricing
 	// 内部已强制过）；分组/渠道自定义定价保留运营者配置，不强制覆盖官方价。
-	pricing = s.applyModelSpecificPricingPolicyEx(input.Model, pricing, resolved.Source == PricingSourceLiteLLM, pricingAt)
-	pricing = pricingWithServiceTierModel(pricing, input.ServiceTierModel, input.PricingAt)
 	policyModel := input.Model
 	if resolved.Source == PricingSourceLiteLLM && pricing.aliasTarget != "" {
 		policyModel = pricing.aliasTarget
 	}
+	pricing = s.applyModelSpecificPricingPolicyEx(policyModel, pricing, resolved.Source == PricingSourceLiteLLM, pricingAt)
+	pricing = pricingWithServiceTierModel(pricing, input.ServiceTierModel, input.PricingAt)
 
 	// DeepSeek 模型默认价卡按官方峰谷口径调整：高峰时段（01:00–04:00 与
 	// 06:00–10:00 UTC，仅工作日；北京时间周末全天低谷）按 2× 低谷价计费。

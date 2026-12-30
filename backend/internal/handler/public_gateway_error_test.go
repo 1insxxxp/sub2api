@@ -112,6 +112,26 @@ func TestPublicGatewayConfiguredErrors(t *testing.T) {
 	}
 }
 
+func TestPublicGatewayVideoReadCapabilityErrorIsExact(t *testing.T) {
+	for _, tail := range []string{"", " (private account details)"} {
+		engine := gin.New()
+		engine.Use(PublicGatewayErrorMiddleware(true), PublicGatewayErrorsAfterIngress())
+		engine.POST("/v1/responses", func(c *gin.Context) {
+			service.SetOpsUpstreamError(c, 422, service.OpenAIVideoReadToolUnsupportedMessage+tail, "")
+			c.JSON(422, gin.H{"error": gin.H{"type": "invalid_request_error", "message": service.OpenAIVideoReadToolUnsupportedMessage + tail}})
+		})
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest("POST", "/v1/responses", nil))
+		if tail == "" {
+			require.Equal(t, 422, rec.Code)
+			require.Contains(t, rec.Body.String(), "video_read_unsupported")
+		} else {
+			require.NotContains(t, rec.Body.String(), "private account details")
+			require.NotContains(t, rec.Body.String(), "video_read_unsupported")
+		}
+	}
+}
+
 func TestPublicGatewayStreamRulesUseOriginalUpstreamError(t *testing.T) {
 	settings := service.DefaultPublicGatewayErrorSettings()
 	settings.Rules = []service.PublicGatewayErrorRule{{ID: "quota", Name: "quota", Enabled: true, UpstreamStatuses: []int{400}, Pattern: "Resource has been exhausted", Status: 503, Code: "quota_exhausted", Message: "quota exhausted"}}

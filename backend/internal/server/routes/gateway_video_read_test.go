@@ -2086,7 +2086,9 @@ func TestGatewayVideoReadAPIKeyCascadingAndFailover(t *testing.T) {
 		reqClaude.Header.Set("Authorization", "Bearer sk-video-alice")
 		h.router.ServeHTTP(wClaude, reqClaude)
 		require.Equal(t, http.StatusBadRequest, wClaude.Code, "%s", wClaude.Body.String())
-		require.Contains(t, wClaude.Body.String(), "video_read requires an OpenAI OAuth")
+		require.Equal(t, "invalid_request", gjson.GetBytes(wClaude.Body.Bytes(), "error.code").String())
+		require.Contains(t, wClaude.Body.String(), "video_read")
+		require.NotContains(t, wClaude.Body.String(), "OAuth")
 	})
 }
 

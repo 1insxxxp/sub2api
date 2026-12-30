@@ -765,14 +765,20 @@ func ProvideAPIKeyAuthCacheInvalidator(apiKeyService *APIKeyService) APIKeyAuthC
 // 服务才启用，并挂上把结果转存到对象存储的 uploader；否则功能整体禁用
 // （handler 返回 404，不创建任务、不写 Redis），从而避免大 base64 结果撑爆 Redis。
 func ProvideImageTaskService(store ImageTaskStore, storage ImageResultStorage, cfg *config.Config) *ImageTaskService {
-	if !cfg.ImageStorage.Active() {
-		if cfg.ImageStorage.Enabled {
+	resultTTL := defaultImageTaskTTL
+	if cfg != nil && cfg.ImageTaskResultTTLSeconds > 0 {
+		resultTTL = time.Duration(cfg.ImageTaskResultTTLSeconds) * time.Second
+	}
+	if cfg == nil || !cfg.ImageStorage.Active() {
+		if cfg != nil && cfg.ImageStorage.Enabled {
 			logger.L().Warn("image_storage.enabled is true but object storage is not fully configured; async image tasks are disabled")
 		}
-		return NewImageTaskService(store)
+		return NewImageTaskServiceWithResultTTL(store, defaultImageTaskTTL, defaultImageTaskExecutionTimeout, resultTTL)
 	}
 	uploader := NewImageResultUploader(storage, cfg.ImageStorage.Prefix, cfg.ImageStorage.MaxDownloadByte, nil)
-	return NewImageTaskServiceWithUploader(store, uploader, defaultImageTaskTTL, defaultImageTaskExecutionTimeout)
+	svc := NewImageTaskServiceWithUploader(store, uploader, defaultImageTaskTTL, defaultImageTaskExecutionTimeout)
+	svc.resultTTL = resultTTL
+	return svc
 }
 
 // ProvideBackupService creates and starts BackupService

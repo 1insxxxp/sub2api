@@ -309,7 +309,7 @@ func (s *OpenAIGatewayService) streamChatCompletionsAsAnthropic(
 			UpstreamResponseModel:         observedUpstreamResponseModel(c),
 			UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
 			ReasoningEffort:               reasoningEffort, UpstreamResponseServiceTier: observedUpstreamResponseServiceTier(c),
-			ServiceTier: resolvedOpenAIUpstreamServiceTier(c, serviceTier), Stream: true,
+			ServiceTier: resolvedOpenAIUpstreamServiceTier(c, serviceTier), Stream: true, ImageCountUnmeasured: true,
 			Duration: time.Since(startTime), FirstTokenMs: firstTokenMs, ClientDisconnect: clientDisconnected,
 			AntiTruncationRounds: continuationRounds}
 	}

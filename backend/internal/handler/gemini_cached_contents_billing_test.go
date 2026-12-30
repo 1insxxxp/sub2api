@@ -348,7 +348,9 @@ type cachedBillingEnv struct {
 func newCachedBillingEnv(t *testing.T, balance float64, accountIDs ...int64) *cachedBillingEnv {
 	t.Helper()
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "model_pricing.json"), []byte(fmt.Sprintf(`{"gemini-2.5-pro":{
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "model_pricing.json"), []byte(fmt.Sprintf(`{"gemini-nano-banana-3":{"litellm_provider":"gemini","mode":"image_generation","input_cost_per_token":0.000001,"output_cost_per_token":0.00001},
+		"gemini-2.5-flash":{"litellm_provider":"gemini","mode":"chat","input_cost_per_token":0.000001,"output_cost_per_token":0.00001},
+		"gemini-2.5-pro":{
 		"litellm_provider":"gemini","mode":"chat","input_cost_per_token":%g,"output_cost_per_token":0.00001,
 		"cache_storage_cost_per_token_per_hour":%g},"gemini-alias":{
 		"litellm_provider":"gemini","mode":"chat","input_cost_per_token":%g,"output_cost_per_token":0.00001,

@@ -45,7 +45,7 @@ func newNotificationInboxFixture(t *testing.T) *notificationInboxFixture {
 	_, err = client.ExecContext(ctx, strings.ReplaceAll(string(migration), "TIMESTAMPTZ", "TIMESTAMP"))
 	require.NoError(t, err)
 	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
-	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPending, time.Now())
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPending, time.Now().UTC())
 	inst, err := client.PaymentProviderInstance.Create().SetProviderKey(payment.TypeEasyPay).SetConfig("unused-in-test").Save(ctx)
 	require.NoError(t, err)
 	order, err = order.Update().SetOrderType(payment.OrderTypeBalance).ClearPlanID().ClearSubscriptionGroupID().ClearSubscriptionDays().
@@ -101,7 +101,7 @@ func TestPaymentNotificationInboxSlowQueryDoesNotBlockAnotherSameAmountOrder(t *
 	f := newNotificationInboxFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	healthy := createPaymentFulfillmentSubscriptionOrder(t, ctx, f.svc.entClient, OrderStatusPending, time.Now())
+	healthy := createPaymentFulfillmentSubscriptionOrder(t, ctx, f.svc.entClient, OrderStatusPending, time.Now().UTC())
 	healthy, err := healthy.Update().SetOrderType(payment.OrderTypeBalance).ClearPlanID().ClearSubscriptionGroupID().ClearSubscriptionDays().
 		ClearPaidAt().SetPaymentTradeNo("").SetProviderKey(payment.TypeEasyPay).SetProviderInstanceID(*f.order.ProviderInstanceID).
 		SetProviderSnapshot(f.order.ProviderSnapshot).Save(ctx)
@@ -181,7 +181,7 @@ func TestPaymentNotificationInboxBoundsConcurrentQueriesAndStopsDispatchAfterCan
 	for i := range 4 {
 		order := f.order
 		if i > 0 {
-			order = createPaymentFulfillmentSubscriptionOrder(t, ctx, f.svc.entClient, OrderStatusPending, time.Now())
+			order = createPaymentFulfillmentSubscriptionOrder(t, ctx, f.svc.entClient, OrderStatusPending, time.Now().UTC())
 			order, err = order.Update().SetOrderType(payment.OrderTypeBalance).ClearPlanID().ClearSubscriptionGroupID().ClearSubscriptionDays().
 				ClearPaidAt().SetPaymentTradeNo("").SetProviderKey(payment.TypeEasyPay).SetProviderInstanceID(*f.order.ProviderInstanceID).
 				SetProviderSnapshot(f.order.ProviderSnapshot).Save(ctx)
@@ -243,7 +243,7 @@ func TestPaymentNotificationInboxRecoversAfterQueryFailureAndRestart(t *testing.
 				t.Run(strconv.Itoa(queryStatus), func(t *testing.T) {
 					f := newNotificationInboxFixture(t)
 					ctx := context.Background()
-					_, err := f.order.Update().SetStatus(status).SetExpiresAt(time.Now().Add(-24 * time.Hour)).Save(ctx)
+					_, err := f.order.Update().SetStatus(status).SetExpiresAt(time.Now().UTC().Add(-24 * time.Hour)).Save(ctx)
 					require.NoError(t, err)
 					f.status.Store(int32(queryStatus))
 					require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
@@ -259,7 +259,7 @@ func TestPaymentNotificationInboxRecoversAfterQueryFailureAndRestart(t *testing.
 					_, err = f.svc.ReconcilePaymentNotifications(ctx)
 					require.NoError(t, err)
 					require.EqualValues(t, 1, f.queries.Load(), "duplicate callbacks must preserve the retry delay")
-					_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+					_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().UTC().Add(-time.Minute))
 					require.NoError(t, err)
 					f.status.Store(http.StatusOK)
 					restarted := &PaymentService{entClient: f.svc.entClient, registry: f.svc.registry,
@@ -297,7 +297,7 @@ func TestPaymentNotificationInboxRecoversAfterConfirmationTimeout(t *testing.T) 
 	require.Equal(t, OrderStatusPending, stored.Status)
 
 	// Make the deferred receipt due immediately to simulate a worker restart.
-	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1, next_attempt_at=$2`, time.Now().Add(-time.Minute), time.Now().Add(-time.Minute))
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1, next_attempt_at=$2`, time.Now().UTC().Add(-time.Minute), time.Now().UTC().Add(-time.Minute))
 	require.NoError(t, err)
 	f.blocked.Store(false)
 	restarted := &PaymentService{entClient: f.svc.entClient, registry: f.svc.registry,
@@ -389,7 +389,7 @@ func TestPaymentNotificationInboxReclaimsExpiredLease(t *testing.T) {
 	other, err := claimPaymentNotification(ctx, f.svc.entClient, f.order.ID, f.notify.TradeNo)
 	require.NoError(t, err)
 	require.Empty(t, other)
-	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1`, time.Now().Add(-time.Minute))
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1`, time.Now().UTC().Add(-time.Minute))
 	require.NoError(t, err)
 	completed, err := f.svc.ReconcilePaymentNotifications(ctx)
 	require.NoError(t, err)
@@ -457,7 +457,7 @@ func TestPaymentNotificationInboxRetriesFailedFulfillment(t *testing.T) {
 	require.Zero(t, f.credited)
 	require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
 	users.getByIDErr = nil
-	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().UTC().Add(-time.Minute))
 	require.NoError(t, err)
 	completed, err = f.svc.ReconcilePaymentNotifications(ctx)
 	require.NoError(t, err)
@@ -473,7 +473,7 @@ func TestPaymentNotificationInboxRetainsExpiredSubscriptionReceipt(t *testing.T)
 	ctx := context.Background()
 	_, err := f.order.Update().SetOrderType(payment.OrderTypeSubscription).
 		SetPlanID(100).SetSubscriptionGroupID(7).SetSubscriptionDays(30).
-		SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-payment.PaymentRecoveryGracePeriod - time.Hour)).Save(ctx)
+		SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().UTC().Add(-payment.PaymentRecoveryGracePeriod - time.Hour)).Save(ctx)
 	require.NoError(t, err)
 	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
 	completed, err := f.svc.ReconcilePaymentNotifications(ctx)

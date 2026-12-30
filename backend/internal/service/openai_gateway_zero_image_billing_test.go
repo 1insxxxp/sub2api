@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -311,7 +312,7 @@ func TestOpenAICompatResponsesPaths_CountImageGenerationOutputs(t *testing.T) {
 			Header:     http.Header{"Content-Type": []string{"text/event-stream"}, "X-Request-Id": []string{"req_cc_stream"}},
 			Body:       io.NopCloser(strings.NewReader(ccSSE)),
 		}
-		resStream, err := svc.streamChatCompletionsAsAnthropic(cStream, respStream, account, "gpt-image-2.5-sunburst", "gpt-image-2.5-sunburst", "gpt-image-2.5-sunburst", nil, nil, time.Now())
+		resStream, err := svc.streamChatCompletionsAsAnthropic(cStream, respStream, account, "gpt-image-2.5-sunburst", "gpt-image-2.5-sunburst", "gpt-image-2.5-sunburst", nil, nil, time.Now(), domain.AntiTruncationPolicy{}, nil)
 		require.NoError(t, err)
 		require.True(t, resStream.ImageCountUnmeasured)
 	})

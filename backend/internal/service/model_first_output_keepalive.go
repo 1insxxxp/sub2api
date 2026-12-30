@@ -175,15 +175,21 @@ func ModelFirstOutputKeepaliveAdjustedWrittenSize(c *gin.Context) int {
 	}
 	state := modelFirstOutputKeepaliveStateFromContext(c)
 	if state == nil {
-		return c.Writer.Size()
+		return OpenAICompactKeepaliveAdjustedWrittenSize(c)
 	}
+	// The active writer locks state.mu in Size. Read the underlying writer
+	// and its heartbeat counter together, never re-entering the wrapper.
 	state.mu.Lock()
-	defer state.mu.Unlock()
-	size := state.writer.Size()
-	if size < 0 || state.bytes == 0 {
+	size, heartbeats := state.writer.Size(), state.bytes
+	state.mu.Unlock()
+	if value, ok := c.Get(openAIStreamKeepaliveBytesKey); ok {
+		streamBytes, _ := value.(int)
+		heartbeats += streamBytes
+	}
+	if size < 0 || heartbeats == 0 {
 		return size
 	}
-	if remaining := size - state.bytes; remaining > 0 {
+	if remaining := size - heartbeats; remaining > 0 {
 		return remaining
 	}
 	return -1

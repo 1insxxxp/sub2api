@@ -653,7 +653,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 					h.handleCCFailoverExhausted(c, failoverErr, true)
 					return
 				}
-				if service.ModelFirstOutputKeepaliveAdjustedWrittenSize(c) != writerSizeBeforeForward {
+				if c.Writer.Written() {
 					streamStarted = true
 				}
 				action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)

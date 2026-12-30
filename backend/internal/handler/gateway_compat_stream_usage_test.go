@@ -212,16 +212,17 @@ func TestGatewayMessages_UpstreamCutAfterContentSendsOneErrorEvent(t *testing.T)
 	t.Cleanup(billingCache.Stop)
 
 	for _, tc := range []struct {
-		name      string
-		account   *service.Account
-		stream    string
-		wantError string
+		name               string
+		account            *service.Account
+		stream             string
+		wantError, wantLog string
 	}{
 		{
 			name:      "Anthropic",
 			account:   &service.Account{Platform: service.PlatformAnthropic, Type: service.AccountTypeAPIKey, Credentials: map[string]any{"api_key": "test-key"}},
 			stream:    compatStreamUsagePartialStream,
 			wantError: "upstream stream disconnected: unexpected EOF",
+			wantLog:   "upstream stream disconnected: unexpected EOF",
 		},
 		{
 			name: "Anthropic passthrough",
@@ -231,6 +232,7 @@ func TestGatewayMessages_UpstreamCutAfterContentSendsOneErrorEvent(t *testing.T)
 			},
 			stream:    compatStreamUsagePartialStream,
 			wantError: "Upstream request failed",
+			wantLog:   "Upstream request failed",
 		},
 		{
 			name: "Antigravity",
@@ -241,6 +243,7 @@ func TestGatewayMessages_UpstreamCutAfterContentSendsOneErrorEvent(t *testing.T)
 			},
 			stream:    `data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"partial"}]}}]}}` + "\n\n",
 			wantError: "stream_read_error",
+			wantLog:   "upstream stream failed",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -277,7 +280,7 @@ func TestGatewayMessages_UpstreamCutAfterContentSendsOneErrorEvent(t *testing.T)
 			require.True(t, found, rec.Body.String())
 			require.Contains(t, failure, tc.wantError)
 			require.Equal(t, 1, strings.Count(failure, "data:"), "the handler must not append a fallback frame")
-			require.Equal(t, "Upstream request failed", (<-opsErrorLogQueue).entry.ErrorMessage)
+			require.Equal(t, tc.wantLog, (<-opsErrorLogQueue).entry.ErrorMessage)
 		})
 	}
 }

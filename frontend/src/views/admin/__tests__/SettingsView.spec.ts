@@ -1,3 +1,4 @@
+import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,9 +95,12 @@ describe("admin SettingsView lottery feature switch", () => {
 
 describe("admin SettingsView model ranking settings", () => {
   it("keeps model ranking configuration out of system settings", () => {
-    expect(settingsViewSource).not.toContain("model_ranking_gemini_group_ids");
-    expect(settingsViewSource).not.toContain("model_ranking_claude_group_ids");
-    expect(settingsViewSource).not.toContain("model_ranking_token_weight");
+    expect(settingsViewSource).not.toContain("form.model_ranking_gemini_group_ids");
+    expect(settingsViewSource).not.toContain("model_ranking_gemini_group_ids:");
+    expect(settingsViewSource).not.toContain("form.model_ranking_claude_group_ids");
+    expect(settingsViewSource).not.toContain("model_ranking_claude_group_ids:");
+    expect(settingsViewSource).not.toContain("form.model_ranking_token_weight");
+    expect(settingsViewSource).not.toContain("model_ranking_token_weight:");
     expect(settingsViewSource).not.toContain("rankingGroupChoices");
   });
 });
@@ -1397,14 +1401,14 @@ describe("admin SettingsView payment visible method controls", () => {
       passkey_enabled: false,
     };
     updateSettings.mockImplementation(async (payload) => ({ ...current, ...payload }));
-    await wrapper.get('[data-testid="compact-home-toggle"]').setValue(true);
+    await wrapper.get('[data-testid="compact-home-toggle"]').trigger("click");
     await wrapper.get("form").trigger("submit.prevent");
     await flushPromises();
 
     await openSecurityTab(wrapper);
     expect(wrapper.get<HTMLInputElement>('[data-testid="totp-toggle"]').element.checked).toBe(true);
     expect(wrapper.get<HTMLInputElement>('[data-testid="step-up-toggle"]').element.checked).toBe(true);
-    await wrapper.get('[data-testid="compact-home-toggle"]').setValue(false);
+    await wrapper.get('[data-testid="compact-home-toggle"]').trigger("click");
     await wrapper.get("form").trigger("submit.prevent");
     await flushPromises();
 

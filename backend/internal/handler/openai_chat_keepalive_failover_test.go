@@ -277,7 +277,8 @@ func TestCompositePoolMessagesAndResponsesKeepaliveFailover(t *testing.T) {
 		_, _ = cCC.Writer.Write([]byte(":\n\n"))
 		h.chatCompletionsErrorResponse(cCC, http.StatusForbidden, "billing_error", "insufficient balance")
 		requireNoBareJSONLine(t, recCC.Body.String())
-		require.Contains(t, recCC.Body.String(), "event: error\n")
+		require.Contains(t, recCC.Body.String(), "data: {\"error\":")
+		require.Equal(t, 1, strings.Count(recCC.Body.String(), "data: [DONE]"))
 		require.Contains(t, recCC.Body.String(), `"insufficient balance"`)
 
 		// /v1/responses direct responsesErrorResponse after user-slot ping

@@ -1156,20 +1156,18 @@ func collectCacheControlTargets(root gjson.Result) (invalidThinking, messageTarg
 		messages.ForEach(func(_, msg gjson.Result) bool {
 			content := msg.Get("content")
 			if content.IsArray() {
-				contentIndex := 0
-				content.ForEach(func(_, item gjson.Result) bool {
+				visitAnthropicContentBlocks(content, fmt.Sprintf("messages.%d.content", msgIndex), func(path string, item gjson.Result) bool {
 					if cc := item.Get("cache_control"); cc.Exists() {
 						if item.Get("type").String() == "thinking" {
 							invalidThinking = append(invalidThinking, cacheControlTarget{
 								parent: item,
 								cc:     cc,
-								log:    fmt.Sprintf("[Warning] Removed illegal cache_control from thinking block in messages[%d].content[%d]", msgIndex, contentIndex),
+								log:    fmt.Sprintf("[Warning] Removed illegal cache_control from thinking block in %s", path),
 							})
 						} else {
 							messageTargets = append(messageTargets, cacheControlTarget{parent: item, cc: cc})
 						}
 					}
-					contentIndex++
 					return true
 				})
 			}

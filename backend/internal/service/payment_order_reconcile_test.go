@@ -37,7 +37,7 @@ func TestPaymentOrderReconcileRecoversLatePaymentWithoutCallback(t *testing.T) {
 			f := newNotificationInboxFixture(t)
 			ctx := context.Background()
 			createPaymentReconcileScheduleForTest(t, f.svc.entClient)
-			_, err := f.order.Update().SetStatus(status).SetExpiresAt(time.Now().Add(-10 * time.Minute)).Save(ctx)
+			_, err := f.order.Update().SetStatus(status).SetExpiresAt(time.Now().UTC().Add(-10 * time.Minute)).Save(ctx)
 			require.NoError(t, err)
 
 			recovered, err := f.svc.ReconcilePendingPaymentOrders(ctx)
@@ -64,7 +64,7 @@ func TestPaymentOrderReconcileAcceptsOneCentAmountDifferenceOnce(t *testing.T) {
 	ctx := context.Background()
 	createPaymentReconcileScheduleForTest(t, f.svc.entClient)
 	_, err := f.order.Update().SetPayAmount(18).SetStatus(OrderStatusExpired).
-		SetExpiresAt(time.Now().Add(-time.Hour)).Save(ctx)
+		SetExpiresAt(time.Now().UTC().Add(-time.Hour)).Save(ctx)
 	require.NoError(t, err)
 	f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":"18.01","status":1}`, f.order.OutTradeNo))
 
@@ -84,7 +84,7 @@ func TestPaymentOrderReconcileRejectsUnprovenAmountButAcceptsSignedReceipt(t *te
 	f := newNotificationInboxFixture(t)
 	ctx := context.Background()
 	createPaymentReconcileScheduleForTest(t, f.svc.entClient)
-	_, err := f.order.Update().SetPayAmount(18).SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-time.Hour)).Save(ctx)
+	_, err := f.order.Update().SetPayAmount(18).SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().UTC().Add(-time.Hour)).Save(ctx)
 	require.NoError(t, err)
 	f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":"18.02","status":1}`, f.order.OutTradeNo))
 
@@ -138,7 +138,7 @@ func TestPaymentIncrementedAmountSignedReceiptRetriesAfterGateway522(t *testing.
 			require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
 
 			f.status.Store(http.StatusOK)
-			_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+			_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().UTC().Add(-time.Minute))
 			require.NoError(t, err)
 			completed, err = f.svc.ReconcilePaymentNotifications(ctx)
 			require.NoError(t, err)
@@ -159,8 +159,8 @@ func TestPaymentOrderReconcileRetriesRecordedPaymentWithoutProvider(t *testing.T
 			f := newNotificationInboxFixture(t)
 			ctx := context.Background()
 			createPaymentReconcileScheduleForTest(t, f.svc.entClient)
-			_, err := f.order.Update().SetStatus(status).SetPaidAt(time.Now().Add(-10 * time.Minute)).
-				SetPaymentTradeNo("trade-1").SetFulfillmentStartedAt(time.Now().Add(-10 * time.Minute)).Save(ctx)
+			_, err := f.order.Update().SetStatus(status).SetPaidAt(time.Now().UTC().Add(-10 * time.Minute)).
+				SetPaymentTradeNo("trade-1").SetFulfillmentStartedAt(time.Now().UTC().Add(-10 * time.Minute)).Save(ctx)
 			require.NoError(t, err)
 			recovered, err := f.svc.ReconcilePendingPaymentOrders(ctx)
 			require.NoError(t, err)
@@ -182,7 +182,7 @@ func createPaymentReconcileOrder(t *testing.T, client *dbent.Client, reference s
 	order, err := client.PaymentOrder.Create().SetUserID(user.ID).SetUserEmail(user.Email).SetUserName(reference).
 		SetAmount(50).SetPayAmount(50).SetRechargeCode(reference).SetOutTradeNo(reference).
 		SetPaymentType(payment.TypeAlipay).SetPaymentTradeNo("").SetOrderType(payment.OrderTypeBalance).
-		SetStatus(OrderStatusPending).SetExpiresAt(time.Now().Add(time.Hour)).
+		SetStatus(OrderStatusPending).SetExpiresAt(time.Now().UTC().Add(time.Hour)).
 		SetClientIP("127.0.0.1").SetSrcHost("example.com").Save(context.Background())
 	require.NoError(t, err)
 	return order
@@ -220,7 +220,7 @@ func TestPaymentOrderReconcileKeepsClosedOrdersEligibleUnderPendingLoad(t *testi
 		createPaymentReconcileOrder(t, client, fmt.Sprintf("pending_%02d", i))
 	}
 	late := createPaymentReconcileOrder(t, client, "late")
-	_, err := late.Update().SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-time.Hour)).Save(ctx)
+	_, err := late.Update().SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().UTC().Add(-time.Hour)).Save(ctx)
 	require.NoError(t, err)
 	provider := &paymentOrderLifecycleQueryProvider{resp: &payment.QueryOrderResponse{Status: payment.ProviderStatusPending}}
 	registry := payment.NewRegistry()
@@ -239,7 +239,7 @@ func TestPaymentOrderReconcileRetryDelaySurvivesRestart(t *testing.T) {
 	f := newNotificationInboxFixture(t)
 	ctx := context.Background()
 	createPaymentReconcileScheduleForTest(t, f.svc.entClient)
-	_, err := f.order.Update().SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-time.Hour)).Save(ctx)
+	_, err := f.order.Update().SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().UTC().Add(-time.Hour)).Save(ctx)
 	require.NoError(t, err)
 	f.status.Store(http.StatusServiceUnavailable)
 	recovered, err := f.svc.ReconcilePendingPaymentOrders(ctx)
@@ -253,7 +253,7 @@ func TestPaymentOrderReconcileRetryDelaySurvivesRestart(t *testing.T) {
 	_, err = restarted.ReconcilePendingPaymentOrders(ctx)
 	require.NoError(t, err)
 	require.Equal(t, queries, f.queries.Load(), "restarts must not erase the retry delay")
-	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_order_reconcile_schedule SET next_attempt_at=$1, lease_until=$1`, time.Now().Add(-time.Minute))
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_order_reconcile_schedule SET next_attempt_at=$1, lease_until=$1`, time.Now().UTC().Add(-time.Minute))
 	require.NoError(t, err)
 	recovered, err = restarted.ReconcilePendingPaymentOrders(ctx)
 	require.NoError(t, err)
@@ -267,22 +267,22 @@ func TestPaymentOrderReconcileExcludesUnsafeOrOldOrders(t *testing.T) {
 			f := newNotificationInboxFixture(t)
 			ctx := context.Background()
 			createPaymentReconcileScheduleForTest(t, f.svc.entClient)
-			update := f.order.Update().SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-time.Hour))
+			update := f.order.Update().SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().UTC().Add(-time.Hour))
 			switch scenario {
 			case "old expired":
-				update.SetExpiresAt(time.Now().Add(-25 * time.Hour))
+				update.SetExpiresAt(time.Now().UTC().Add(-25 * time.Hour))
 			case "old paid":
-				update.SetStatus(OrderStatusPaid).SetPaidAt(time.Now().Add(-25 * time.Hour))
+				update.SetStatus(OrderStatusPaid).SetPaidAt(time.Now().UTC().Add(-25 * time.Hour))
 			case "closed subscription":
 				update.SetOrderType(payment.OrderTypeSubscription)
 			case "refunded":
 				update.SetStatus(OrderStatusRefunded)
 			case "refund requested":
-				update.SetRefundRequestedAt(time.Now())
+				update.SetRefundRequestedAt(time.Now().UTC())
 			case "refund recorded":
 				update.SetRefundAmount(10)
 			case "completed":
-				update.SetStatus(OrderStatusCompleted).SetPaidAt(time.Now()).SetCompletedAt(time.Now())
+				update.SetStatus(OrderStatusCompleted).SetPaidAt(time.Now().UTC()).SetCompletedAt(time.Now().UTC())
 			case "wrong merchant":
 				f.response.Store(fmt.Sprintf(`{"code":1,"pid":"other-merchant","out_trade_no":%q,"trade_no":"trade-1","money":"80.00","status":1}`, f.order.OutTradeNo))
 			}
@@ -347,12 +347,12 @@ func TestPaymentOrderReconcileClaimChecksLeaseAndRetryDelay(t *testing.T) {
 	claimed, err = claimPaymentOrderReconcile(ctx, client, order.ID, time.Minute)
 	require.NoError(t, err)
 	require.False(t, claimed)
-	_, err = client.ExecContext(ctx, `UPDATE payment_order_reconcile_schedule SET lease_until=$1`, time.Now().Add(-time.Minute))
+	_, err = client.ExecContext(ctx, `UPDATE payment_order_reconcile_schedule SET lease_until=$1`, time.Now().UTC().Add(-time.Minute))
 	require.NoError(t, err)
 	claimed, err = claimPaymentOrderReconcile(ctx, client, order.ID, time.Minute)
 	require.NoError(t, err)
 	require.False(t, claimed, "an expired lease alone cannot bypass retry backoff")
-	_, err = client.ExecContext(ctx, `UPDATE payment_order_reconcile_schedule SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+	_, err = client.ExecContext(ctx, `UPDATE payment_order_reconcile_schedule SET next_attempt_at=$1`, time.Now().UTC().Add(-time.Minute))
 	require.NoError(t, err)
 	claimed, err = claimPaymentOrderReconcile(ctx, client, order.ID, time.Minute)
 	require.NoError(t, err)

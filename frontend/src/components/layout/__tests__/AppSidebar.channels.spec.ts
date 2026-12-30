@@ -24,7 +24,10 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/admin/channels/monitor' }),
   useRouter: () => ({})
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-i18n')>()),
+  useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh' } }),
+}))
 vi.mock('@/composables/useBatchImageAccess', () => ({
   useBatchImageAccess: () => ({ canUseBatchImage: { value: false }, refreshBatchImageAccess: vi.fn() })
 }))
@@ -42,7 +45,7 @@ describe('channel navigation', () => {
     auth.isAdmin = true
     auth.isSimpleMode = true
     app.cachedPublicSettings = { available_channels_enabled: true, channel_monitor_enabled: true }
-    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   })
 
   afterEach(() => {

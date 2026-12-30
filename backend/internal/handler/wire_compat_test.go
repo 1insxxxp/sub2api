@@ -106,6 +106,8 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 		checkinHandler,
 		auditLogHandler,
 		lotteryHandler,
+		nil, // invoice
+		nil, // release notes
 		upstreamBillingProbe,
 		upstreamAccountBalance,
 		ollamaCloudUsage,

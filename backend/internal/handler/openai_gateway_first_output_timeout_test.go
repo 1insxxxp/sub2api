@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -38,4 +39,27 @@ func TestOpenAIRequestAllowsFailoverReplayStopsCanceledClient(t *testing.T) {
 	require.True(t, openAIRequestAllowsFailoverReplay(c))
 	cancel()
 	require.False(t, openAIRequestAllowsFailoverReplay(c))
+}
+
+func TestOpenAIFirstOutputFailoverStopsAfterOneAccountSwitch(t *testing.T) {
+	failoverErr := &service.UpstreamFailoverError{SafeToFailoverAfterWrite: true}
+	count := 0
+
+	require.False(t, openAIFirstOutputFailoverExhausted(nil, failoverErr, &count))
+	require.Equal(t, 1, count)
+	require.True(t, openAIFirstOutputFailoverExhausted(nil, failoverErr, &count))
+	require.Equal(t, 1, count)
+}
+
+func TestOpenAIFirstOutputTimeoutConfiguredBudget(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches = 2
+	count := 0
+	require.False(t, openAIFirstOutputFailoverExhausted(cfg, &service.UpstreamFailoverError{}, &count))
+	require.Zero(t, count)
+	failure := &service.UpstreamFailoverError{Reason: service.GatewayFailureReason("first_output_timeout")}
+	require.False(t, openAIFirstOutputFailoverExhausted(cfg, failure, &count))
+	require.False(t, openAIFirstOutputFailoverExhausted(cfg, failure, &count))
+	require.True(t, openAIFirstOutputFailoverExhausted(cfg, failure, &count))
+	require.Equal(t, 2, count)
 }

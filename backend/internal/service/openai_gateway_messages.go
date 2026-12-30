@@ -33,6 +33,14 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 	promptCacheKey string,
 	defaultMappedModel string,
 ) (*OpenAIForwardResult, error) {
+	if diagnosticRequestedReasoningEffortFromContext(ctx) == nil {
+		ctx = WithRawRequestedReasoningEffort(ctx, body)
+	}
+	if !IsRequestedReasoningEffortInspected(ctx) && RequestedReasoningEffortFromContext(ctx) == nil {
+		if effort := CanonicalRequestedReasoningEffort(body); effort != nil {
+			ctx = WithRequestedReasoningEffort(ctx, *effort)
+		}
+	}
 	if accountContinuationShouldManage(ctx, account) {
 		return runOpenAIWithAccountContinuation(ctx, c, account, body, AccountContinuationMessages, accountContinuationBodyModel(body), accountContinuationBodyStream(body),
 			func(roundCtx context.Context, roundBody []byte) (*OpenAIForwardResult, error) {
@@ -1081,6 +1089,7 @@ func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminalWithImages(
 					payload = string(restoreCodexToolNamesFromContext(c, []byte(payload)))
 					outcomeCollector.ObserveOpenAISSEData(payload)
 					outputSlots.Observe([]byte(payload))
+					imageCounter.AddSSEData([]byte(payload))
 					var event apicompat.ResponsesStreamEvent
 					if err := json.Unmarshal([]byte(payload), &event); err == nil {
 						s.parseSSEUsageBytesWithType([]byte(payload), event.Type, &usage)
@@ -1125,6 +1134,7 @@ func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminalWithImages(
 			payload = string(restoreCodexToolNamesFromContext(c, []byte(payload)))
 			outcomeCollector.ObserveOpenAISSEData(payload)
 			outputSlots.Observe([]byte(payload))
+			imageCounter.AddSSEData([]byte(payload))
 
 			var event apicompat.ResponsesStreamEvent
 			if err := json.Unmarshal([]byte(payload), &event); err != nil {
