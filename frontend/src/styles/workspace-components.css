@@ -549,6 +549,18 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
 }
 
 @media (max-width: 767px) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .p-range > .date-picker-trigger {
+    background-clip: content-box;
+    border-width: 0;
+  }
+
+  /* Mobile record cards supply their own surface, unlike the desktop table. */
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .admin-table-stage:has([data-mobile-table-row] > .p-record) {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
   html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell .workspace-panel {
     min-width: 0;
     border: 1px solid var(--p-color-border-control);
@@ -558,17 +570,21 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
   }
 
   /* The rail is 32px tall. The actual buttons extend 6px beyond each edge. */
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) {
     align-items: stretch;
     min-height: var(--p-size-control-compact);
     gap: 0;
     padding: var(--p-space-4);
     border: 1px solid var(--p-color-border-subtle);
     border-radius: var(--p-radius-control);
+    background: var(--p-color-surface-muted);
+  }
+
+  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) {
     background: var(--p-color-surface);
   }
 
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) > :is(label, button.tab[aria-pressed]) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) > :is(label, button.tab[aria-pressed]) {
     align-items: stretch;
     justify-content: center;
     min-height: var(--p-size-touch-target);
@@ -579,7 +595,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
     background: transparent;
   }
 
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) > :is(label, button) > span {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) > :is(label, button) > span {
     display: grid;
     place-items: center;
     flex: 1;
@@ -587,19 +603,19 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
     min-height: 22px;
     padding-inline: var(--p-space-6);
     border-radius: var(--p-radius-small);
-    font: 500 14px/20px var(--p-font-sans);
+    font: var(--p-type-label);
     color: var(--p-color-text-secondary);
     text-align: center;
     overflow-wrap: anywhere;
   }
 
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)) input:checked + span, .p-segment-buttons > [aria-pressed='true'] > span) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)) input:checked + span, .p-segment-buttons > [aria-pressed='true'] > span) {
     background: var(--p-color-active);
     color: var(--p-color-text);
   }
 
   @media (hover: hover) {
-    html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)) label:hover input:enabled:not(:checked) + span, .p-segment-buttons > [aria-pressed='false']:hover > span) {
+    html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)) label:hover input:enabled:not(:checked) + span, .p-segment-buttons > [aria-pressed='false']:hover > span) {
       background: var(--p-color-surface-muted);
       color: var(--p-color-text);
     }
@@ -632,7 +648,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
 
   html.workspace-console-theme.passion-ui .passion-user-shell .p-mobile-section-nav > :is(label, a) {
     display: flex;
-    flex: 1 0 auto;
+    flex: 1 1 0;
     justify-content: center;
     align-items: stretch;
     min-width: var(--p-size-touch-target);
@@ -650,8 +666,10 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
     border-radius: 0;
     background: transparent;
     color: var(--p-color-text-secondary);
-    font: 500 14px/20px var(--p-font-sans);
-    white-space: nowrap;
+    font: var(--p-type-label);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
     outline-offset: -3px;
   }
 

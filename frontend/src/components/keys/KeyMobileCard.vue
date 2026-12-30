@@ -98,6 +98,10 @@ const Cell = ({ field }: { field: string }) => {
   cursor: pointer;
 }
 .key-card-name { font: var(--p-type-section); overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .key-card { padding-inline: var(--p-space-12); }
+  .key-card-name { font: var(--p-type-body); font-weight: 600; }
+}
 .key-card-name :deep(.keys-name > span) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .key-card-secret :deep(.keys-key-value) { justify-content: space-between; }
 .key-card-secret :deep(.p-icon-button) {

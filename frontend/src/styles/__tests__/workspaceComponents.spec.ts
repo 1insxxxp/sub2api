@@ -113,8 +113,9 @@ describe('workspace component adapters', () => {
     expect(workspaceTabs).toContain('color: var(--p-color-text);')
     expect(passionSource).toContain('.p-table tr[aria-selected="true"] { background: var(--p-color-active); }')
     expect(paginationSource).toContain('[aria-current] { color: var(--p-color-text); background: var(--p-color-active);')
-    expect(paymentAmountSource).toContain('button[aria-pressed="true"] { background: var(--p-color-active);')
-    expect(paymentMethodSource).toContain('button[aria-pressed="true"]:enabled { border-color: var(--p-color-border-control); background: var(--p-color-active);')
+    const neutralSelection = 'border-color: var(--p-color-primary); box-shadow: inset 0 0 0 1px var(--p-color-primary);'
+    expect(paymentAmountSource).toContain(`button[aria-pressed="true"] { ${neutralSelection}`)
+    expect(paymentMethodSource).toContain(`button[aria-pressed="true"]:enabled { ${neutralSelection}`)
   })
 
   it('keeps checkboxes and switches on the neutral primary colors', () => {

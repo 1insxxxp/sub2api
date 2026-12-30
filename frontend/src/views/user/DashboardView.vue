@@ -112,7 +112,6 @@ onMounted(refreshAll)
 }
 .dashboard-workspace :deep(.dashboard-stat-grid) {
   overflow: visible;
-  gap: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -144,7 +143,8 @@ onMounted(refreshAll)
 .dashboard-workspace > :is(.dashboard-charts, .activity-heatmap, .dashboard-bottom) { min-width: 0; }
 .dashboard-bottom > * { min-width: 0; }
 @media (min-width: 900px) { .dashboard-bottom { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: var(--p-space-32); } }
-@media (max-width: 639px) {
+@media (max-width: 767px) {
+  .dashboard-workspace, .dashboard-bottom { gap: var(--p-space-12); }
   .dashboard-workspace :deep(.dashboard-stat-grid) { padding: var(--p-space-12); }
   .dashboard-workspace :deep(.dashboard-platforms) { margin-inline: var(--p-space-12); }
   .dashboard-workspace :deep(.dashboard-charts) { padding: var(--p-space-12); }

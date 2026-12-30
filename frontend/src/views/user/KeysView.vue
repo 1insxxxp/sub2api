@@ -2543,7 +2543,7 @@ onUnmounted(() => {
     align-items: center;
     min-height: var(--p-size-touch-target);
     min-width: var(--p-size-touch-target);
-    padding: 0;
+    padding-inline: 0;
     gap: var(--p-space-4);
     border-radius: var(--p-radius-control);
     cursor: pointer;
@@ -2561,7 +2561,7 @@ onUnmounted(() => {
   @container key-tools (width < 248px) {
     .keys-groups-label, .keys-toolbar-selection:lang(en) span { display: none; }
   }
-  .keys-mobile-utilities > button[aria-expanded=true] { background: var(--p-color-active); color: var(--p-color-text); }
+  .keys-mobile-utilities > button[aria-expanded=true] { background-color: var(--p-color-active); color: var(--p-color-text); }
   .keys-toolbar :deep(.p-filters) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .keys-toolbar :deep(.p-filters > .p-button) { grid-column: 1 / -1; }
   .keys-table :deep(.table-mobile-selection), .keys-table :deep(.table-mobile-selection > label) { display: none; }

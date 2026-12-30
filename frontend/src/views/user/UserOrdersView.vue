@@ -12,8 +12,8 @@
             :options="statusFilters" @update:model-value="setStatus" />
         </template>
         <template #actions>
-          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="fetchOrders" />
           <PButton variant="primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</PButton>
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="fetchOrders" />
         </template>
         </PListToolbar>
 
@@ -203,7 +203,7 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 
 <style scoped>
 .orders-switch { justify-self: start; max-width: 100%; }
-.user-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
+.user-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); }
 .user-orders :deep(.p-search) { flex: 0 1 12rem; min-width: 0; }
 .order-reference { margin-block-start: var(--p-space-12); color: var(--p-color-text-secondary); }
 .refund-form { display: grid; gap: var(--p-space-8); }
@@ -217,8 +217,11 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
   .order-results :deep([data-mobile-table-row]) { margin-block: 0; }
   .order-results :deep(.order-card) { height: 100%; grid-template-rows: auto 1fr auto; }
 }
-@media (max-width: 639px) {
-  .user-orders :deep(.p-search) { flex: 1 1 6rem; }
-  .user-orders :deep(.p-button) { min-height: var(--p-size-touch-target); }
+@media (max-width: 767px) {
+  .user-orders { gap: var(--p-space-8); }
+  .user-orders :deep(.p-controls) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .user-orders :deep(.p-search) { max-width: none; }
+  .order-results :deep(> .space-y-3) { display: grid; gap: var(--p-space-8); }
+  .order-results :deep([data-mobile-table-row]) { margin-block: 0; }
 }
 </style>
