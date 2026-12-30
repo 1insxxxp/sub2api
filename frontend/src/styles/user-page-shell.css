@@ -453,7 +453,8 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell .st
 
 html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell .status-content-embedded .status-group:first-child {
   border-block-start: 0;
-  padding-block-start: var(--p-space-12);
+  margin-block-start: 0;
+  padding-block-start: 0;
 }
 
 html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(

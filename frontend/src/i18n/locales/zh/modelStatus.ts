@@ -19,8 +19,6 @@ export default {
     samples: '{count} 条成功请求的耗时记录',
     recentRequests: '最近 {count} 次请求',
     fifteenMinuteBuckets: '近 24 小时成功率 · 每格 30 分钟',
-    intervalLegend: '每 30 分钟成功率',
-    unrated: '暂无数据',
     dayAgo: '24 小时前',
     latest: '最新',
     bucketClickHint: '点击信号灯查看该时间段明细',

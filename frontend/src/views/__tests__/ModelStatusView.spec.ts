@@ -172,10 +172,11 @@ describe('ModelStatusView', () => {
     expect(wrapper.get('.status-bucket-grid').exists()).toBe(true)
   })
 
-  it('shares one legend and shows the filtered group size beside each heading', async () => {
+  it('starts with the first group and shows filtered counts without a separate legend', async () => {
     const wrapper = render()
     await flushPromises()
-    expect(wrapper.findAll('.interval-legend')).toHaveLength(1)
+    expect(wrapper.find('.recent-heading, .interval-legend').exists()).toBe(false)
+    expect(wrapper.get('.status-groups > :first-child').classes()).toContain('status-group')
     expect(wrapper.findAll('.group-size').map(el => el.text())).toEqual(['2', '1'])
     expect(wrapper.get('.model-identity .model-status-rate strong').text()).toBe('10%')
     await wrapper.get('[data-testid="model-search"]').setValue('same-model')
@@ -799,8 +800,7 @@ describe('ModelStatusView', () => {
 
     expect(wrapper.findAll('[data-testid="status-bucket"]')).toHaveLength(48)
     expect(wrapper.find('.recent-placeholder').exists()).toBe(false)
-    expect(wrapper.get('.recent-heading').text()).toContain('modelStatus.fifteenMinuteBuckets')
-    expect(wrapper.get('.recent-heading').text()).not.toContain('20/20')
+    expect(wrapper.get('.status-bucket-grid').attributes('aria-label')).toContain('modelStatus.fifteenMinuteBuckets')
     expect(wrapper.get('.model-status-rate strong').text()).toBe('75%')
     expect(wrapper.get('.outcome-counts').text()).toContain('3')
     expect(wrapper.get('.outcome-counts').text()).toContain('1')

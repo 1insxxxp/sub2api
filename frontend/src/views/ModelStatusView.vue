@@ -67,15 +67,6 @@
         </PEmptyState>
 
         <div v-if="visibleGroups.length" ref="statusGroups" class="status-groups">
-          <div v-if="hasTimeline" class="recent-heading">
-            <span>{{ t('modelStatus.fifteenMinuteBuckets') }}</span>
-            <ul class="interval-legend" :aria-label="t('modelStatus.intervalLegend')">
-              <li><i class="bucket-success" />&gt; 80%</li>
-              <li><i class="bucket-degraded" />50–80%</li>
-              <li><i class="bucket-failure" />&lt; 50%</li>
-              <li><i class="unrated-swatch" />{{ t('modelStatus.unrated') }}</li>
-            </ul>
-          </div>
           <section v-for="group in visibleGroups" :key="group.id" v-memo="[group, locale, bucketAnchorKey.startsWith(`${group.id}:`) ? bucketAnchorKey : '']" class="status-group" :aria-labelledby="`status-group-${group.id}`">
             <header class="group-heading" :data-group-id="group.id">
               <span class="group-provider-icons" aria-hidden="true">
@@ -401,7 +392,6 @@ const visibleGroups = computed(() => {
   })
 })
 const activeGroup = computed(() => visibleGroups.value.find(group => String(group.id) === activeGroupId.value) ?? visibleGroups.value[0] ?? null)
-const hasTimeline = computed(() => visibleGroups.value.some(group => group.visibleModels.some(model => model.buckets?.length)))
 const renderedModelCount = computed(() => visibleGroups.value.reduce((count, group) => count + group.visibleModels.length, 0))
 const hasMoreModels = computed(() => renderedModelCount.value < filteredModelCount.value)
 type ModelStatusBucketOutcome = ModelStatusOutcome | 'degraded' | 'no-data'
@@ -734,7 +724,7 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 .status-content-embedded { max-width: none; margin: 0; padding: 0; }
-.status-heading:not(.sr-only), .group-context, .recent-heading, .recent-heading-axis, .model-identity, .bucket-popover-rate {
+.status-heading:not(.sr-only), .group-context, .recent-heading-axis, .model-identity, .bucket-popover-rate {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -753,7 +743,7 @@ onBeforeUnmount(() => {
 .status-filters :deep(.p-select-trigger) { --p-height: var(--p-size-control-comfortable); }
 .status-filters :deep(.p-select-trigger > span), .group-context-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status-filters :deep(.p-options [role=option]) { overflow-wrap: anywhere; }
-.model-count, .refresh-countdown, .group-context, .recent-heading, .recent-heading-axis, .group-size, .bucket-popover-time, .bucket-popover-rate span {
+.model-count, .refresh-countdown, .group-context, .recent-heading-axis, .group-size, .bucket-popover-time, .bucket-popover-rate span {
   color: var(--p-color-text-secondary);
   font: var(--p-type-caption);
   font-variant-numeric: tabular-nums;
@@ -766,13 +756,9 @@ onBeforeUnmount(() => {
 .group-context span:last-child { flex: none; }
 .status-notice { margin-top: var(--p-space-12); }
 .status-empty { min-height: 200px; display: flex; align-items: center; justify-content: center; gap: var(--p-space-12); color: var(--p-color-text-secondary); }
-.recent-heading { flex-wrap: wrap; margin-top: var(--p-space-16); }
-.interval-legend, .interval-legend li, .group-heading { display: flex; align-items: center; }
-.interval-legend { flex-wrap: wrap; gap: var(--p-space-4) var(--p-space-16); padding: 0; margin: 0; list-style: none; }
-.interval-legend li { gap: var(--p-space-6); white-space: nowrap; }
-.interval-legend i { width: var(--p-space-8); height: var(--p-space-8); border-radius: var(--p-space-2); background: currentColor; }
 .status-group { margin-block: var(--p-space-32); }
-.group-heading { gap: var(--p-space-8); margin-bottom: var(--p-space-12); }
+.status-guest .status-group:first-child { margin-block-start: var(--p-space-16); }
+.group-heading { display: flex; align-items: center; gap: var(--p-space-8); margin-bottom: var(--p-space-12); }
 .group-provider-icons { display: inline-flex; flex: none; align-items: center; gap: var(--p-space-4); }
 .group-provider-icon { display: inline-flex; width: var(--p-space-24); height: var(--p-space-24); align-items: center; justify-content: center; border-radius: var(--p-radius-control); }
 .group-provider-icon-fallback { background: var(--p-color-hover); color: var(--p-color-text-secondary); }
@@ -815,7 +801,7 @@ onBeforeUnmount(() => {
 .bucket-light { padding: 0; border: 0; touch-action: manipulation; position: relative; scroll-margin-top: 160px; }
 .bucket-light::before { content: ''; position: absolute; inset: -4px -1px; }
 .bucket-light:focus-visible { outline-offset: 0; }
-.unrated-swatch, .bucket-no-data, .bucket-unknown, .bucket-empty, .recent-placeholder, .outcome-empty {
+.bucket-no-data, .bucket-unknown, .bucket-empty, .recent-placeholder, .outcome-empty {
   color: var(--p-color-status-unrated-signal);
 }
 .bucket-success, .outcome-success { color: var(--p-color-status-success-signal); }
@@ -853,8 +839,6 @@ onBeforeUnmount(() => {
   .model-grid { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-8); }
   .model-row { gap: var(--p-space-8); padding: var(--p-space-12); }
   .status-filters .model-count { display: none; }
-  .interval-legend { gap: var(--p-space-4) var(--p-space-12); }
-  .recent-heading { margin-top: var(--p-space-8); }
   .status-filters { gap: var(--p-space-8); }
 }
 @media (max-width: 767px) {

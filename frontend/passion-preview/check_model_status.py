@@ -104,7 +104,13 @@ def check(browser, args, width, theme, mode):
     if mode == 'standalone':
         expect(page.locator('.status-home-link .gateway-mark')).to_be_visible()
     expect(root.locator('.model-row')).to_have_count(18)
-    expect(root.locator('.interval-legend')).to_have_count(1)
+    expect(root.locator('.recent-heading, .interval-legend')).to_have_count(0)
+    expect(root.locator('.status-groups > .status-group:first-child .group-heading')).to_be_visible()
+    if mode == 'workspace':
+        toolbar = root.locator('.status-toolbar-shell').bounding_box()
+        heading = root.locator('.group-heading').first.bounding_box()
+        gap = heading['y'] - toolbar['y'] - toolbar['height']
+        assert 0 <= gap <= 24, (width, theme, gap)
     assert root.locator('.group-size').all_text_contents() == ['2', '9', '7']
     expect(root.locator('.model-identity .model-status-rate').first).to_be_visible()
     signals = {'success': 'statusSuccessSignal', 'degraded': 'statusWarningSignal', 'failure': 'statusDangerSignal'}
@@ -112,8 +118,6 @@ def check(browser, args, width, theme, mode):
         signals['no-data'] = 'statusUnratedSignal'
     for state, key in signals.items():
         color = 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(THEMES[theme][key].removeprefix('#')))
-        swatch = '.unrated-swatch' if state == 'no-data' else f'.bucket-{state}'
-        expect(root.locator(f'.interval-legend {swatch}')).to_have_css('background-color', color)
         expect(root.locator(f'.bucket-light.bucket-{state}').first).to_have_css('background-color', color)
     if mode == 'guest' and width == 1440:
         claude_heading = root.locator('.group-heading').nth(1)
