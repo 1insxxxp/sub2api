@@ -624,8 +624,6 @@ onUnmounted(() => { disposed = true; epoch++; clearTimeout(timer) })
   --term-ink: #202b38;
   --term-subtle: #f6f8fa;
   --term-selected: #eff5ff;
-  --term-primary: #265bc1;
-  --term-on-primary: #ffffff;
   --term-warning: #895200;
   --term-error: #b42338;
   --term-success: #14714a;
@@ -660,10 +658,10 @@ onUnmounted(() => { disposed = true; epoch++; clearTimeout(timer) })
 .modal-content:has(.acceptance) .text-amber-700 {color: var(--term-warning)}
 .modal-content:has(.acceptance) .text-red-600 {color: var(--term-error)}
 .modal-content:has(.acceptance) :is(.btn-secondary,.btn-primary) {
-  background: var(--term-subtle) !important; color: var(--term-ink) !important;
   border: 1px solid var(--term-line) !important; border-radius: 4px; box-shadow: none;
 }
-.modal-content:has(.acceptance) .btn-primary {background: var(--term-primary) !important; color: var(--term-on-primary) !important}
+.modal-content:has(.acceptance) .btn-secondary {background: var(--term-subtle) !important; color: var(--term-ink) !important}
+.dark .modal-content:has(.acceptance) .btn-primary {background: var(--term-primary) !important; color: var(--term-on-primary) !important}
 .modal-content:has(.acceptance) .btn:disabled {opacity: .48}
 .modal-content:has(.acceptance) .btn:enabled:hover {filter: brightness(1.14)}
 .acceptance :is(nav,fieldset,section,table,tr) {border-color: var(--term-line)}

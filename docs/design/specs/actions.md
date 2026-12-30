@@ -37,7 +37,7 @@ type Methods = FocusMethods
 | focus-visible | 独立外环，不改变宽度。 |
 | pressed | 中性使用 active/text，主按钮 primaryHover/onPrimary，危险按钮保持 danger/onDanger 并加内侧轮廓。不缩放或移动。 |
 | selected | 仅 pressed 属性为真时 aria-pressed=true，不能与展开混淆。 |
-| disabled | 原生禁用，不发 click，说明保留在旁。 |
+| disabled | 原生禁用，不发 click，说明保留在旁。浅色主按钮（含兼容的 `.btn-primary`）保持 primary 黑底，不降低按钮整体透明度。前景色按 onPrimary 65% 与 primary 35% 混合，保留禁用光标。深色及其他变体沿用原有状态。 |
 | readonly | 不适用。 |
 | loading | 保持名称和宽度，aria-busy=true，禁止重复动作。 |
 | invalid | 不适用，提交错误显示在字段或提示区。 |

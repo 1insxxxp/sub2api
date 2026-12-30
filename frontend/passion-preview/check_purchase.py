@@ -85,6 +85,14 @@ def check(browser, args, width, theme):
     page.goto(url)
     confirm = root.get_by_test_id('confirm-purchase')
     expect(confirm).to_be_disabled()
+    if theme == 'light':
+        expect(confirm).to_have_css('background-color', 'rgb(23, 23, 23)')
+        expect(confirm).to_have_css('opacity', '1')
+        expect(confirm).to_have_css('cursor', 'not-allowed')
+        disabled_label = confirm.evaluate('e => getComputedStyle(e).color')
+    else:
+        expect(confirm).to_have_css('background-color', 'rgb(237, 237, 237)')
+        expect(confirm).to_have_css('opacity', '0.55')
     large = root.get_by_test_id('quick-amount-3200')
     expect(large).to_contain_text('$3,200.00')
     page.evaluate('document.fonts.ready')
@@ -106,6 +114,11 @@ def check(browser, args, width, theme):
     expect(root.get_by_test_id('recharge-credited-row')).to_contain_text('$132.00')
     expect(root.get_by_test_id('quick-amount-500')).to_contain_text('$825.00')
     expect(confirm).to_be_enabled()
+    if theme == 'light':
+        expect(confirm).to_have_css('background-color', 'rgb(23, 23, 23)')
+        expect(confirm).to_have_css('opacity', '1')
+        expect(confirm).to_have_css('color', 'rgb(255, 255, 255)')
+        assert disabled_label != 'rgb(255, 255, 255)', 'Disabled primary actions need a distinct label tone'
     expect(root.get_by_test_id('payment-method-grid').get_by_role('button').last).to_be_disabled()
     activate(root.get_by_role('button', name='微信支付'))
     expect(root.get_by_test_id('wechat-payment-hint')).to_have_count(0)
