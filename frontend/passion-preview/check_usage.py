@@ -257,6 +257,17 @@ def check(browser, args, width, theme):
             assert top <= (565 if width == 320 else 505), ('Mobile first record too low', width, theme, top)
             cache = root.locator('.usage-cache-detail summary')
             assert cache.bounding_box()['height'] >= 44, (width, theme, 'cache touch target')
+        if width < 768:
+            buttons = records.locator('.p-icon-button:visible, .usage-export:visible')
+            sizes = buttons.evaluate_all('''buttons => buttons.map(button => {
+              const icon = button.querySelector('svg').getBoundingClientRect();
+              const { width, height } = button.getBoundingClientRect();
+              return [button.getAttribute('aria-label'), width, height, icon.width, icon.height,
+                      getComputedStyle(button).borderTopWidth];
+            })''')
+            assert len(sizes) >= 6, (width, theme, sizes)
+            for label, w, h, iw, ih, border in sizes:
+                assert w >= 44 and h >= 44 and iw == ih == 16 and border == '0px', (width, theme, label, sizes)
         snapshot('overview')
         if not default_expanded:
             filters.click()
