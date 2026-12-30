@@ -26,16 +26,16 @@
         <div id="usage-analytics-content" v-show="usageAnalyticsExpanded" class="usage-analytics-content">
           <UsageStatsCards v-if="usageStats" passion always-expanded data-testid="usage-stats-grid" class="workspace-stats workspace-panel" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
           <PSpinner v-else-if="endpointStatsLoading" :label="t('common.loading')" />
-          <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
+          <PErrorState v-else-if="!isLimited" :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="retryStats" />
 
           <div v-if="usageAnalyticsEmpty" class="usage-analytics-empty" data-testid="usage-analytics-empty">
             <PEmptyState compact icon="chart" :title="t('common.noData')" />
           </div>
-          <template v-else>
+          <template v-else-if="analyticsRequested && !(isLimited && (chartsFailed || modelsFailed))">
             <div class="usage-chart-granularity">
               <span class="usage-control-label">{{ t('admin.dashboard.granularity') }}</span>
               <div class="w-28">
-                <PSelect v-model="granularity" :label="t('admin.dashboard.granularity')" :options="passionGranularityOptions" @update:model-value="loadChartData" />
+                <PSelect v-model="granularity" :label="t('admin.dashboard.granularity')" :options="passionGranularityOptions" :disabled="isLimited" @update:model-value="loadChartData" />
               </div>
             </div>
             <div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
@@ -93,13 +93,13 @@
       <PFilterPanel layout="bar" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
         <template #leading>
           <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented p-segment-buttons" role="group" :aria-label="t('nav.usage')">
-            <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
+            <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="selectTab('usage')">
               <span>{{ t('usage.tabs.usage') }}</span>
             </button>
-            <button v-if="errorViewEnabled" type="button" class="tab" :aria-pressed="activeTab === 'errors'" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
+            <button v-if="errorViewEnabled" type="button" class="tab" :aria-pressed="activeTab === 'errors'" :class="{ 'tab-active': activeTab === 'errors' }" @click="selectTab('errors')">
               <span>{{ t('usage.tabs.errors') }}</span>
             </button>
-            <button data-testid="empty-response-tab" type="button" class="tab" :aria-pressed="activeTab === 'emptyResponses'" :class="{ 'tab-active': activeTab === 'emptyResponses' }" @click="switchToEmptyResponses">
+            <button data-testid="empty-response-tab" type="button" class="tab" :aria-pressed="activeTab === 'emptyResponses'" :class="{ 'tab-active': activeTab === 'emptyResponses' }" @click="selectTab('emptyResponses')">
               <span>{{ t('usage.tabs.emptyResponses') }}</span>
             </button>
           </div>
@@ -107,13 +107,13 @@
             <template v-if="activeResultsTotal > 0">{{ t('common.total') }} {{ activeResultsTotal.toLocaleString() }}</template>
           </span>
         </template>
-        <template #actions>
-          <PIconButton v-if="activeTab !== 'emptyResponses'" icon="x" :label="t('common.reset')" @click="resetFilters" />
-          <PButton v-if="activeTab === 'usage'" class="usage-export" :title="t('usage.exportCsv')" :aria-label="exporting ? t('usage.exporting') : t('usage.exportCsv')" :loading="exporting" @click="exportToCSV">
+        <template v-if="activeTab !== 'emptyResponses'" #actions>
+          <PIconButton icon="x" :label="t('common.reset')" @click="resetFilters" />
+          <PButton v-if="activeTab === 'usage'" class="usage-export" :title="t('usage.exportCsv')" :aria-label="exporting ? t('usage.exporting') : t('usage.exportCsv')" :disabled="isLimited" :loading="exporting" @click="exportToCSV">
             <template #leading><PIcon name="download" /></template>
             <span class="hidden sm:inline">{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</span>
           </PButton>
-          <div v-if="activeTab !== 'emptyResponses'" class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
+          <div class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
             <button ref="columnTriggerRef" type="button" data-testid="usage-column-settings" class="p-icon-button" :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')" :aria-expanded="showColumnDropdown" aria-controls="usage-column-menu" @click="showColumnDropdown = !showColumnDropdown">
               <PIcon name="grid" />
             </button>
@@ -123,7 +123,7 @@
               </button>
             </div>
           </div>
-          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" @click="refreshData" />
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" :disabled="isLimited" @click="refreshData" />
         </template>
         <template v-if="activeTab !== 'emptyResponses'" #default>
           <div v-if="activeTab === 'errors'" class="usage-filter-grid">
@@ -157,7 +157,10 @@
             </div>
             <div class="min-w-0 usage-filter-primary">
               <span class="input-label">{{ t('usage.model') }}</span>
-              <PCombobox v-model="modelSelectValue" v-model:query="modelSelectQuery" :label="t('usage.model')" :options="passionModelOptions" :placeholder="t('admin.usage.allModels')" :search-placeholder="t('usage.model')" :empty-label="t('common.noData')" :loading-label="t('common.loading')" @update:model-value="applyFilters" />
+              <PCombobox v-model="modelSelectValue" v-model:query="modelSelectQuery" :label="t('usage.model')" :options="passionModelOptions" :placeholder="t('admin.usage.allModels')" :search-placeholder="t('usage.model')" :empty-label="t('common.noData')" :loading-label="t('common.loading')"
+                :loading="modelStatsLoading" :query-error="modelsFailed ? t('usage.statsUnavailable') : undefined"
+                :retry-label="isLimited ? undefined : t('common.retry')" @retry="loadModelStats"
+                @update:open="onModelPickerOpen" @update:model-value="applyFilters" />
             </div>
             <div class="min-w-0 usage-filter-primary">
               <span class="input-label">{{ t('admin.usage.group') }}</span>
@@ -183,23 +186,37 @@
         </template>
       </PFilterPanel>
 
-      <div v-if="activeTab === 'emptyResponses'" class="usage-empty-response-intro flex flex-col gap-2">
-        <h3 class="text-sm font-semibold">{{ t('usage.emptyResponse.bulk.title') }}</h3>
-        <p class="usage-control-label">
-          {{ t('usage.emptyResponse.bulk.subtitle') }}
-          <span v-if="emptyResponseDailyRemaining !== null" class="ml-2 font-medium text-primary-600">
-            {{ t('usage.emptyResponse.bulk.dailyRemaining', { count: emptyResponseDailyRemaining }) }}
-          </span>
-        </p>
-        <ul class="usage-claim-rules">
-          <li>{{ t('usage.emptyResponse.claimRules.tavernOnly') }}</li>
-          <li>{{ t('usage.emptyResponse.claimRules.dailyLimit') }}</li>
-          <li>{{ t('usage.emptyResponse.claimRules.tokenLimit') }}</li>
-        </ul>
-        <EmptyResponseCompensationRules class="max-w-2xl" />
+      <div v-if="activeTab === 'emptyResponses'" class="usage-empty-response-intro">
+        <div class="usage-claim-heading">
+          <div>
+            <h3>{{ t('usage.emptyResponse.bulk.title') }}</h3>
+            <p>{{ t('usage.emptyResponse.bulk.subtitle') }}</p>
+          </div>
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" :disabled="isLimited" @click="refreshData" />
+        </div>
+        <dl class="usage-claim-rules">
+          <div>
+            <dt>{{ t('usage.emptyResponse.bulk.scopeLabel') }}</dt>
+            <dd>{{ t('usage.emptyResponse.bulk.scopeValue') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('usage.emptyResponse.outputTokens') }}</dt>
+            <dd>{{ t('usage.emptyResponse.bulk.outputLimit') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('usage.emptyResponse.bulk.dailyLabel') }}</dt>
+            <dd>{{ t('usage.emptyResponse.bulk.dailyValue') }}</dd>
+            <dd v-if="emptyResponseDailyRemaining !== null">{{ t('usage.emptyResponse.bulk.dailyRemaining', { count: emptyResponseDailyRemaining }) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('usage.emptyResponse.capTitle') }}</dt>
+            <dd>{{ t('usage.emptyResponse.bulk.capValue') }}</dd>
+          </div>
+        </dl>
       </div>
 
-      <PErrorState v-if="recordFailure" :title="t('nav.usage')" :message="recordFailure.title" retryable :retry-label="t('common.retry')" @retry="recordFailure?.retry()" />
+      <p v-if="isLimited && !recordFailure" class="usage-control-label usage-retry-notice" role="status">{{ retryMessage }}</p>
+      <PErrorState v-if="recordFailure" :title="t('nav.usage')" :message="isLimited ? retryMessage : recordFailure.title" :retryable="!isLimited" :retry-label="t('common.retry')" @retry="recordFailure?.retry()" />
       <template v-else-if="activeTab === 'usage'">
         <div class="usage-results-panel">
         <div class="workspace-records usage-records-surface usage-table-surface">
@@ -273,6 +290,7 @@
                   :data-testid="`claim-empty-response-mobile-${row.usage_log_id}`"
                   class="usage-claim-action"
                   :loading="emptyResponseClaimingRowId === row.usage_log_id"
+                  :disabled="isLimited"
                   @click="claimEmptyResponseRow(row)"
                 >
                   {{ emptyResponseClaimingRowId === row.usage_log_id ? t('usage.emptyResponse.claimingOne') : t('usage.emptyResponse.claimOne') }}
@@ -336,7 +354,7 @@
                 </div>
                 <div class="usage-claim-meta-row">
                   <span class="usage-claim-meta-label">{{ t('usage.emptyResponse.reason') }}</span>
-                  <span class="usage-claim-meta-value" :title="t(`usage.emptyResponse.reasonCode.${row.reason_code}`)">{{ t(`usage.emptyResponse.reasonCode.${row.reason_code}`) }}</span>
+                  <span class="usage-claim-meta-value" :title="claimReason(row.reason_code)">{{ claimReason(row.reason_code) }}</span>
                 </div>
               </div>
             </article>
@@ -381,6 +399,7 @@
                     :data-testid="`claim-empty-response-desktop-${row.usage_log_id}`"
                     class="whitespace-nowrap"
                     :loading="emptyResponseClaimingRowId === row.usage_log_id"
+                    :disabled="isLimited"
                     @click="claimEmptyResponseRow(row)"
                   >
                     {{ emptyResponseClaimingRowId === row.usage_log_id ? t('usage.emptyResponse.claimingOne') : t('usage.emptyResponse.claimOne') }}
@@ -392,7 +411,7 @@
                 </td>
                 <td class="usage-claim-cell usage-claim-cell-model">
                   <span :data-testid="`empty-response-model-${row.usage_log_id}`" class="usage-claim-model" :title="row.model">{{ row.model }}</span>
-                  <span class="usage-claim-reason" :title="t(`usage.emptyResponse.reasonCode.${row.reason_code}`)">{{ t(`usage.emptyResponse.reasonCode.${row.reason_code}`) }}</span>
+                  <span class="usage-claim-reason" :title="claimReason(row.reason_code)">{{ claimReason(row.reason_code) }}</span>
                 </td>
                 <td class="usage-claim-cell usage-claim-cell-group">
                   <span
@@ -500,6 +519,7 @@ import '@/styles/usage-records.css'
 import { PButton, PCombobox, PEmptyState, PErrorState, PFilterPanel, PIcon, PIconButton, PPageHeader, PSelect, PSpinner } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -517,7 +537,6 @@ import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import EmptyResponseClaimDialog from '@/components/usage/EmptyResponseClaimDialog.vue'
-import EmptyResponseCompensationRules from '@/components/usage/EmptyResponseCompensationRules.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
@@ -540,7 +559,11 @@ import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 
 type UsageSelectOption = { value: string | number | boolean | null; label: string; disabled?: boolean }
 
-const { t } = useI18n()
+const { t, te } = useI18n()
+const claimReason = (reason: string) => {
+  const key = `usage.emptyResponse.reasonCode.${reason}`
+  return reason && te(key) ? t(key) : '-'
+}
 const appStore = useAppStore()
 const route = useRoute()
 const appearance = usePassionAppearance()
@@ -750,6 +773,7 @@ const activeResultsLabel = computed(() => {
   return t('usage.tabs.usage')
 })
 const activeResultsTotal = computed(() => {
+  if (recordFailure.value) return 0
   if (activeTab.value === 'errors') return errorTotal.value
   if (activeTab.value === 'emptyResponses') return emptyResponsePagination.total
   return pagination.total
@@ -884,7 +908,34 @@ const buildUsageListParams = (page: number, pageSize: number): UsageQueryParams 
   sort_order: sortState.sort_order,
 })
 
+// The usage endpoints share one per-user rate limit, including the three analytics requests.
+const retrySeconds = ref(0)
+const isLimited = computed(() => retrySeconds.value > 0)
+const retryMessage = computed(() => t('usage.retryAfter', { seconds: retrySeconds.value }))
+let retryAt = 0
+const cooldown = useIntervalFn(() => {
+  retrySeconds.value = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000))
+  if (!retrySeconds.value) cooldown.pause()
+}, 1000, { immediate: false })
+
+const handleRateLimit = (error: unknown) => {
+  const failure = error as { status?: number; retry_after_seconds?: number } | null
+  if (failure?.status !== 429) return false
+  const seconds = Math.max(1, Math.ceil(failure.retry_after_seconds ?? 60))
+  retryAt = Math.max(retryAt, Date.now() + seconds * 1000)
+  retrySeconds.value = Math.ceil((retryAt - Date.now()) / 1000)
+  cooldown.resume()
+  return true
+}
+
+// A pending, empty or failed list is not an invitation to fetch it again on tab change.
+const requestedTabs = new Set<UsageTab>()
 const recordFailures = reactive({ usage: false, errors: false, emptyResponses: false })
+const beginListRequest = (tab: UsageTab) => {
+  requestedTabs.add(tab)
+  recordFailures[tab] = isLimited.value
+  return !isLimited.value
+}
 const recordFailure = computed(() => {
   if (!recordFailures[activeTab.value]) return null
   if (activeTab.value === 'errors') return { title: t('usage.errors.failedToLoad'), retry: loadErrors }
@@ -899,8 +950,8 @@ function onColumnFocusOut(event: FocusEvent) {
 }
 
 const loadLogs = async () => {
-  recordFailures.usage = false
   abortController?.abort()
+  if (!beginListRequest('usage')) return
   const controller = new AbortController()
   abortController = controller
   loading.value = true
@@ -914,7 +965,10 @@ const loadLogs = async () => {
     }
   } catch (error: any) {
     if (error?.name !== 'AbortError' && error?.code !== 'ERR_CANCELED') {
-      if (!controller.signal.aborted) recordFailures.usage = true
+      if (!controller.signal.aborted) {
+        handleRateLimit(error)
+        recordFailures.usage = true
+      }
     }
   } finally {
     if (abortController === controller) loading.value = false
@@ -924,7 +978,10 @@ const loadLogs = async () => {
 let emptyResponseReqSeq = 0
 const loadEmptyResponses = async () => {
   const seq = ++emptyResponseReqSeq
-  recordFailures.emptyResponses = false
+  if (!beginListRequest('emptyResponses')) {
+    emptyResponseLoading.value = false
+    return
+  }
   emptyResponseLoading.value = true
   try {
     const res = await usageAPI.listRecentEmptyResponses({
@@ -938,7 +995,7 @@ const loadEmptyResponses = async () => {
     emptyResponsePagination.page_size = res.page_size
   } catch (error) {
     if (seq !== emptyResponseReqSeq) return
-    console.error('[UsageView] loadEmptyResponses failed:', error)
+    if (!handleRateLimit(error)) console.error('[UsageView] loadEmptyResponses failed:', error)
     recordFailures.emptyResponses = true
   } finally {
     if (seq === emptyResponseReqSeq) emptyResponseLoading.value = false
@@ -949,14 +1006,25 @@ const canClaimEmptyResponseRow = (row: EmptyResponseRecord) =>
   row.status === 'claimable' && emptyResponseDailyRemaining.value !== 0
     && Number.isFinite(row.estimated_refund) && row.estimated_refund! > 0
 
-const markEmptyResponseRowDailyLimited = (row: EmptyResponseRecord) => {
-  row.status = 'daily_limited'
-  row.reason_code = 'daily_limit_manual_review'
-  emptyResponseDailyRemaining.value = 0
+const handleClaimError = (error: unknown, row?: EmptyResponseRecord) => {
+  const failure = error as { reason?: string; code?: string } | null
+  const dailyLimit = 'EMPTY_RESPONSE_CLAIM_DAILY_LIMIT_EXCEEDED'
+  if (failure?.reason === dailyLimit || failure?.code === dailyLimit) {
+    if (row) {
+      row.status = 'daily_limited'
+      row.reason_code = 'daily_limit_manual_review'
+    }
+    emptyResponseDailyRemaining.value = 0
+    appStore.showWarning(t('usage.emptyResponse.dailyLimitReached'))
+  } else if (handleRateLimit(error)) {
+    appStore.showWarning(retryMessage.value)
+  } else {
+    appStore.showError(t('usage.emptyResponse.submitFailed'))
+  }
 }
 
 const claimEmptyResponseRow = async (row: EmptyResponseRecord) => {
-  if (!canClaimEmptyResponseRow(row) || emptyResponseClaimingRowId.value !== null) return
+  if (isLimited.value || !canClaimEmptyResponseRow(row) || emptyResponseClaimingRowId.value !== null) return
   emptyResponseClaimingRowId.value = row.usage_log_id
   try {
     const claim = await usageAPI.submitEmptyResponseClaim(row.usage_log_id, { reason: '' })
@@ -965,18 +1033,13 @@ const claimEmptyResponseRow = async (row: EmptyResponseRecord) => {
     row.reason_code = claim.reason_code
     row.refunded_amount = claim.refunded_amount
     row.estimated_refund = claim.estimated_refund
+    requestedTabs.delete('usage')
     if (emptyResponseDailyRemaining.value !== null) {
       emptyResponseDailyRemaining.value = Math.max(0, emptyResponseDailyRemaining.value - 1)
     }
     appStore.showSuccess(t('usage.emptyResponse.singleClaimSuccess'))
-  } catch (error: any) {
-    console.error('[UsageView] claimEmptyResponseRow failed:', error)
-    if (error?.status === 429 || error?.reason === 'EMPTY_RESPONSE_CLAIM_DAILY_LIMIT_EXCEEDED') {
-      markEmptyResponseRowDailyLimited(row)
-      appStore.showWarning(t('usage.emptyResponse.dailyLimitReached'))
-    } else {
-      appStore.showError(t('usage.emptyResponse.submitFailed'))
-    }
+  } catch (error) {
+    handleClaimError(error, row)
   } finally {
     emptyResponseClaimingRowId.value = null
   }
@@ -990,6 +1053,10 @@ const openEmptyResponseClaim = (log: UsageLog) => {
 const submitEmptyResponseClaim = async (reason: string) => {
   const selected = selectedClaimLog.value
   if (!selected || claimSubmitting.value) return
+  if (isLimited.value) {
+    appStore.showWarning(retryMessage.value)
+    return
+  }
   claimSubmitting.value = true
   try {
     const claim = await usageAPI.submitEmptyResponseClaim(selected.id, { reason })
@@ -1003,16 +1070,17 @@ const submitEmptyResponseClaim = async (reason: string) => {
       row.net_actual_cost = Math.max(0, row.actual_cost - row.compensated_cost)
     }
     selectedClaimLog.value = null
+    requestedTabs.delete('emptyResponses')
     appStore.showSuccess(t('usage.emptyResponse.submitSuccess'))
   } catch (error) {
-    console.error('Failed to submit empty response claim:', error)
-    appStore.showError(t('usage.emptyResponse.submitFailed'))
+    handleClaimError(error)
   } finally {
     claimSubmitting.value = false
   }
 }
 
 const loadStats = async () => {
+  if (isLimited.value) return
   const seq = ++statsReqSeq
   usageStats.value = null
   endpointStatsLoading.value = true
@@ -1025,7 +1093,7 @@ const loadStats = async () => {
     endpointPathStats.value = []
   } catch (error) {
     if (seq !== statsReqSeq) return
-    console.error('Failed to load usage stats:', error)
+    if (!handleRateLimit(error)) console.error('Failed to load usage stats:', error)
     inboundEndpointStats.value = []
     upstreamEndpointStats.value = []
     endpointPathStats.value = []
@@ -1036,7 +1104,9 @@ const loadStats = async () => {
 
 const modelsFailed = ref(false)
 const chartsFailed = ref(false)
+const analyticsRequested = ref(false)
 const usageAnalyticsEmpty = computed(() => {
+  if (!analyticsRequested.value || !usageStats.value) return false
   // Summary metrics can exist even when the chart endpoints return no
   // buckets. In that case, rendering four empty chart shells consumes most
   // of the first viewport and pushes the records below the fold.
@@ -1050,7 +1120,14 @@ const usageAnalyticsEmpty = computed(() => {
     !chartsLoading.value && !modelsFailed.value && !chartsFailed.value
 })
 
+let modelsRequested = false
+const onModelPickerOpen = (open: boolean) => {
+  if (open && !modelsRequested) void loadModelStats()
+}
+
 const loadModelStats = async () => {
+  if (isLimited.value) return
+  modelsRequested = true
   modelsFailed.value = false
   const seq = ++modelStatsReqSeq
   modelStatsLoading.value = true
@@ -1065,7 +1142,7 @@ const loadModelStats = async () => {
   } catch (error) {
     if (seq !== modelStatsReqSeq) return
     modelsFailed.value = true
-    console.error('Failed to load model stats:', error)
+    if (!handleRateLimit(error)) console.error('Failed to load model stats:', error)
     requestedModelStats.value = []
   } finally {
     if (seq === modelStatsReqSeq) modelStatsLoading.value = false
@@ -1073,6 +1150,7 @@ const loadModelStats = async () => {
 }
 
 const loadChartData = async () => {
+  if (isLimited.value) return
   chartsFailed.value = false
   const seq = ++chartReqSeq
   chartsLoading.value = true
@@ -1090,7 +1168,7 @@ const loadChartData = async () => {
   } catch (error) {
     if (seq !== chartReqSeq) return
     chartsFailed.value = true
-    console.error('Failed to load chart data:', error)
+    if (!handleRateLimit(error)) console.error('Failed to load chart data:', error)
     trendData.value = []
     groupStats.value = []
   } finally {
@@ -1108,22 +1186,75 @@ const refreshModelOptions = (models: ModelStat[]) => {
   modelOptionValues.value = Array.from(set).sort()
 }
 
-const applyFilters = () => {
-  pagination.page = 1
-  void loadLogs()
+const ensureAnalytics = () => {
+  if (!usageAnalyticsExpanded.value || analyticsRequested.value || isLimited.value) return
+  analyticsRequested.value = true
   void loadStats()
-  void loadModelStats()
+  if (!modelsRequested) void loadModelStats()
   void loadChartData()
-  resetErrorRows()
+}
+
+const retryStats = () => analyticsRequested.value ? loadStats() : ensureAnalytics()
+
+const invalidateAnalytics = () => {
+  analyticsRequested.value = false
+  modelsRequested = false
+  ++statsReqSeq
+  ++modelStatsReqSeq
+  ++chartReqSeq
+  endpointStatsLoading.value = false
+  modelStatsLoading.value = false
+  chartsLoading.value = false
+  modelsFailed.value = false
+  chartsFailed.value = false
+  usageStats.value = null
+  requestedModelStats.value = []
+  inboundEndpointStats.value = []
+  groupStats.value = []
+  trendData.value = []
+}
+
+const loadActiveList = () => {
+  if (activeTab.value === 'errors') return loadErrors()
+  if (activeTab.value === 'emptyResponses') return loadEmptyResponses()
+  return loadLogs()
+}
+
+const selectTab = (tab: UsageTab) => {
+  activeTab.value = tab
+  if (!requestedTabs.has(tab)) void loadActiveList()
+}
+
+const applyFilters = () => {
+  reloadFilteredData(false)
+}
+
+const reloadFilteredData = (resetErrors: boolean) => {
+  pagination.page = 1
+  pagination.total = 0
+  usageLogs.value = []
+  abortController?.abort()
+  requestedTabs.delete('usage')
+  if (resetErrors) {
+    ++errorReqSeq
+    errorLoading.value = false
+    errorRows.value = []
+    errorTotal.value = 0
+    errorPage.value = 1
+    requestedTabs.delete('errors')
+  }
+  // Empty responses always cover the last seven days, independently of the date picker.
+  if (activeTab.value !== 'emptyResponses') void loadActiveList()
+  invalidateAnalytics()
+  ensureAnalytics()
 }
 
 const refreshData = () => {
-  void loadLogs()
-  void loadStats()
-  void loadModelStats()
-  void loadChartData()
-  if (activeTab.value === 'errors') void loadErrors()
-  if (activeTab.value === 'emptyResponses') void loadEmptyResponses()
+  if (isLimited.value || currentPrimaryLoading.value) return
+  void loadActiveList()
+  if (activeTab.value !== 'usage') return
+  invalidateAnalytics()
+  ensureAnalytics()
 }
 
 const resetFilters = () => {
@@ -1139,11 +1270,10 @@ const resetFilters = () => {
     billing_mode: null,
   }
   granularity.value = getGranularityForRange(range.start, range.end)
-  applyFilters()
   if (activeTab.value === 'errors') {
     errorFilter.value = { model: '', category: '', api_key_id: null, status_code: null }
-    applyErrorFilters()
   }
+  reloadFilteredData(true)
 }
 
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
@@ -1152,7 +1282,7 @@ const onDateRangeChange = (range: { startDate: string; endDate: string; preset: 
   filters.value.start_date = range.startDate
   filters.value.end_date = range.endDate
   granularity.value = getGranularityForRange(range.startDate, range.endDate)
-  applyFilters()
+  reloadFilteredData(true)
 }
 
 const handlePageChange = (page: number) => {
@@ -1452,21 +1582,13 @@ const loadFilterOptions = async () => {
   }
 }
 
-const resetErrorRows = () => {
-  errorPage.value = 1
-  if (activeTab.value === 'errors') {
-    void loadErrors()
-  } else {
-    ++errorReqSeq
-    errorLoading.value = false
-    errorRows.value = []
-    errorTotal.value = 0
-  }
-}
 
 const loadErrors = async () => {
-  recordFailures.errors = false
   const seq = ++errorReqSeq
+  if (!beginListRequest('errors')) {
+    errorLoading.value = false
+    return
+  }
   errorLoading.value = true
   try {
     const resp = await usageAPI.listMyErrorRequests({
@@ -1488,7 +1610,7 @@ const loadErrors = async () => {
     if (seq !== errorReqSeq) return
     errorRows.value = []
     errorTotal.value = 0
-    console.error('[UsageView] loadErrors failed:', error)
+    if (!handleRateLimit(error)) console.error('[UsageView] loadErrors failed:', error)
     recordFailures.errors = true
   } finally {
     if (seq === errorReqSeq) errorLoading.value = false
@@ -1513,18 +1635,10 @@ const onErrorPageSize = (pageSize: number) => {
   void loadErrors()
 }
 
-const switchToErrors = () => {
-  activeTab.value = 'errors'
-  if (errorRows.value.length === 0) void loadErrors()
-}
-
-const switchToEmptyResponses = () => {
-  activeTab.value = 'emptyResponses'
-  if (emptyResponseRows.value.length === 0) void loadEmptyResponses()
-}
 
 const toggleUsageAnalytics = () => {
   usageAnalyticsExpanded.value = !usageAnalyticsExpanded.value
+  ensureAnalytics()
   try {
     localStorage.setItem(usageAnalyticsStorageKey, usageAnalyticsExpanded.value ? '1' : '0')
   } catch {
@@ -1551,6 +1665,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   ++errorReqSeq
+  ++emptyResponseReqSeq
+  ++statsReqSeq
+  ++modelStatsReqSeq
+  ++chartReqSeq
   abortController?.abort()
   document.removeEventListener('click', handleColumnClickOutside)
 })

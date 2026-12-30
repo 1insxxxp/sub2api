@@ -53,7 +53,9 @@ describe('usage records responsive layout', () => {
 
   it('separates record controls from the result surface', () => {
     expect(view).toContain('<template #leading>')
-    expect(view).toContain('<template #actions>')
+    expect(view).toContain(`<template v-if="activeTab !== 'emptyResponses'" #actions>`)
+    expect(view).toContain('class="usage-claim-heading"')
+    expect(source).toContain('@container usage-claims (min-width: 640px)')
     expect(view).toContain('class="usage-results-panel"')
     expect(view).toContain('class="usage-results-count" aria-live="polite"')
     expect(view).toContain('const activeResultsTotal = computed(() => {')

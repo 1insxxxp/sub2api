@@ -277,7 +277,7 @@ def check(browser, args, width, theme):
         records.locator('.p-error-state button').click()
         expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
         stats = root.get_by_test_id('usage-stats-grid')
-        expect(stats).to_contain_text('0.0260')
+        assert not any(name.startswith(('usage/stats', 'usage/dashboard/')) for name in requests), requests
         expect(stats).to_be_hidden()
         assert requests.count('usage') == 2
         expect(root).to_have_attribute('data-palette', palette)
@@ -368,6 +368,7 @@ def check(browser, args, width, theme):
         toggle.click()
         expect(root.locator('.usage-analytics-content')).to_be_visible()
         expect(stats).to_be_visible()
+        expect(stats).to_contain_text('0.0260')
         cache = stats.locator('.usage-cache-detail summary')
         if width in (320, 390):
             assert cache.bounding_box()['height'] >= 44, (width, theme, 'cache touch target')
@@ -482,8 +483,28 @@ def check(browser, args, width, theme):
         expect(dialog).to_have_count(0)
         tab_buttons.nth(2).click()
         claims = records.get_by_test_id('empty-response-mobile-list' if width < 1024 else 'empty-response-table-scroll')
+        other_layout = records.get_by_test_id('empty-response-table-scroll' if width < 1024 else 'empty-response-mobile-list')
         expect(claims).to_be_visible()
+        expect(other_layout).to_be_hidden()
+        expect(claims).not_to_contain_text('reasonCode.undefined')
         expect(claims).to_contain_text('0.016750')
+        expect(records.locator('.p-filter-panel-actions')).to_have_count(0)
+        heading = records.locator('.usage-claim-heading')
+        refresh = heading.get_by_role('button', name='刷新', exact=True)
+        title_box = heading.locator('h3').bounding_box()
+        button_box = refresh.bounding_box()
+        assert button_box['x'] >= title_box['x'] + title_box['width'], (width, theme, button_box, title_box)
+        assert button_box['y'] <= title_box['y'] + title_box['height'], (width, theme, button_box, title_box)
+        if width < 768:
+            assert min(button_box['width'], button_box['height']) >= 44, button_box
+        expect(records.locator('.usage-claim-rules dt')).to_have_count(4)
+        before_refresh = len(requests)
+        with page.expect_response('**/usage/empty-responses?*'):
+            refresh.click()
+        assert [r for r in requests[before_refresh:] if r.startswith('usage')] == ['usage/empty-responses'], requests
+        expect(claims).to_be_visible()
+        heading.scroll_into_view_if_needed()
+        snapshot('claim-rules')
         check_pager()
         claims.evaluate('el => el.scrollIntoView({block: "center"})')
         snapshot('claims')

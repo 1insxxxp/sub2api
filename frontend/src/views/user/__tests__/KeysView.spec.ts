@@ -458,7 +458,7 @@ describe('user KeysView column settings', () => {
       expect(wrapper.find('[data-test="keys-tools-menu"]').exists()).toBe(false)
       await wrapper.get('[data-test="keys-mobile-custom-groups"]').trigger('click')
       expect(wrapper.find('[data-test="custom-groups-dialog"]').exists()).toBe(true)
-      await wrapper.get('[data-test="custom-groups-dialog"] [data-test="close-dialog"]').trigger('click')
+      await wrapper.get('[role="dialog"] [data-test="close-dialog"]').trigger('click')
       await wrapper.get('[data-test="keys-more-toggle"]').trigger('click')
       expect(wrapper.get('[data-test="keys-tools-menu"]').attributes('role')).toBe('menu')
       await wrapper.get('[data-test="keys-mobile-columns"]').trigger('click')
