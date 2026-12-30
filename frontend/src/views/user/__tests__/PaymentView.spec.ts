@@ -343,10 +343,26 @@ describe('PaymentView help text', () => {
     expect(selector.props('selected')).toBe('alipay')
   })
 
+  it('pairs the configured payment instructions with an order lookup, without submitting', async () => {
+    const wrapper = await mountHelp('Check your order before paying again.')
+    const help = wrapper.get('.payment-help')
+    expect(help.get('h2').text()).toBe('payment.helpTitle')
+    expect(help.get('.p-prose').text()).toBe('Check your order before paying again.')
+    await help.get('button').trigger('click')
+    expect(routerPush).toHaveBeenCalledWith('/orders')
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('omits the help section when both instructions and image are absent', async () => {
+    const wrapper = await mountHelp('')
+    expect(wrapper.find('.payment-help').exists()).toBe(false)
+  })
+
   it('renders headings, emphasis, links, and lists in payment help without starting checkout', async () => {
     const wrapper = await mountHelp('## Recharge help\n\n**Read first**\n\n- [Contact support](https://example.com/help)')
     const help = wrapper.get('.p-prose')
     expect(help.get('h2').text()).toBe('Recharge help')
+    expect(wrapper.findAll('.payment-help h2')).toHaveLength(1)
     expect(help.get('strong').text()).toBe('Read first')
     expect(help.get('li a').attributes('href')).toBe('https://example.com/help')
     expect(createOrder).not.toHaveBeenCalled()

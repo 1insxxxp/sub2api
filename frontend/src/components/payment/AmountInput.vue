@@ -7,6 +7,7 @@
           :aria-label="$slots.credit ? undefined : getAmountAriaLabel(amt)" :data-testid="`quick-amount-${amt}`" @click="selectAmount(amt)">
           <span data-testid="recharge-rule-row" class="tier">
             <span class="price">
+              <span class="choice" aria-hidden="true"><PIcon v-if="modelValue === amt" name="check" size="small" /></span>
               <s v-if="getAmountDisplay(amt)?.original"><span class="p-visually-hidden">{{ t('payment.rechargePromotionOriginalPrice') }}</span>{{ getAmountDisplay(amt)?.original }}</s>
               <strong>{{ getAmountDisplay(amt)?.current ?? (currency ? formatPaymentAmount(amt, currency) : amt) }}</strong>
               <PBadge v-if="quoteFor(amt).percent > 0" tone="success" data-testid="quick-amount-bonus-badge">{{ badgeText(amt) }}</PBadge>
@@ -29,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { PBadge, PInput } from '@/components/passion'
+import { PBadge, PIcon, PInput } from '@/components/passion'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
@@ -167,16 +168,21 @@ watch(() => props.modelValue, (v) => {
 .amount-picker, .custom { display: grid; gap: var(--p-space-12); min-width: 0; }
 fieldset { min-inline-size: 0; margin: 0; }
 legend { font: var(--p-type-section); margin-bottom: var(--p-space-12); }
-.amount-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: var(--p-space-8); }
-button { display: grid; align-content: center; text-align: start; min-height: 76px; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback), transform var(--p-motion-feedback); }
+.amount-picker { container-type: inline-size; }
+.amount-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); }
+button { display: grid; min-width: 0; align-content: start; text-align: start; min-height: 76px; padding: var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback), transform var(--p-motion-feedback); }
 button:hover { border-color: var(--p-color-border-control); background: var(--p-color-hover); }
 button:active { transform: translateY(1px); }
-button[aria-pressed="true"] { background: var(--p-color-active); border-color: var(--p-color-border-control); box-shadow: inset 0 0 0 1px var(--p-color-border-control); }
-button[aria-pressed="true"] strong { color: var(--p-color-text); }
-.tier { display: grid; gap: var(--p-space-4); font: var(--p-type-caption); color: var(--p-color-text-secondary); }
-.price { display: flex; gap: var(--p-space-6); align-items: center; flex-wrap: wrap; }
+button[aria-pressed="true"] { border-color: var(--p-color-primary); box-shadow: inset 0 0 0 1px var(--p-color-primary); }
+.tier { container-type: inline-size; display: grid; min-width: 0; gap: var(--p-space-4); font: var(--p-type-caption); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.price { position: relative; display: flex; gap: var(--p-space-6); align-items: center; flex-wrap: wrap; padding-inline-end: var(--p-space-20); }
+.choice { position: absolute; inset-inline-end: 0; top: var(--p-space-4); width: var(--p-size-icon-small); height: var(--p-size-icon-small); display: grid; place-items: center; border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-round); }
+button[aria-pressed="true"] .choice { background: var(--p-color-primary); color: var(--p-color-on-primary); border: 0; }
 strong { font: var(--p-type-section); color: var(--p-color-text); }
 .saving { color: var(--p-color-success); }
 button:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
-@media (max-width: 480px) { .amount-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } button { padding: var(--p-space-8); } }
+@container (min-width: 540px) { .amount-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 440px) { .amount-grid { gap: var(--p-space-8); } button { padding: var(--p-space-12); } }
+@container (max-width: 340px) { button { padding: var(--p-space-8); } }
+@container (max-width: 264px) { .amount-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>
