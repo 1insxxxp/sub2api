@@ -76,13 +76,14 @@ beforeEach(() => {
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
 describe('model ranking presentation', () => {
-  it('shows the ranking title without a subtitle and preserves the usage popularity data', async () => {
+  it('shows model and channel details with a primary action but no heat indicators', async () => {
     const wrapper = render()
     await flushPromises()
     expect(fetchModelRanking).toHaveBeenCalledWith('7d', 'gemini')
     expect(wrapper.get('.model-ranking-header h1').text()).toBe('modelRanking.title')
     expect(wrapper.find('.model-ranking-header .p-page-description').exists()).toBe(false)
-    expect(wrapper.get('thead').text()).toContain('modelRanking.heat')
+    expect(wrapper.get('thead').text()).not.toContain('modelRanking.heat')
+    expect(wrapper.findAll('thead th')).toHaveLength(3)
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('gemini-fixture')
@@ -91,10 +92,16 @@ describe('model ranking presentation', () => {
     expect(rows[0].get('.channel-mark').attributes('data-provider')).toBe('anthropic')
     expect(wrapper.get('.model-ranking-mobile .channel-mark').attributes('data-provider')).toBe('anthropic')
     expect(rows[1].get('.channel-mark').attributes('data-provider')).toBe('gemini')
-    expect(rows[0].get('progress').attributes('value')).toBe('97.5')
-    expect(rows[0].get('progress').attributes('aria-valuetext')).toBe('97.5%')
+    expect(wrapper.find('progress').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('97.5%')
     expect(rows[1].text()).toContain('modelRanking.unknownGroup')
     expect(wrapper.findAll('.model-ranking-mobile article')).toHaveLength(2)
+    for (const layout of ['.model-ranking-desktop', '.model-ranking-mobile']) {
+      const action = wrapper.get(layout + ' .model-ranking-create')
+      expect(action.attributes('data-variant')).toBe('primary')
+      expect(action.attributes('data-size')).toBe('compact')
+      expect(action.text()).toBe('modelRanking.createKey')
+    }
   })
 
   it('filters models and groups locally and restores them when search is cleared', async () => {

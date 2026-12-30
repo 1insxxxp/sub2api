@@ -180,14 +180,24 @@ def check(browser, args, width, theme):
     expect(rows.first.locator('.channel-mark')).to_have_attribute('data-provider', 'gemini')
     expect(rows.nth(1).locator('.channel-mark')).to_have_attribute('data-provider', 'anthropic')
     expect(rows.nth(1).locator('.channel-mark svg')).to_be_visible()
+    expect(root.locator('progress, [role="progressbar"]')).to_have_count(0)
+    expect(root).not_to_contain_text('使用热度')
     capture('ranking')
     assert root.locator('.p-table-scroll').evaluate('e => e.scrollWidth <= e.clientWidth')
     ranges = root.locator('.p-segment')
     assert ranges.bounding_box()['width'] <= width - 32
     if width < 768:
         assert root.locator('.p-toolbar').bounding_box()['height'] < 125
-        assert root.locator('article').first.locator('button').bounding_box()['height'] >= 44
+        assert rows.first.bounding_box()['height'] <= 80
+        assert rows.first.locator('button').bounding_box()['height'] >= 44
+        assert rows.evaluate_all('''items => items.every(item => {
+            const box = selector => item.querySelector(selector).getBoundingClientRect()
+            const action = box('button'), group = box('.model-ranking-group')
+            return item.scrollWidth <= item.clientWidth && box('header').right <= action.left
+                && group.right <= action.left && group.top >= box('header').bottom
+        })'''), 'Ranking details or action overlap'
     trigger = rows.first.locator('button')
+    expect(trigger).to_have_css('background-color', 'rgb(23, 23, 23)' if theme == 'light' else 'rgb(237, 237, 237)')
     for action in ('escape', 'manage'):
         with page.expect_request('**/api/v1/keys'):
             trigger.focus()

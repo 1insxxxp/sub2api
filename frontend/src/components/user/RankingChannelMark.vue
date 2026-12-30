@@ -28,11 +28,8 @@ const marks = computed(() => KEY_GROUP_PROVIDER_ICONS[provider.value])
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--p-color-border-subtle);
-  border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface);
+  width: var(--p-space-24);
+  height: var(--p-space-20);
   color: var(--p-color-text-secondary);
 }
 </style>

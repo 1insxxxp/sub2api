@@ -54,9 +54,10 @@ describe('ModelRankingView', () => {
     await flushPromises()
     expect(fetchModelRanking).toHaveBeenCalledWith('7d', 'gemini')
     expect(wrapper.text()).toContain('gpt-5')
-    expect(wrapper.findAll('thead th').map(header => header.text())).toEqual(['Model', 'Group', 'Heat', 'Quick use'])
+    expect(wrapper.findAll('thead th').map(header => header.text())).toEqual(['Model', 'Group', 'Quick use'])
     expect(wrapper.find('.model-ranking-model-cell').text()).toContain('1')
-    expect(wrapper.find('.model-ranking-heat').text()).not.toContain('Very hot')
+    expect(wrapper.find('.model-ranking-heat').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('100%')
 
     await wrapper.find('input[type="search"]').setValue('claude')
     expect(wrapper.text()).toContain('claude-opus')

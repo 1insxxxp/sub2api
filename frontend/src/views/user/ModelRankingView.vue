@@ -98,7 +98,6 @@
                 <tr>
                   <th scope="col">{{ t('modelRanking.model') }}</th>
                   <th scope="col">{{ t('modelRanking.group') }}</th>
-                  <th scope="col">{{ t('modelRanking.heat') }}</th>
                   <th scope="col"><span class="p-visually-hidden">{{ t('modelRanking.createKey') }}</span></th>
                 </tr>
               </thead>
@@ -116,15 +115,9 @@
                       <span>{{ item.group_name || t('modelRanking.unknownGroup') }}</span>
                     </div>
                   </td>
-                  <td>
-                    <div class="model-ranking-heat">
-                      <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)" :value-text="`${item.heat_ratio}%`" />
-                      <span aria-hidden="true">{{ item.heat_ratio }}%</span>
-                    </div>
-                  </td>
                   <td data-align="end">
-                    <PButton class="model-ranking-create" :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
-                      <template #leading><PIcon name="plus" size="small" /></template>
+                    <PButton class="model-ranking-create" variant="primary" size="compact"
+                      :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
                       {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
                     </PButton>
                   </td>
@@ -144,14 +137,10 @@
                     <RankingChannelMark :group="channels.get(item.group_id)" :family="selectedFamily" />
                     <span>{{ item.group_name || t('modelRanking.unknownGroup') }}</span>
                   </div>
-                  <div class="model-ranking-heat">
-                    <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)" :value-text="`${item.heat_ratio}%`" />
-                    <span aria-hidden="true">{{ item.heat_ratio }}%</span>
-                  </div>
                 </template>
                 <template #actions>
-                  <PButton class="model-ranking-create" :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
-                    <template #leading><PIcon name="plus" size="small" /></template>
+                  <PButton class="model-ranking-create" variant="primary" size="compact"
+                    :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
                     {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
                   </PButton>
                 </template>
@@ -192,7 +181,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
-import { PBadge, PButton, PDialog, PEmptyState, PErrorState, PIcon, PIconButton, PInput, PListToolbar, PNumberInput, PPageHeader, PProgress, PRecordCard, PSearchInput, PSegmentedControl, PSkeleton, PSettingsSection, PTable, PTabs } from '@/components/passion'
+import { PBadge, PButton, PDialog, PEmptyState, PErrorState, PIcon, PIconButton, PInput, PListToolbar, PNumberInput, PPageHeader, PRecordCard, PSearchInput, PSegmentedControl, PSkeleton, PSettingsSection, PTable, PTabs } from '@/components/passion'
 import AccessKeyChoices from '@/components/admin/settings/AccessKeyChoices.vue'
 import { keysAPI } from '@/api/keys'
 import { modelRankingAPI as adminModelRankingAPI, type AdminModelRankingSettings } from '@/api/admin/modelRanking'
@@ -370,9 +359,6 @@ const filteredItems = computed(() => {
   return query ? items.value.filter(item => `${item.model} ${item.group_name}`.toLocaleLowerCase().includes(query)) : items.value
 })
 
-function heatValue(value: number): number | undefined {
-  return Number.isFinite(value) ? Math.min(Math.max(value, 0), 100) : undefined
-}
 function rankTone(rank: number): 'warning' | 'neutral' | 'info' {
   if (rank === 1) return 'warning'
   if (rank === 3) return 'info'
@@ -430,28 +416,19 @@ onMounted(() => {
   color: var(--p-color-text);
 }
 .model-ranking-empty :deep(.p-icon) { color: var(--p-color-text-secondary); }
-.model-ranking-identity, .model-ranking-group, .model-ranking-heat { display: flex; align-items: center; min-width: 0; gap: var(--p-space-12); }
+.model-ranking-identity, .model-ranking-group { display: flex; align-items: center; min-width: 0; gap: var(--p-space-12); }
 .model-ranking-identity .p-badge { flex: none; min-width: 28px; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
 .model-ranking-model { font: var(--p-type-body); font-weight: 600; overflow-wrap: anywhere; }
-.model-ranking-desktop { border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); border-radius: var(--p-radius-surface); }
+.model-ranking-desktop, .model-ranking-mobile { border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); border-radius: var(--p-radius-surface); }
 .model-ranking-desktop :deep(table) { table-layout: fixed; }
-.model-ranking-desktop :deep(thead th:first-child) { width: 36%; }
-.model-ranking-desktop :deep(thead th:nth-child(2)) { width: 26%; }
-.model-ranking-desktop :deep(thead th:last-child) { width: 148px; }
+.model-ranking-desktop :deep(thead th:first-child) { width: 50%; }
+.model-ranking-desktop :deep(thead th:last-child) { width: 132px; }
 .model-ranking-desktop :deep(td:last-child) { padding-inline-end: var(--p-space-32); }
 .model-ranking-desktop :deep(tbody th) { background: transparent; color: var(--p-color-text); }
 .model-ranking-desktop :deep(tbody :is(th,td)) { padding-block: var(--p-space-8); white-space: normal; }
 .model-ranking-desktop :deep(tbody tr:last-child :is(th,td)) { border-bottom: 0; }
 .model-ranking-group { gap: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); overflow-wrap: anywhere; }
-.model-ranking-heat { font: var(--p-type-caption); color: var(--p-color-text-secondary); font-variant-numeric: tabular-nums; }
-.model-ranking-heat .p-progress { flex: 1; min-width: 0; }
-.model-ranking-heat span { min-width: 4.5em; text-align: end; }
-.model-ranking-desktop { container-type: inline-size; }
-@container (max-width: 830px) {
-  .model-ranking-desktop .model-ranking-heat { display: grid; gap: var(--p-space-6); }
-  .model-ranking-desktop .model-ranking-heat span { text-align: start; grid-row: 1; }
-}
-.model-ranking-create { min-height: var(--p-size-touch-target); white-space: nowrap; }
+.model-ranking-create { min-width: 76px; white-space: nowrap; }
 .model-ranking-mobile { display: none; }
 .model-ranking-created { display: grid; gap: var(--p-space-16); }
 .model-ranking-created-details { display: grid; gap: var(--p-space-8); }
@@ -471,22 +448,34 @@ onMounted(() => {
   .model-ranking-weight-row label:nth-child(2) { grid-column: 1 / 2; }
   .model-ranking-weight-row .p-icon-button { grid-column: 2; grid-row: 1 / span 2; }
   .model-ranking-desktop { display: none; }
-  .model-ranking-mobile { display: grid; gap: var(--p-space-8); }
+  .model-ranking-mobile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--p-space-12);
+  }
   .model-ranking-mobile :deep(.p-record) {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    padding: var(--p-space-12);
-    gap: var(--p-space-8) var(--p-space-12);
-    background: var(--p-color-surface);
-    box-shadow: var(--workspace-panel-shadow, none);
+    padding: var(--p-space-12) 0;
+    gap: var(--p-space-4) var(--p-space-12);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
   }
-  .model-ranking-mobile :deep(.p-record header) { grid-column: 1 / -1; }
-  .model-ranking-mobile :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
-  .model-ranking-mobile :deep(.p-record-footer) { grid-column: 2; grid-row: 2; }
+  .model-ranking-mobile :deep(.p-record + .p-record) { border-top: 1px solid var(--p-color-border-subtle); }
+  .model-ranking-mobile :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); }
+  .model-ranking-mobile :deep(.p-record-footer) { grid-column: 2; grid-row: 1 / 3; }
+  .model-ranking-mobile .model-ranking-identity, .model-ranking-mobile .model-ranking-group { gap: var(--p-space-6); }
+  .model-ranking-mobile .model-ranking-identity .p-badge { min-width: var(--p-space-24); padding-inline: var(--p-space-4); }
   .model-ranking-mobile .model-ranking-group { font: var(--p-type-caption); }
-  .model-ranking-mobile .channel-mark { width: 28px; height: 28px; }
-  .model-ranking-mobile .model-ranking-heat { gap: var(--p-space-6); }
-  .model-ranking-mobile .model-ranking-create { padding-inline: var(--p-space-8); }
+  .model-ranking-mobile .model-ranking-group > span:last-child {
+    min-width: 0;
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .model-ranking-mobile .model-ranking-create { min-height: var(--p-size-touch-target); }
+  .model-ranking-page .p-page-header.model-ranking-header { margin-block-end: 0; border-block-end: 0; padding-block-end: 0; }
   .model-ranking-page { gap: var(--p-space-8); }
   .model-ranking-page :deep(.p-toolbar .p-controls) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .model-ranking-page :deep(.p-toolbar .p-search) { max-width: none; min-width: 0; }
@@ -494,5 +483,11 @@ onMounted(() => {
   .model-ranking-page :deep(.p-toolbar .p-actions > button) { grid-area: 1 / 2; }
   .model-ranking-page :deep(.p-segment) { grid-column: 1 / -1; }
   .model-ranking-page :deep(.p-segment span) { padding-inline: var(--p-space-4); text-align: center; }
+}
+@media (max-width: 359px) {
+  .model-ranking-mobile { padding-inline: var(--p-space-8); }
+  .model-ranking-mobile :deep(.p-record) { column-gap: var(--p-space-8); }
+  .model-ranking-mobile .model-ranking-model { font: var(--p-type-label); font-weight: 600; }
+  .model-ranking-mobile .model-ranking-create { min-width: 0; }
 }
 </style>
