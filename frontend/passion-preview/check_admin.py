@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from check_keys import GROUP, USER, mock_api as mock_user_api
+from workspace_assertions import assert_placeholder_typography
 
 
 ADMIN = {**USER, 'role': 'admin'}
@@ -227,6 +228,7 @@ def check_page(browser, args, width, mode):
     assert not page.locator('.passion-admin-shell > div > .pointer-events-none').count()
     toolbar = workspace.locator('.accounts-toolbar')
     query = toolbar.get_by_role('searchbox')
+    assert_placeholder_typography(query)
     canvas = 'rgb(250, 250, 250)' if mode == 'light' else 'rgb(0, 0, 0)'
     for selector in ('.sidebar', '.passion-workspace-shell'):
         expect(page.locator(selector)).to_have_css('background-color', canvas)

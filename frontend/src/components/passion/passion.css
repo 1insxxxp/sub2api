@@ -146,6 +146,11 @@
 .p-query input::-webkit-search-cancel-button { display: none; }
 .p-query .p-query-clear { margin-block: -1px; }
 .passion-ui .p-query-clear:focus-visible { outline-offset: -3px; }
+:is(input, textarea)::placeholder {
+  font: var(--p-type-placeholder, 400 0.8125rem/1.5 'Passion Geist', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+  line-height: inherit;
+  letter-spacing: 0;
+}
 .p-input input::placeholder, .p-textarea::placeholder { color: var(--p-color-text-secondary); }
 .p-textarea { padding-block: var(--p-space-8); resize: vertical; }
 .passion-ui :is(.p-input, .p-textarea, .p-select-trigger, .select-trigger, .date-picker-trigger, .date-picker-input):is(:focus, :focus-visible, :focus-within) {

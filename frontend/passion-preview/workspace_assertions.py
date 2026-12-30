@@ -1,4 +1,12 @@
-"""Shared browser assertions for authenticated workspace layouts."""
+"""Shared browser assertions for public forms and authenticated workspace layouts."""
+
+
+def assert_placeholder_typography(field):
+    actual = field.evaluate('''el => {
+        const style = getComputedStyle(el, '::placeholder')
+        return [style.fontSize, style.fontWeight, style.fontFamily.split(',')[0].trim().replaceAll('"', '')]
+    }''')
+    assert actual == ['13px', '400', 'Passion Geist'], f'Unexpected placeholder typography: {actual}'
 
 
 def assert_support_toolbar_clearance(page, content_selector, label):

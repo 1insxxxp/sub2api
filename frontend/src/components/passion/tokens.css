@@ -66,6 +66,7 @@
   --p-layout-log-desktop-height: 384px;
   --p-layout-log-phone-height: 320px;
   --p-type-caption: 400 0.75rem/1.5 var(--p-font-sans);
+  --p-type-placeholder: 400 0.8125rem/1.5384615384615385 var(--p-font-sans);
   --p-type-label: 500 0.8125rem/1.5384615384615385 var(--p-font-sans);
   --p-type-body: 400 0.875rem/1.5714285714285714 var(--p-font-sans);
   --p-type-body-large: 400 1rem/1.5 var(--p-font-sans);

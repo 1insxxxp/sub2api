@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from check_keys import USER, mock_api
+from workspace_assertions import assert_placeholder_typography
 
 
 def intercept(route, port, settings):
@@ -149,6 +150,7 @@ def check_entry_inputs(page, args, width, mode, path):
     expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {border}) 0px 0px 0px 1px')
     expect(email).to_have_css('font-size', '16px')
     expect(email).to_have_css('line-height', '24px')
+    assert_placeholder_typography(email)
     assert email.evaluate("el => getComputedStyle(el, '::placeholder').color") == 'rgb(143, 143, 143)'
     before = frame.bounding_box()
     assert before['height'] == (44 if width < 1024 else 40), (width, mode, before)

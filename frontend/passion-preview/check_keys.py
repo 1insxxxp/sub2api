@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from workspace_assertions import assert_placeholder_typography
+
 
 USER = dict(id=19, role='user', username='Demo', email='demo@example.invalid', balance=12, status='active')
 GROUP = dict(id=12, name='Gemini Pro', platform='gemini', rate_multiplier=1, status='active')
@@ -157,6 +159,7 @@ def check_page(browser, args, width, mode, locale='zh'):
       return Math.abs(rect.right - expectedRight) <= 1 && Math.abs(rect.left - expectedLeft) <= 1;
     }'''), f'Key content does not align to workspace padding at {width}'
     toolbar = workspace.locator('.p-toolbar')
+    assert_placeholder_typography(toolbar.get_by_role('searchbox'))
     assert toolbar.evaluate('''el => {
         const nodes = [...el.querySelectorAll('.p-controls button, .p-input, .keys-toolbar-selection')]
           .filter(n => !n.closest('.p-input button') && n.getClientRects().length);
@@ -287,6 +290,7 @@ def check_page(browser, args, width, mode, locale='zh'):
     for switch in switches.all():
         switch.click()
     daily = form.locator('[data-test="rate_limit_1d"]')
+    assert_placeholder_typography(form.locator('textarea[placeholder]').first)
     daily.fill('2.00')
     daily.fill('2.001')
     expect(page.locator('[data-tour="key-form-submit"]')).to_be_disabled()

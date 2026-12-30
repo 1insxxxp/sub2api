@@ -37,6 +37,8 @@ label/help/error 独立用法可组合字段层，外层已经 PFormField 时不
 
 高 32/36/40，水平内边距 12，边框 1，圆角 6。触控字体 16，实际目标至少 44 高，prefix/suffix 间距 8，不盖住文本。
 
+全站原生输入框与多行文本框的 `::placeholder` 统一使用 `--p-type-placeholder`（默认 13px、常规字重、站内无衬线字体）。占位文字沿用控件行高和所属主题的提示色；不可通过缩小输入值字号、降低控件高度或改变焦点边框来调整提示文字。
+
 | 状态 | 规则 |
 | --- | --- |
 | default | surface、text、borderControl，placeholder 使用 textSecondary。 |
