@@ -3073,6 +3073,8 @@
           "path": "frontend/src/components/user/dashboard/UserDashboardStats.vue",
           "styleGuard": true,
           "publicComponents": [
+            "PMetricCard",
+            "PIcon",
             "PStat",
             "PProgress"
           ]
@@ -4321,6 +4323,7 @@
             "PPageHeader",
             "PRecordCard",
             "PSkeleton",
+            "PMetricCard",
             "PStat",
             "PTable",
             "PTabs"

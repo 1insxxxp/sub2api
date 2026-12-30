@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import {
   PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PConfirmDialog, PDataTable, PDescriptionList, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
   PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRadioGroup, PRecordCard, PSegmentedControl, PTooltip,
-  PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTextarea,
+  PSearchInput, PSelect, PSettingsSection, PMetricCard, PStat, PStatusBadge, PSwitch, PTextarea,
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
 import * as library from '../src/components/passion'
@@ -142,10 +142,10 @@ function confirmDemo() {
       </PPageHeader>
       <template v-if="index === 0">
         <section class="metrics">
-          <PStat label="请求总量" :value="total.toLocaleString()" />
-          <PStat label="成功率" :value="hours === 24 ? '99.86' : '99.93'" unit="%" />
-          <PStat label="首字延迟 P50" :value="hours === 24 ? 638 : 591" unit="ms" />
-          <PStat label="余额消耗" :value="hours === 24 ? 184.52 : 123.06" animated :format-value="n => '$ ' + n.toFixed(2)" />
+          <PMetricCard icon="chartBar"><PStat label="请求总量" :value="total.toLocaleString()" /></PMetricCard>
+          <PMetricCard icon="checkCircle"><PStat label="成功率" :value="hours === 24 ? '99.86' : '99.93'" unit="%" /></PMetricCard>
+          <PMetricCard icon="clock"><PStat label="首字延迟 P50" :value="hours === 24 ? 638 : 591" unit="ms" /></PMetricCard>
+          <PMetricCard icon="coins"><PStat label="余额消耗" :value="hours === 24 ? 184.52 : 123.06" animated :format-value="n => '$ ' + n.toFixed(2)" /></PMetricCard>
         </section>
         <TrafficTrend :theme="theme" :palette="selectedPalette" :values="values" :labels="labels" />
         <div class="section-title">

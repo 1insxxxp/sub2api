@@ -22,6 +22,8 @@ const {
   getGroups: vi.fn(),
   authStoreState: { isAdmin: false },
 }))
+const getAvailable = vi.hoisted(() => vi.fn())
+vi.mock('@/api/groups', () => ({ userGroupsAPI: { getAvailable } }))
 vi.mock('@/api/modelRanking', () => ({ fetchModelRanking }))
 vi.mock('@/api/keys', () => ({ keysAPI: { create } }))
 vi.mock('@/api/admin/modelRanking', () => {
@@ -62,6 +64,7 @@ function render() {
   return wrapper
 }
 beforeEach(() => {
+  getAvailable.mockResolvedValue([{ id: 19, platform: 'openai', key_display_category: 'anthropic' }])
   vi.clearAllMocks()
   authStoreState.isAdmin = false
   fetchModelRanking.mockResolvedValue({ range: '7d', family: 'gemini', group_count: 2, items })
@@ -85,6 +88,9 @@ describe('model ranking presentation', () => {
     expect(rows[0].text()).toContain('gemini-fixture')
     expect(rows[0].text()).toContain('Blue group')
     expect(rows[0].get('.p-badge').text()).toBe('1')
+    expect(rows[0].get('.channel-mark').attributes('data-provider')).toBe('anthropic')
+    expect(wrapper.get('.model-ranking-mobile .channel-mark').attributes('data-provider')).toBe('anthropic')
+    expect(rows[1].get('.channel-mark').attributes('data-provider')).toBe('gemini')
     expect(rows[0].get('progress').attributes('value')).toBe('97.5')
     expect(rows[0].get('progress').attributes('aria-valuetext')).toBe('97.5%')
     expect(rows[1].text()).toContain('modelRanking.unknownGroup')

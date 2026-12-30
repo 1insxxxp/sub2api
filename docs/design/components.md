@@ -94,6 +94,7 @@ H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个�
 | `PBadge` | tone=neutral、size、默认插槽 | 只展示标签，不承担点击、选择和按钮职责；工作区分组标题中的倍率、专属/订阅等元信息默认使用 `neutral`，平台色只保留在图标或价格等需要辨识来源的位置 |
 | `PStatusBadge` | label、tone、icon 可选 | 由业务传入状态，不在内部推断 HTTP、余额或请求结果 |
 | `PStat` | label、value、unit、trend、loading、animated、formatValue | 单个指标，0 与未知分开。数值可按位滚动，`animated="updates"` 仅在更新时播放；业务决定精度与趋势含义 |
+| `PMetricCard` | icon、accent=brand、默认插槽 | 承载单项 PStat 及明细或操作；图标不抢读数，卡片本身不可点击 |
 | `PAvatar` | src、name、size、fallback、fallbackStyle | 通用图片头像，加载失败回退文字或指定图案；账号缺省头像由 `DefaultUserAvatar` 显示 Passion logo，用户上传的头像仍优先展示 |
 | `PSecretText` | value、masked=true、revealable=false、copyable=false | 默认遮罩、按权限显隐，复制原值必须为明确操作，不将明文写入 title／日志 |
 

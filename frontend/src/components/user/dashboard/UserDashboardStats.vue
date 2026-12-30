@@ -1,36 +1,48 @@
 <template>
   <section class="dashboard-stats">
     <div class="dashboard-stat-grid" :class="{ simple: isSimple }">
-      <PStat v-if="!isSimple" :label="t('dashboard.balance')" :value="'$' + formatBalance(balance)" :trend="t('common.available')" />
-      <PStat :label="t('dashboard.apiKeys')" :value="stats.total_api_keys ?? 0" :trend="(stats.active_api_keys ?? 0) + ' ' + t('common.active')" />
-      <PStat :label="t('dashboard.todayRequests')" :value="formatNumber(stats.today_requests ?? 0)"
-        :trend="t('common.total') + ' ' + formatNumber(stats.total_requests ?? 0)" />
-      <div class="cost-stat">
-        <PStat :label="t('dashboard.todayCost')" :value="'$' + formatCost(stats.today_actual_cost ?? 0)"
-          :unit="t('dashboard.actual')" />
-        <p>{{ t('dashboard.standard') }} ${{ formatCost(stats.today_cost ?? 0) }}</p>
-        <p class="cost-total">
-          {{ t('common.total') }}
-          <span :title="t('dashboard.actual')"><span class="cost-label">{{ t('dashboard.actual') }}</span> ${{ formatCost(stats.total_actual_cost ?? 0) }}</span>
-          <span class="cost-divider"> / </span>
-          <span :title="t('dashboard.standard')"><span class="cost-label">{{ t('dashboard.standard') }}</span> ${{ formatCost(stats.total_cost ?? 0) }}</span>
+      <PMetricCard v-if="!isSimple" icon="creditCard">
+        <PStat :label="t('dashboard.balance')" :value="'$' + formatBalance(balance)" :trend="t('common.available')" />
+      </PMetricCard>
+      <PMetricCard icon="key" accent="green" class="key-stat">
+        <PStat :label="t('dashboard.apiKeys')" :value="stats.total_api_keys ?? 0"
+          :trend="(stats.active_api_keys ?? 0) + ' ' + t('common.active')" />
+      </PMetricCard>
+      <PMetricCard icon="chartBar" accent="info">
+        <PStat :label="t('dashboard.todayRequests')" :value="formatNumber(stats.today_requests ?? 0)"
+          :trend="t('common.total') + ' ' + formatNumber(stats.total_requests ?? 0)" />
+      </PMetricCard>
+      <PMetricCard icon="dollar" class="cost-stat">
+        <PStat :label="t('dashboard.todayCost')" :unit="t('dashboard.actual')" :value="'$' + formatCost(stats.today_actual_cost ?? 0)" />
+        <p class="cost-pair">
+          <span>{{ t('dashboard.standard') }}</span><span>${{ formatCost(stats.today_cost ?? 0) }}</span>
         </p>
-      </div>
+        <p class="cost-pair">
+          <span>{{ t('common.total') }} · {{ t('dashboard.actual') }}</span><span>${{ formatCost(stats.total_actual_cost ?? 0) }}</span>
+        </p>
+        <p class="cost-pair">
+          <span>{{ t('common.total') }} · {{ t('dashboard.standard') }}</span><span>${{ formatCost(stats.total_cost ?? 0) }}</span>
+        </p>
+      </PMetricCard>
     </div>
     <div class="dashboard-stat-grid secondary">
-      <div v-for="period in periods" :key="period">
+      <PMetricCard v-for="period in periods" :key="period" :icon="period === 'today' ? 'cube' : 'database'" :accent="period === 'today' ? 'info' : 'violet'">
         <PStat :label="t(period === 'today' ? 'dashboard.todayTokens' : 'dashboard.totalTokens')" :value="formatTokens(stats[`${period}_tokens`] ?? 0)" />
         <div class="token-details">
           <span>{{ t('dashboard.input') }} <span>{{ formatTokens(stats[`${period}_input_tokens`] ?? 0) }}</span></span>
           <span>{{ t('dashboard.output') }} <span>{{ formatTokens(stats[`${period}_output_tokens`] ?? 0) }}</span></span>
           <span>{{ t('dashboard.cache') }} <span>{{ formatTokens((stats[`${period}_cache_creation_tokens`] ?? 0) + (stats[`${period}_cache_read_tokens`] ?? 0)) }}</span></span>
         </div>
-      </div>
-      <PStat :label="t('dashboard.performance')" :value="formatTokens(stats.rpm ?? 0)" unit="RPM" :trend="formatTokens(stats.tpm ?? 0) + ' TPM'" />
-      <PStat :label="t('dashboard.avgResponse')" :value="formatDuration(stats.average_duration_ms ?? 0)" :trend="t('dashboard.averageTime')" />
+      </PMetricCard>
+      <PMetricCard icon="bolt" accent="amber">
+        <PStat :label="t('dashboard.performance')" :value="formatTokens(stats.rpm ?? 0)" unit="RPM" :trend="formatTokens(stats.tpm ?? 0) + ' TPM'" />
+      </PMetricCard>
+      <PMetricCard icon="clock" accent="muted">
+        <PStat :label="t('dashboard.avgResponse')" :value="formatDuration(stats.average_duration_ms ?? 0)" :trend="t('dashboard.averageTime')" />
+      </PMetricCard>
     </div>
     <details v-if="!isSimple && platformCards.length" class="dashboard-platforms" open>
-      <summary>{{ t('dashboard.platformBreakdown') }} <span>{{ t('dashboard.platformCount', { count: platformCount }) }}</span></summary>
+      <summary>{{ t('dashboard.platformBreakdown') }} <PIcon name="chevronDown" size="small" /><span>{{ t('dashboard.platformCount', { count: platformCount }) }}</span></summary>
       <div class="platform-grid">
         <article v-for="item in platformCards" :key="item.platform" data-testid="platform-card" :data-platform="item.platform">
           <header>
@@ -64,7 +76,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PProgress, PStat, type Tone } from '@/components/passion'
+import { PIcon, PMetricCard, PProgress, PStat, type Tone } from '@/components/passion'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformIconClass } from '@/utils/platformColors'
 import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
@@ -241,23 +253,22 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
 
 <style scoped>
 .dashboard-stats { container: stats / inline-size; min-width: 0; }
-.dashboard-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: var(--p-space-16); }
+.dashboard-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-12); }
 .dashboard-stat-grid.simple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.dashboard-stat-grid > * { padding-inline: var(--p-space-20); min-width: 0; overflow-wrap: anywhere; }
-.dashboard-stat-grid > :first-child { padding-inline-start: 0; }
-.dashboard-stat-grid > :last-child { padding-inline-end: 0; }
-.dashboard-stat-grid > * + * { border-inline-start: 1px solid var(--p-color-border-subtle); }
-.secondary, details { margin-top: var(--p-space-16); border-top: 1px solid var(--p-color-border-subtle); }
-.secondary { padding-top: var(--p-space-16); }
-.secondary :deep(.p-stat dd:first-of-type) { font: var(--p-type-page); }
-.cost-stat :deep(dd:first-of-type) { color: var(--p-color-brand); }
-.cost-label { display: none; }
-.cost-stat p, .token-details, .dashboard-stat-grid :deep(.p-help), summary span, .quota { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
-.token-details { display: flex; flex-wrap: wrap; column-gap: var(--p-space-8); }
-summary { padding-block: var(--p-space-12); font: var(--p-type-section); cursor: pointer; }
-summary span { margin-inline-start: var(--p-space-8); }
+.secondary { margin-top: var(--p-space-12); }
+.cost-stat :deep(dd:first-of-type), header strong:last-child { color: var(--p-color-brand); }
+.key-stat :deep(.p-help) { color: var(--p-color-chart5); }
+.cost-pair, .token-details, summary span, .quota { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.cost-pair, .token-details > span { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; width: 100%; gap: 0 var(--p-space-4); }
+.cost-pair > :last-child, .token-details > span > span { margin-inline-start: auto; color: var(--p-color-text); }
+.token-details { display: grid; width: 100%; gap: var(--p-space-4); }
+.dashboard-platforms { margin-top: var(--p-space-12); }
+summary { display: flex; align-items: center; min-height: var(--p-size-touch-target); gap: var(--p-space-6); font: var(--p-type-label); font-weight: 600; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary span { margin-inline-start: auto; }
+details:not([open]) summary .p-icon { transform: rotate(-90deg); }
 .platform-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: var(--p-space-12); }
-article { min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); padding: var(--p-space-16); }
+article { min-width: 0; border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); border-radius: var(--p-radius-surface); padding: var(--p-space-16); }
 header, article dl > div, .quota p { display: flex; align-items: center; gap: var(--p-space-8); justify-content: space-between; }
 header strong:first-of-type { margin-inline-end: auto; }
 header strong:last-child, dd { text-align: end; }
@@ -266,41 +277,15 @@ dt { color: var(--p-color-text-secondary); }
 .quota { display: grid; gap: var(--p-space-8); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-8); margin-top: var(--p-space-12); }
 .quota progress { display: block; margin-block: var(--p-space-4); }
 .disabled { color: var(--p-color-danger); }
-@container stats (max-width: 767px) {
-  .dashboard-stat-grid, .dashboard-stat-grid.simple {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--p-space-24);
-  }
-  .dashboard-stat-grid > * { position: relative; }
-  .dashboard-stat-grid > :nth-child(n + 3)::before {
-    content: '';
-    position: absolute;
-    inset: calc(-1 * var(--p-space-12)) 0 auto;
-    border-block-start: 1px solid var(--p-color-border-subtle);
-  }
-  .dashboard-stat-grid > :nth-child(odd) { padding-inline: 0 var(--p-space-12); border-inline-start: 0; }
-  .dashboard-stat-grid > :nth-child(even) { padding-inline: var(--p-space-12) 0; }
-  .dashboard-stat-grid.simple > :last-child { grid-column: 1 / -1; padding: 0; }
-  .dashboard-stat-grid :deep(.p-stat dt) { font: var(--p-type-caption); }
-  .dashboard-stat-grid :deep(.p-stat dd:first-of-type) {
-    margin-block: var(--p-space-2);
-    font: var(--p-type-metric);
-    font-size: 1.125rem;
-    line-height: 1.35;
-  }
-  .dashboard-stat-grid :deep(.p-stat small) { font: var(--p-type-caption); }
-  .cost-total > span { display: inline-block; max-width: 100%; }
-  .token-details { display: grid; gap: var(--p-space-2); }
-  .token-details > span { display: flex; justify-content: space-between; gap: var(--p-space-4); }
-  .token-details > span > span { text-align: end; font-variant-numeric: tabular-nums; }
-  summary { font: var(--p-type-label); min-height: var(--p-size-touch-target); }
-  article { padding: var(--p-space-12); }
-  .platform-grid { gap: var(--p-space-8); }
+@media (min-width: 1024px) {
+  .platform-grid article:last-child { padding-inline-end: var(--p-space-32); }
 }
-@container stats (max-width: 420px) {
-  .cost-total { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--p-space-4); }
-  .cost-total > span { grid-column: 2; }
-  .cost-total .cost-divider { display: none; }
-  .cost-label { display: inline; }
+@container stats (max-width: 855px) {
+  .dashboard-stat-grid, .dashboard-stat-grid.simple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-stat-grid.simple > :last-child { grid-column: 1 / -1; }
+  article { padding: var(--p-space-12); }
+}
+@container stats (max-width: 350px) {
+  .dashboard-stat-grid { column-gap: var(--p-space-8); }
 }
 </style>

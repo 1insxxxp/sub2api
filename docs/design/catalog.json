@@ -8,7 +8,7 @@
     "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PCodeBlock", "PCombobox", "PCopyButton", "PDialog",
     "PConfirmDialog", "PDataTable", "PDescriptionList", "PDrawer", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
     "PFilterPanel", "PListToolbar", "PNumberInput", "PPageHeader", "PPagination", "PProgress", "PRadioGroup", "PRecordCard", "PSegmentedControl", "PTabs", "PTooltip",
-    "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
+    "PSelect", "PSettingsSection", "PStat", "PMetricCard", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
     "PAvatar", "PErrorState", "PIllustration", "PSearchInput", "PSkeleton", "PSpinner", "PToast", "PThemePicker", "PPasswordInput"
   ],
   "components": [
@@ -44,6 +44,7 @@
     { "name": "PBadge", "layer": "data", "existing": [], "action": "extract" },
     { "name": "PStatusBadge", "layer": "data", "existing": ["components/common/StatusBadge.vue"], "action": "extend" },
     { "name": "PStat", "layer": "data", "existing": ["components/common/StatCard.vue"], "action": "adapt" },
+    { "name": "PMetricCard", "layer": "data", "existing": [], "action": "extract" },
     { "name": "PAvatar", "layer": "data", "existing": ["components/common/DefaultUserAvatar.vue"], "action": "extend" },
     { "name": "PSecretText", "layer": "data", "existing": [], "action": "extract" },
     { "name": "PTooltip", "layer": "overlays", "existing": ["components/common/HelpTooltip.vue"], "action": "extend" },

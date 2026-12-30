@@ -9,7 +9,7 @@
 | PT-01 | 列表与对象操作 | 密钥、账号、用户、分组、订阅、代理、兑换码、插件、公告、订单 | PPageHeader、PListToolbar、PDataTable、PRecordCard、PPagination |
 | PT-02 | 对象创建与编辑 | 账号、模型、用户、分组、配置编辑 | PDialog/PDrawer、PFormSection、PFormField、输入组件 |
 | PT-03 | 复杂设置 | 系统设置、个人配置、MCP、管理工作台 | PTabs/PLink、PSettingsSection、PInlineAlert |
-| PT-04 | 指标与趋势 | 用户/管理员仪表盘、收益、订单总览、返利汇总、运维 | PStat、PChartFrame、PTable |
+| PT-04 | 指标与趋势 | 用户/管理员仪表盘、收益、订单总览、返利汇总、运维 | PMetricCard、PStat、PChartFrame、PTable |
 | PT-05 | 用量与支持 | 用户记录、管理员用量、审计、提示词审核、Key用量、用户支持 | PDataTable、PDescriptionList、PCodeBlock |
 | PT-06 | 模型与状态 | 公开模型状态、渠道监控、模型广场、排名、可用渠道 | PListToolbar、PStatusBadge、PPopover、PChartFrame |
 | PT-07 | 手动任务与检测 | 渠道验收、模型探测、批量操作 | PDialog、PProgress、PLogViewer、PBatchBar |

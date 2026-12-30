@@ -76,7 +76,13 @@ def check(browser, args, width, theme):
         # The success dialog navigates to the keys workspace before subscriptions.
         if request.method == 'GET' and url.path == '/api/v1/keys':
             return route.fulfill(json=dict(code=0, data=dict(items=[], total=0, page=1, page_size=20, pages=1)))
-        if request.method == 'GET' and url.path in ('/api/v1/groups/available', '/api/v1/custom-groups'):
+        if request.method == 'GET' and url.path == '/api/v1/groups/available':
+            groups = [dict(id=42, name='Gemini', platform='gemini'),
+                      dict(id=43, name='Studio', platform='openai', key_display_category='anthropic'),
+                      dict(id=44, name='Mixed', platform='openai'),
+                      dict(id=46, name='Images', platform='openai', key_display_category='image')]
+            return route.fulfill(json=dict(code=0, data=groups))
+        if request.method == 'GET' and url.path == '/api/v1/custom-groups':
             return route.fulfill(json=dict(code=0, data=[]))
         if request.method == 'POST' and url.path == '/api/v1/keys':
             mutations.append(request.post_data_json)
@@ -171,6 +177,9 @@ def check(browser, args, width, theme):
     root.locator('.p-search button').click()
     expect(rows).to_have_count(len(ROWS))
     assert queries == ['7d', '7d', '7d', '24h', '30d']
+    expect(rows.first.locator('.channel-mark')).to_have_attribute('data-provider', 'gemini')
+    expect(rows.nth(1).locator('.channel-mark')).to_have_attribute('data-provider', 'anthropic')
+    expect(rows.nth(1).locator('.channel-mark svg')).to_be_visible()
     capture('ranking')
     assert root.locator('.p-table-scroll').evaluate('e => e.scrollWidth <= e.clientWidth')
     ranges = root.locator('.p-segment')

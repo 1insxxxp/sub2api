@@ -5,6 +5,7 @@ import ModelRankingView from './ModelRankingView.vue'
 import { fetchModelRanking } from '@/api/modelRanking'
 import { keysAPI } from '@/api/keys'
 
+vi.mock('@/api/groups', () => ({ userGroupsAPI: { getAvailable: vi.fn().mockResolvedValue([]) } }))
 vi.mock('@/api/modelRanking', () => ({
   fetchModelRanking: vi.fn()
 }))
@@ -53,7 +54,7 @@ describe('ModelRankingView', () => {
     await flushPromises()
     expect(fetchModelRanking).toHaveBeenCalledWith('7d', 'gemini')
     expect(wrapper.text()).toContain('gpt-5')
-    expect(wrapper.findAll('thead th').map(header => header.text())).toEqual(['Model', 'Group', 'Heat'])
+    expect(wrapper.findAll('thead th').map(header => header.text())).toEqual(['Model', 'Group', 'Heat', 'Quick use'])
     expect(wrapper.find('.model-ranking-model-cell').text()).toContain('1')
     expect(wrapper.find('.model-ranking-heat').text()).not.toContain('Very hot')
 

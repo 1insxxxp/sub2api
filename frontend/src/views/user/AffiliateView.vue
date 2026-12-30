@@ -22,7 +22,7 @@
         </PInlineAlert>
         <section data-testid="affiliate-progress-center" class="affiliate-overview" :aria-label="t('affiliate.campaign.progressTitle')">
           <div class="affiliate-stats">
-            <div data-stat="available" :data-negative="detail.aff_quota < 0">
+            <PMetricCard icon="coins" data-stat="available" :data-negative="detail.aff_quota < 0">
               <PStat :label="t('affiliate.stats.availableQuota')" :value="formatCurrency(detail.aff_quota)" />
               <div class="affiliate-transfer">
                 <PButton data-test="affiliate-transfer" aria-describedby="transfer-note" :loading="transferring"
@@ -31,34 +31,34 @@
                   {{ t(transferring ? 'affiliate.transfer.transferring' : 'affiliate.transfer.button') }}
                 </PButton>
               </div>
-            </div>
-            <div data-stat="history" :data-featured="featuredStat === 'history' || undefined">
-              <span v-if="featuredStat === 'history'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
+            </PMetricCard>
+            <PMetricCard icon="trendingUp" accent="violet" data-stat="history" :data-featured="featuredStat === 'history' || undefined">
               <PStat :label="t('affiliate.stats.totalQuota')" :value="formatCurrency(detail.aff_history_quota)" />
+              <span v-if="featuredStat === 'history'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
               <p v-if="detail.aff_frozen_quota > 0" class="p-help">{{ t('affiliate.stats.frozenQuota') }}: {{ formatCurrency(detail.aff_frozen_quota) }}</p>
-            </div>
-            <div data-stat="acquisition" :data-metric="acquisitionMetric" :data-featured="featuredStat === 'acquisition' || undefined">
-              <span v-if="featuredStat === 'acquisition'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
+            </PMetricCard>
+            <PMetricCard icon="users" accent="green" data-stat="acquisition" :data-metric="acquisitionMetric" :data-featured="featuredStat === 'acquisition' || undefined">
               <PStat data-acquisition="primary" :label="t(acquisitionMetric === 'qualified' ? 'affiliate.tiers.qualifiedCount' : 'affiliate.stats.invitedUsers')"
                 :value="formatCount(acquisitionMetric === 'qualified' ? detail.qualified_invitee_count : detail.aff_count)" />
+              <span v-if="featuredStat === 'acquisition'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
               <p data-acquisition="secondary" class="p-help">
                 {{ t(acquisitionMetric === 'qualified' ? 'affiliate.stats.invitedUsers' : 'affiliate.tiers.qualifiedCount') }}
                 <strong>{{ formatCount(acquisitionMetric === 'qualified' ? detail.aff_count : detail.qualified_invitee_count) }}</strong>
               </p>
               <p class="p-help">{{ t('affiliate.campaign.qualifiedRatio') }} <strong>{{ qualifiedRatio }}</strong></p>
-            </div>
-            <div data-stat="rate" :data-featured="featuredStat === 'rate' || undefined">
-              <span v-if="featuredStat === 'rate'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
+            </PMetricCard>
+            <PMetricCard icon="percent" accent="amber" data-stat="rate" :data-featured="featuredStat === 'rate' || undefined">
               <PStat :label="t('affiliate.stats.rebateRate')" :value="formattedRebateRate" unit="%" />
+              <span v-if="featuredStat === 'rate'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
               <PBadge v-if="detail.tiers?.length" tone="neutral">{{ currentTierLabel }}</PBadge>
               <p v-else class="p-help">{{ t('affiliate.stats.rebateRateHint') }}</p>
-            </div>
+            </PMetricCard>
           </div>
           <p class="p-help affiliate-transfer-note" id="transfer-note" :data-negative="detail.aff_quota < 0 || undefined">{{ t(detail.aff_quota < 0 ? 'affiliate.transfer.negative' : detail.aff_quota === 0 ? 'affiliate.transfer.empty' : 'affiliate.transfer.description') }}</p>
         </section>
         <div class="affiliate-workspace" :data-has-tiers="!!detail.tiers?.length">
           <section class="affiliate-invite-tools" data-testid="affiliate-invite-tools" aria-labelledby="invite-title">
-            <h2 id="invite-title">{{ t('affiliate.campaign.toolsTitle') }}</h2>
+            <h2 id="invite-title"><PIcon name="link" />{{ t('affiliate.campaign.toolsTitle') }}</h2>
             <div class="affiliate-materials">
               <div class="affiliate-copy-row">
                 <div><p class="p-help">{{ t('affiliate.yourCode') }}</p><code dir="ltr">{{ detail.aff_code }}</code></div>
@@ -189,7 +189,7 @@ import AffiliateTierIdentity from '@/components/affiliate/AffiliateTierIdentity.
 import AppLayout from '@/components/layout/AppLayout.vue'
 import {
   PBadge, PButton, PCopyButton, PEmptyState, PErrorState, PIcon, PInlineAlert,
-  PPageHeader, PRecordCard, PSkeleton, PStat, PTable, PTabs
+  PMetricCard, PPageHeader, PRecordCard, PSkeleton, PStat, PTable, PTabs
 } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import userAPI from '@/api/user'
@@ -462,27 +462,34 @@ onUnmounted(() => {
 .affiliate-header :deep(.p-page-header) { margin: 0; }
 .affiliate-header :deep(.p-actions) { width: auto; }
 .affiliate-loading { display: grid; gap: var(--p-space-24); }
-.affiliate-overview { min-width: 0; padding-block-end: var(--p-space-20); border-block-end: 1px solid var(--p-color-border-subtle); }
-.affiliate-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.affiliate-stats > div { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: var(--p-space-8); padding-inline: var(--p-space-24); border-inline-start: 1px solid var(--p-color-border-subtle); }
-.affiliate-stats > div:first-child { padding-inline-start: 0; border: 0; }
-.affiliate-stats > div:last-child { padding-inline-end: 0; }
-.affiliate-stats :deep(dd) { font-size: 28px; line-height: 36px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.affiliate-stats :deep(dd small) { font-size: 18px; }
+.affiliate-overview { min-width: 0; }
+.affiliate-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-12); }
+.affiliate-stats [data-stat=available] :deep(dd) { color: var(--p-color-brand); }
 .affiliate-stats [data-negative=true] :deep(dd), .affiliate-transfer-note[data-negative] { color: var(--p-color-danger); }
-.affiliate-stats p { font-size: 12px; }
 .affiliate-stats strong { color: var(--p-color-text); font-weight: 500; }
-.affiliate-transfer-note { margin-block-start: var(--p-space-16); font-size: 12px; }
-.affiliate-workspace { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--p-space-32); padding-block: var(--p-space-4) var(--p-space-8); }
+.affiliate-stats .p-help { margin-top: 0; }
+.affiliate-stats .affiliate-transfer, .affiliate-stats .p-badge { margin-top: var(--p-space-4); }
+.affiliate-transfer-note { margin-block-start: var(--p-space-8); font: var(--p-type-caption); }
+.affiliate-workspace { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--p-space-16); }
 .affiliate-workspace[data-has-tiers=false] { grid-template-columns: minmax(0, 1fr); }
-.affiliate-workspace > .tier-identity { padding-inline-start: var(--p-space-32); border-inline-start: 1px solid var(--p-color-border-subtle); }
-.affiliate-invite-tools { display: grid; align-content: start; gap: var(--p-space-16); min-width: 0; }
+.affiliate-invite-tools, .affiliate-workspace > .tier-identity {
+  min-width: 0;
+  padding: var(--p-space-20);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  box-shadow: var(--workspace-panel-shadow, none);
+}
+.affiliate-invite-tools { display: grid; align-content: start; gap: var(--p-space-12); }
+.affiliate-invite-tools h2 { display: flex; gap: var(--p-space-8); align-items: center; }
+.affiliate-invite-tools h2 .p-icon { color: var(--p-color-brand); }
+.affiliate-workspace :deep(.tier-current img) { filter: none; }
 .affiliate-heading, .affiliate-copy-row, h3 { display: flex; align-items: center; gap: var(--p-space-12); min-width: 0; }
 .affiliate-heading, .affiliate-copy-row { justify-content: space-between; }
 .affiliate-heading { flex-wrap: wrap; }
 h2, h3 { color: var(--p-color-text); font-size: 14px; line-height: 22px; font-weight: 600; }
-.affiliate-materials { display: grid; gap: var(--p-space-12); }
-.affiliate-materials .affiliate-copy-row { min-width: 0; min-height: var(--p-size-touch-target); padding: var(--p-space-8) var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
+.affiliate-materials { display: grid; min-width: 0; }
+.affiliate-materials .affiliate-copy-row { min-height: var(--p-size-touch-target); padding-block: var(--p-space-8); border-bottom: 1px solid var(--p-color-border-subtle); }
 .affiliate-copy-row > :first-child { min-width: 0; }
 .affiliate-copy-row :is(.p-button, .p-copy-button) { flex: none; }
 .affiliate-copy-row .p-help + code { margin-block-start: var(--p-space-4); }
@@ -523,16 +530,14 @@ summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset:
 .affiliate-invitee-list :deep(.p-record-summary) { grid-template-columns: auto 1fr; }
 .affiliate-invitee-list :deep(.p-record-summary > :last-child) { text-align: end; }
 @container (max-width: 855px) {
-  .affiliate-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-24); }
-  .affiliate-stats > div { padding-inline: var(--p-space-20); }
-  .affiliate-stats > div:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; }
-  .affiliate-stats > div:nth-child(even) { padding-inline-end: 0; }
-  .affiliate-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); }
-  .affiliate-workspace > .tier-identity { border-inline-start: 0; padding-inline-start: 0; padding-block-start: var(--p-space-24); border-block-start: 1px solid var(--p-color-border-subtle); }
+  .affiliate-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .affiliate-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
+  .affiliate-invite-tools, .affiliate-workspace > .tier-identity { padding: var(--p-space-16); }
   .affiliate-rewards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 560px) {
-  .affiliate-stats :deep(dd) { font-size: 24px; line-height: 32px; }
+  .affiliate-stats { gap: var(--p-space-8); }
+  .affiliate-transfer .p-button { min-height: var(--p-size-touch-target); padding-inline: var(--p-space-8); }
   .affiliate-rewards, .affiliate-reward-path { grid-template-columns: minmax(0, 1fr); }
   .affiliate-policy > div { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
 }

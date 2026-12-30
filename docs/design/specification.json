@@ -40,6 +40,7 @@
     { "name": "PBadge", "document": "specs/data.md", "anchor": "pbadge" },
     { "name": "PStatusBadge", "document": "specs/data.md", "anchor": "pstatusbadge" },
     { "name": "PStat", "document": "specs/data.md", "anchor": "pstat" },
+    { "name": "PMetricCard", "document": "specs/data.md", "anchor": "pmetriccard" },
     { "name": "PAvatar", "document": "specs/data.md", "anchor": "pavatar" },
     { "name": "PSecretText", "document": "specs/data.md", "anchor": "psecrettext" },
     { "name": "PTooltip", "document": "specs/overlays.md", "anchor": "ptooltip" },

@@ -99,6 +99,8 @@ def check_page(browser, args, width, mode):
     assert dashboard.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), f'Overflow {width} {mode}'
     if width < 768:
         grids = dashboard.locator('.dashboard-stat-grid')
+        expect(grids.locator('.p-metric-card')).to_have_count(8)
+        expect(grids.locator('.p-metric-mark svg')).to_have_count(8)
         expect(grids).to_have_count(2)
         assert grids.evaluate_all('''grids => grids.every(grid => {
           const cells = [...grid.children];

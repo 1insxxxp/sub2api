@@ -181,6 +181,60 @@ loading 默认 false，null 显示统一未知占位，0 必须保留。
 3. 刷新保留旧值与更新时间，不把金额动画当成实际变动。
 4. 验证 9.99 → 10.00 → 9.98、同显示精度不重播、快速变更和减少动态模式，滚动期间行高不变。
 
+<a id="pmetriccard"></a>
+## PMetricCard
+
+同一层级的重复指标共用卡片外观，数值由 PStat 和业务层提供。不作为整页容器，不嵌套指标卡。
+
+### 接口
+
+```ts
+type Props = { icon: IconName; accent?: 'brand' | 'info' | 'violet' | 'green' | 'amber' | 'muted' }
+type Events = Record<string, never>
+type Slots = { default: Slot }
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+默认 brand。右上角标记 28px，单色图标 16px；中性表面、细边线、8px 圆角。读数使用等宽数字。图标、浅底和少量重要数值可用强调色，信息不依赖颜色。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 首项为 PStat，单位和辅助行与数值分开。 |
+| hover | 仅内部操作响应，不抬升卡片。 |
+| focus-visible | 仅按钮等操作接收焦点。 |
+| pressed | 容器无按下反馈。 |
+| selected | 容器不表达选中。 |
+| disabled | 只禁用对应操作，读数仍可见。 |
+| readonly | 金额允许选取。 |
+| loading | PStat 占位或页面骨架，不用 0 表示加载中。 |
+| invalid | 错误和负数保留业务含义。 |
+
+### 交互与可访问性
+
+图标仅作装饰，不重复播报。按钮单独命名并关联帮助信息，容器不进入 Tab 序列。
+
+### 响应式与组合
+
+按内容宽度排布：宽屏四列，855px 及以下两列，图标底板 24px，内间距 12px。350px 及以下进一步收紧。长标题、货币及明细允许换行，不挡操作。
+
+### 示例
+
+```vue
+<PMetricCard icon="creditCard"><PStat label="余额" :value="formattedBalance" /></PMetricCard>
+```
+
+### 兼容
+
+已导出。适用于用户仪表盘及邀请返利；不改变其他 PStat 的外观、动画、换算和格式化。
+
+### 验收
+
+1. 浅深主题下读数清晰，首行标签不压图标。
+2. 在 320px、440px 和桌面检查列对齐、长金额、零值和负值。
+3. 简洁模式不显示余额；返利转入保持原有资格限制。
+
 <a id="pavatar"></a>
 ## PAvatar
 

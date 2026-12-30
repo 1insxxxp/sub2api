@@ -249,6 +249,11 @@ def check(browser, args, width, theme):
             }'''), 'Key page header was vertically displaced in the workspace'
         if path == 'checkin':
             days = main.locator('.checkin-calendar-day')
+            assert main.locator('.checkin-calendar-grid').evaluate('''grid => {
+              const day = getComputedStyle(grid.querySelector('.checkin-calendar-day:not(.is-selected):not(.is-checked)'))
+              const weekday = getComputedStyle(grid.querySelector('.checkin-weekday'))
+              return day.borderWidth === '0px' && weekday.borderWidth === '0px' && weekday.backgroundColor === day.backgroundColor
+            }'''), 'Calendar dates should share a surface without grid lines'
             assert 28 <= days.count() <= 31, f'Unexpected number of days in the check-in month at {width}'
             today_button = main.locator('.checkin-calendar-day.is-today')
             expect(today_button).to_be_enabled()

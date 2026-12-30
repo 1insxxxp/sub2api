@@ -82,6 +82,15 @@ function cardPlatforms(w: VueWrapper): string[] {
 }
 
 describe('UserDashboardStats 按平台拆分', () => {
+  it('uses a separate icon and value for each metric and omits balance in simple mode', () => {
+    const cards = mountStats(makeStats()).findAll('.p-metric-card')
+    expect(cards).toHaveLength(8)
+    expect(cards.every(card => card.find('.p-metric-mark').exists() && card.find('.p-stat').exists())).toBe(true)
+    const simple = mountStats(makeStats(), null, true)
+    expect(simple.findAll('.p-metric-card')).toHaveLength(7)
+    expect(simple.text()).not.toContain('dashboard.balance')
+  })
+
   it('retains the actual and standard costs and caps over-quota progress at 100%', () => {
     const w = mountStats(makeStats({ today_actual_cost: 1.2345, today_cost: 2.3456 }), [
       quota({ platform: 'openai', daily_limit_usd: 10, daily_usage_usd: 12 }),

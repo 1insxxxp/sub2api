@@ -99,6 +99,7 @@
                   <th scope="col">{{ t('modelRanking.model') }}</th>
                   <th scope="col">{{ t('modelRanking.group') }}</th>
                   <th scope="col">{{ t('modelRanking.heat') }}</th>
+                  <th scope="col"><span class="p-visually-hidden">{{ t('modelRanking.createKey') }}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -109,23 +110,27 @@
                       <span class="model-ranking-model">{{ item.model }}</span>
                     </div>
                   </th>
-                  <td class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</td>
-                  <td class="model-ranking-heat">
-                    <div class="model-ranking-heat-content">
-                      <div>
-                        <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)"
-                          :value-text="`${item.heat_ratio}%`" />
-                      </div>
-                      <PButton class="model-ranking-create" :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
-                        <template #leading><PIcon name="plus" size="small" /></template>
-                        {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
-                      </PButton>
+                  <td>
+                    <div class="model-ranking-group">
+                      <RankingChannelMark :group="channels.get(item.group_id)" :family="selectedFamily" />
+                      <span>{{ item.group_name || t('modelRanking.unknownGroup') }}</span>
                     </div>
+                  </td>
+                  <td>
+                    <div class="model-ranking-heat">
+                      <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)" :value-text="`${item.heat_ratio}%`" />
+                      <span aria-hidden="true">{{ item.heat_ratio }}%</span>
+                    </div>
+                  </td>
+                  <td data-align="end">
+                    <PButton class="model-ranking-create" :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
+                      <template #leading><PIcon name="plus" size="small" /></template>
+                      {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
+                    </PButton>
                   </td>
                 </tr>
               </tbody>
             </PTable>
-
             <div class="model-ranking-mobile">
               <PRecordCard v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`">
                 <template #identity>
@@ -135,12 +140,13 @@
                   </div>
                 </template>
                 <template #summary>
-                  <p class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</p>
-                </template>
-                <template #details>
+                  <div class="model-ranking-group">
+                    <RankingChannelMark :group="channels.get(item.group_id)" :family="selectedFamily" />
+                    <span>{{ item.group_name || t('modelRanking.unknownGroup') }}</span>
+                  </div>
                   <div class="model-ranking-heat">
-                    <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)"
-                      :value-text="`${item.heat_ratio}%`" />
+                    <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)" :value-text="`${item.heat_ratio}%`" />
+                    <span aria-hidden="true">{{ item.heat_ratio }}%</span>
                   </div>
                 </template>
                 <template #actions>
@@ -194,7 +200,9 @@ import { groupsAPI } from '@/api/admin/groups'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import type { AdminGroup } from '@/types'
+import type { AdminGroup, Group } from '@/types'
+import { userGroupsAPI } from '@/api/groups'
+import RankingChannelMark from '@/components/user/RankingChannelMark.vue'
 import { extractApiErrorCode } from '@/utils/apiError'
 import { fetchModelRanking, type ModelRankingFamily, type ModelRankingItem, type ModelRankingRange } from '@/api/modelRanking'
 
@@ -221,6 +229,18 @@ const adminConfigOpen = ref(false)
 const adminConfigLoading = ref(false)
 const adminConfigSaving = ref(false)
 const rankingGroups = ref<AdminGroup[]>([])
+const availableGroups = ref<Group[]>([])
+const channels = computed(() => new Map((authStore.isAdmin ? rankingGroups.value : availableGroups.value).map(group => [group.id, group])))
+
+async function loadChannels() {
+  if (authStore.isAdmin) return loadAdminConfig()
+  try {
+    availableGroups.value = await userGroupsAPI.getAvailable()
+  } catch {
+    // The ranking remains usable with its family mark when group metadata is unavailable.
+    availableGroups.value = []
+  }
+}
 const adminConfig = reactive<AdminModelRankingSettings>({
   gemini_group_ids: [],
   claude_group_ids: [],
@@ -379,7 +399,7 @@ async function loadRanking(): Promise<void> {
 watch([selectedRange, selectedFamily], loadRanking)
 onMounted(() => {
   void loadRanking()
-  void loadAdminConfig()
+  void loadChannels()
 })
 </script>
 
@@ -396,6 +416,7 @@ onMounted(() => {
 .model-ranking-weight-row .p-icon-button { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
 .model-ranking-page :deep(.model-ranking-header > .p-actions) { width: auto; margin-inline-start: auto; justify-content: flex-end; }
 .model-ranking-tabs { display: grid; gap: var(--p-space-12); }
+.model-ranking-tabs :deep(.p-tab-panel) { padding-top: 0; }
 .model-ranking-tabs :deep(.p-tab-list) { gap: var(--p-space-24); }
 .model-ranking-tabs :deep(.p-tab) { font: var(--p-type-label); font-weight: 500; }
 .model-ranking-loading { display: grid; gap: var(--p-space-24); padding-block: var(--p-space-16); }
@@ -409,22 +430,28 @@ onMounted(() => {
   color: var(--p-color-text);
 }
 .model-ranking-empty :deep(.p-icon) { color: var(--p-color-text-secondary); }
-.model-ranking-identity { display: flex; align-items: start; gap: var(--p-space-12); min-width: 0; }
-.model-ranking-identity .p-badge { flex: none; min-width: 28px; text-align: center; }
-.model-ranking-model { font: var(--p-type-label); overflow-wrap: anywhere; }
+.model-ranking-identity, .model-ranking-group, .model-ranking-heat { display: flex; align-items: center; min-width: 0; gap: var(--p-space-12); }
+.model-ranking-identity .p-badge { flex: none; min-width: 28px; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
+.model-ranking-model { font: var(--p-type-body); font-weight: 600; overflow-wrap: anywhere; }
+.model-ranking-desktop { border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); border-radius: var(--p-radius-surface); }
 .model-ranking-desktop :deep(table) { table-layout: fixed; }
-.model-ranking-desktop :deep(th:first-child) { width: 35%; }
-.model-ranking-desktop :deep(th:nth-child(2)) { width: 25%; }
-.model-ranking-desktop :deep(th:nth-child(3)) { width: 20%; }
-.model-ranking-desktop :deep(td:last-child) { width: 140px; }
+.model-ranking-desktop :deep(thead th:first-child) { width: 36%; }
+.model-ranking-desktop :deep(thead th:nth-child(2)) { width: 26%; }
+.model-ranking-desktop :deep(thead th:last-child) { width: 148px; }
+.model-ranking-desktop :deep(td:last-child) { padding-inline-end: var(--p-space-32); }
 .model-ranking-desktop :deep(tbody th) { background: transparent; color: var(--p-color-text); }
-.model-ranking-desktop :deep(td), .model-ranking-desktop :deep(th) { white-space: normal; }
-.model-ranking-group { color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
-.model-ranking-heat { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
-.model-ranking-heat-content { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-12); }
-.model-ranking-heat-content > div:first-child { min-width: 0; flex: 1; }
-.model-ranking-heat .p-progress { display: block; margin-top: var(--p-space-4); }
-.model-ranking-create { min-height: var(--p-size-touch-target); }
+.model-ranking-desktop :deep(tbody :is(th,td)) { padding-block: var(--p-space-8); white-space: normal; }
+.model-ranking-desktop :deep(tbody tr:last-child :is(th,td)) { border-bottom: 0; }
+.model-ranking-group { gap: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); overflow-wrap: anywhere; }
+.model-ranking-heat { font: var(--p-type-caption); color: var(--p-color-text-secondary); font-variant-numeric: tabular-nums; }
+.model-ranking-heat .p-progress { flex: 1; min-width: 0; }
+.model-ranking-heat span { min-width: 4.5em; text-align: end; }
+.model-ranking-desktop { container-type: inline-size; }
+@container (max-width: 830px) {
+  .model-ranking-desktop .model-ranking-heat { display: grid; gap: var(--p-space-6); }
+  .model-ranking-desktop .model-ranking-heat span { text-align: start; grid-row: 1; }
+}
+.model-ranking-create { min-height: var(--p-size-touch-target); white-space: nowrap; }
 .model-ranking-mobile { display: none; }
 .model-ranking-created { display: grid; gap: var(--p-space-16); }
 .model-ranking-created-details { display: grid; gap: var(--p-space-8); }
@@ -444,10 +471,23 @@ onMounted(() => {
   .model-ranking-weight-row label:nth-child(2) { grid-column: 1 / 2; }
   .model-ranking-weight-row .p-icon-button { grid-column: 2; grid-row: 1 / span 2; }
   .model-ranking-desktop { display: none; }
-  .model-ranking-mobile { display: grid; gap: var(--p-space-12); }
-  .model-ranking-mobile :deep(.p-record) { background: var(--p-color-surface); gap: var(--p-space-8); }
-  .model-ranking-mobile :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); }
-  .model-ranking-mobile .model-ranking-heat { flex: 1; max-width: 50%; }
+  .model-ranking-mobile { display: grid; gap: var(--p-space-8); }
+  .model-ranking-mobile :deep(.p-record) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: var(--p-space-12);
+    gap: var(--p-space-8) var(--p-space-12);
+    background: var(--p-color-surface);
+    box-shadow: var(--workspace-panel-shadow, none);
+  }
+  .model-ranking-mobile :deep(.p-record header) { grid-column: 1 / -1; }
+  .model-ranking-mobile :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
+  .model-ranking-mobile :deep(.p-record-footer) { grid-column: 2; grid-row: 2; }
+  .model-ranking-mobile .model-ranking-group { font: var(--p-type-caption); }
+  .model-ranking-mobile .channel-mark { width: 28px; height: 28px; }
+  .model-ranking-mobile .model-ranking-heat { gap: var(--p-space-6); }
+  .model-ranking-mobile .model-ranking-create { padding-inline: var(--p-space-8); }
+  .model-ranking-page { gap: var(--p-space-8); }
   .model-ranking-page :deep(.p-toolbar .p-controls) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .model-ranking-page :deep(.p-toolbar .p-search) { max-width: none; min-width: 0; }
   .model-ranking-page :deep(.p-toolbar .p-actions) { display: contents; }
