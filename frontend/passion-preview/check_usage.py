@@ -414,12 +414,13 @@ def check(browser, args, width, theme):
             expect(breakdown).to_have_count(0)
             expect(action).to_be_focused()
         if width < 1024:
-            details = records.locator('.admin-record-details').first
-            details.locator('summary').click()
-            expect(details).to_have_attribute('open', '')
-            expect(details).to_contain_text('/v1/chat/completions')
+            cards = records.locator('.passion-usage-table .admin-record-content')
+            expect(cards.locator('details')).to_have_count(0)
+            for field in ('latency', 'billing_mode', 'reasoning_effort', 'endpoint', 'ip_address'):
+                expect(cards.first.locator(f'[data-field="{field}"] .admin-record-value')).to_be_visible()
+            expect(cards.first.locator('[data-field="endpoint"]')).to_contain_text('/v1/chat/completions')
+            cards.first.evaluate('el => el.scrollIntoView({block: "center", behavior: "instant"})')
             snapshot('record-detail')
-            details.locator('summary').click()
         tab_buttons.nth(1).click()
         error_table = records.locator('.passion-error-table')
         expect(error_table).to_be_visible()
