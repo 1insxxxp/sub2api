@@ -73,10 +73,13 @@ beforeEach(() => {
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
 describe('model ranking presentation', () => {
-  it('preserves the initial range, model and group names, ranks and recommendation ratios', async () => {
+  it('shows the ranking title without a subtitle and preserves the usage popularity data', async () => {
     const wrapper = render()
     await flushPromises()
     expect(fetchModelRanking).toHaveBeenCalledWith('7d', 'gemini')
+    expect(wrapper.get('.model-ranking-header h1').text()).toBe('modelRanking.title')
+    expect(wrapper.find('.model-ranking-header .p-page-description').exists()).toBe(false)
+    expect(wrapper.get('thead').text()).toContain('modelRanking.heat')
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('gemini-fixture')

@@ -668,7 +668,6 @@ export default {
   modelRanking: {
     eyebrow: 'Model recommendations',
     title: 'Model Ranking',
-    description: 'Explore separate Gemini and Claude rankings, with up to 20 models in each.',
     familyGemini: 'Gemini ranking',
     familyClaude: 'Claude ranking',
     refresh: 'Refresh',
@@ -680,7 +679,7 @@ export default {
     rank: 'Rank',
     model: 'Model',
     group: 'Group',
-    heat: 'Recommendation',
+    heat: 'Usage popularity',
     level: 'Recommendation level',
     heatLevel5: 'Highly recommended',
     heatLevel4: 'Popular pick',

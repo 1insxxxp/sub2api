@@ -284,8 +284,7 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: true,
       requiresAdmin: false,
       title: 'Model Ranking',
-      titleKey: 'modelRanking.title',
-      descriptionKey: 'modelRanking.description'
+      titleKey: 'modelRanking.title'
     }
   },
   {
