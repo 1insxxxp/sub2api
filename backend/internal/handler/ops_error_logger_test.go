@@ -801,6 +801,10 @@ func TestNormalizeOpsErrorType(t *testing.T) {
 		// Empty type falls through to code-based mapping.
 		{"empty type with balance code", "", "INSUFFICIENT_BALANCE", "billing_error"},
 		{"empty type with subscription code", "", "SUBSCRIPTION_NOT_FOUND", "subscription_error"},
+		{"empty type with upstream stream read error code", "", service.OpenAIUpstreamStreamReadErrorCode, "upstream_error"},
+		{"empty type with upstream http2 stream error code", "", service.OpenAIUpstreamHTTP2StreamErrorCode, "upstream_error"},
+		{"empty type with upstream stream truncated code", "", service.OpenAIUpstreamStreamTruncatedCode, "upstream_error"},
+		{"unknown type with upstream stream read error code", "<nil>", service.OpenAIUpstreamStreamReadErrorCode, "upstream_error"},
 		{"empty type no code", "", "", "api_error"},
 
 		// Known type overrides conflicting code-based mapping.

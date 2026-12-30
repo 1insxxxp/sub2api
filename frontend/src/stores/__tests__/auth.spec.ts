@@ -59,6 +59,17 @@ const fakeAuthResponse = {
   user: { ...fakeUser },
 }
 
+function delayProfile() {
+  type Profile = { data: typeof fakeUser & { run_mode?: 'standard' | 'simple' } }
+  let resolve!: (value: Profile) => void
+  let reject!: (error: unknown) => void
+  mockGetCurrentUser.mockReturnValueOnce(new Promise<Profile>((ok, fail) => {
+    resolve = ok
+    reject = fail
+  }))
+  return { resolve, reject }
+}
+
 describe('useAuthStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())

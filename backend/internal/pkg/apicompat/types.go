@@ -116,8 +116,8 @@ func (b AnthropicContentBlock) MarshalJSON() ([]byte, error) {
 // AnthropicImageSource describes the source data for an image content block.
 type AnthropicImageSource struct {
 	Type      string `json:"type"` // "base64" or "url"
-	MediaType string `json:"media_type"`
-	Data      string `json:"data"`
+	MediaType string `json:"media_type,omitempty"`
+	Data      string `json:"data,omitempty"`
 	URL       string `json:"url,omitempty"`
 }
 
@@ -359,6 +359,7 @@ type ResponsesRequest struct {
 	ServiceTier        string                 `json:"service_tier,omitempty"`
 	PromptCacheKey     string                 `json:"prompt_cache_key,omitempty"`
 	PreviousResponseID string                 `json:"previous_response_id,omitempty"`
+	chatInputAudio     map[int]map[int]string
 	// Stop 在 Chat Completions 里是原生字段，Responses 协议本身没有。这里保留原样
 	// （string 或 []string），仅在降级到 Chat Completions 时透传，避免客户端设的
 	// 停止序列在转换层被静默丢弃。
@@ -833,6 +834,7 @@ type ChatCompletionsRequest struct {
 	Stop                json.RawMessage        `json:"stop,omitempty"` // string or []string
 	ResponseFormat      json.RawMessage        `json:"response_format,omitempty"`
 	WebSearchOptions    json.RawMessage        `json:"web_search_options,omitempty"`
+	ambiguousInputAudio bool
 
 	// Legacy function calling (deprecated but still supported)
 	Functions    []ChatFunction  `json:"functions,omitempty"`
@@ -865,6 +867,7 @@ type ChatMessage struct {
 	Refusal          string           `json:"refusal,omitempty"`
 	ReasoningContent string           `json:"reasoning_content,omitempty"`
 	Reasoning        string           `json:"reasoning,omitempty"`
+	ReasoningDetails json.RawMessage  `json:"reasoning_details,omitempty"`
 	Name             string           `json:"name,omitempty"`
 	ToolCalls        []ChatToolCall   `json:"tool_calls,omitempty"`
 	ToolCallID       string           `json:"tool_call_id,omitempty"`
@@ -882,6 +885,7 @@ type ChatContentPart struct {
 	Text                  string                 `json:"text,omitempty"`
 	ImageURL              *ChatImageURL          `json:"image_url,omitempty"`
 	File                  *ChatFile              `json:"file,omitempty"`
+	InputAudio            json.RawMessage        `json:"input_audio,omitempty"`
 }
 
 // ChatImageURL contains the URL for an image content part.
@@ -1051,8 +1055,20 @@ type ChatDelta struct {
 	Refusal          *string          `json:"refusal,omitempty"`
 	ReasoningContent *string          `json:"reasoning_content,omitempty"`
 	Reasoning        *string          `json:"reasoning,omitempty"`
+	ReasoningDetails json.RawMessage  `json:"reasoning_details,omitempty"`
 	ToolCalls        []ChatToolCall   `json:"tool_calls,omitempty"`
 	Annotations      []ChatAnnotation `json:"annotations,omitempty"`
+}
+
+// ChatReasoningDetail is one OpenRouter-style reasoning_details entry. Chat
+// messages and deltas keep the field as raw JSON so a malformed value from a
+// client or upstream is ignored; this type is for entries this package writes
+// and for the lenient per-entry decode on replay.
+type ChatReasoningDetail struct {
+	Type   string `json:"type"`
+	Data   string `json:"data,omitempty"`
+	Format string `json:"format,omitempty"`
+	Index  int    `json:"index"`
 }
 
 func (m ChatMessage) reasoningText() string {

@@ -57,6 +57,7 @@ import {
 } from '@/components/payment/paymentFlow'
 import { usePaymentStore } from '@/stores/payment'
 import { useAuthStore } from '@/stores/auth'
+import { useSubscriptionStore } from '@/stores/subscriptions'
 import { paymentAPI } from '@/api/payment'
 import type { PublicOrderVerifyResult } from '@/api/payment'
 import type { OrderStatus, PaymentOrder } from '@/types/payment'
@@ -69,6 +70,7 @@ const route = useRoute()
 const router = useRouter()
 const paymentStore = usePaymentStore()
 const authStore = useAuthStore()
+const subscriptionStore = useSubscriptionStore()
 
 type ResolvedOrder = PaymentOrder | PublicOrderVerifyResult
 
@@ -91,7 +93,8 @@ const STATUS_REFRESH_FAST_ATTEMPTS = 15
 
 let statusRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let unmounted = false
-let userBalanceRefreshStarted = false
+let disposed = false
+let fulfillmentRefreshStarted = false
 const refreshAttempts = ref(0)
 const recoveryDeadlineMs = ref(0)
 
@@ -160,21 +163,29 @@ function setResolvedOrder(nextOrder: ResolvedOrder | null): void {
   if (nextOrder && 'currency' in nextOrder && nextOrder.currency) {
     currency.value = normalizePaymentCurrency(nextOrder.currency)
   }
-  refreshUserBalanceForSuccessfulOrder(nextOrder)
+  refreshAfterFulfillment(nextOrder)
   if (nextOrder) {
     clearRecoverySnapshotForTerminalOrder(nextOrder)
   }
 }
 
-function refreshUserBalanceForSuccessfulOrder(nextOrder: ResolvedOrder | null): void {
-  if (!nextOrder || userBalanceRefreshStarted || normalizeOrderStatus(nextOrder.status) !== 'COMPLETED') {
+function refreshAfterFulfillment(nextOrder: ResolvedOrder | null): void {
+  if (!nextOrder || fulfillmentRefreshStarted || normalizeOrderStatus(nextOrder.status) !== 'COMPLETED') {
+    return
+  }
+  fulfillmentRefreshStarted = true
+  if ('order_type' in nextOrder && nextOrder.order_type === 'subscription') {
+    if (authStore.isAuthenticated) {
+      void subscriptionStore.fetchActiveSubscriptions(true).catch(() => {
+        // A refresh failure must not change the confirmed order status.
+      })
+    }
     return
   }
   if ('order_type' in nextOrder && nextOrder.order_type !== 'balance') {
     return
   }
 
-  userBalanceRefreshStarted = true
   void authStore.refreshUser().catch(() => {
     // The order result remains authoritative even if refreshing profile data fails.
   })
@@ -283,6 +294,7 @@ async function resolveOrderFromOutTradeNo(outTradeNo: string): Promise<ResolvedO
     const result = await paymentAPI.verifyOrder(outTradeNo)
     return result.data
   } catch (_err: unknown) {
+    if (disposed) return null
     try {
       const result = await paymentAPI.verifyOrderPublic(outTradeNo)
       return result.data
@@ -375,6 +387,7 @@ onMounted(async () => {
 
   if (resumeToken) {
     const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
+    if (disposed) return
     if (resolvedOrder) {
       setResolvedOrder(resolvedOrder)
       if (!orderId) {
@@ -395,14 +408,18 @@ onMounted(async () => {
 
   if (!order.value && orderId && (!resumeToken || routeOrderId > 0)) {
     try {
-      setResolvedOrder(await paymentStore.pollOrderStatus(orderId))
+      const result = await paymentStore.pollOrderStatus(orderId)
+      if (disposed) return
+      setResolvedOrder(result)
     } catch (_err: unknown) {
+      if (disposed) return
       // Order lookup failed, will try legacy fallback below when possible.
     }
   }
 
   if (!order.value && shouldUsePublicOutTradeNo && (!resumeToken || resumeTokenLookupFailed)) {
     const legacyOrder = await resolveOrderFromOutTradeNo(outTradeNo)
+    if (disposed) return
     if (legacyOrder) {
       setResolvedOrder(legacyOrder)
       if (!orderId) {
@@ -424,6 +441,7 @@ onMounted(async () => {
     const currentStatus = normalizeOrderStatus(order.value?.status)
     if (currentStatus === 'EXPIRED' && resumeToken) {
       const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
+      if (disposed) return null
       if (resolvedOrder) {
         return resolvedOrder
       }
@@ -434,6 +452,7 @@ onMounted(async () => {
         const polledOrder = await paymentStore.pollOrderStatus(orderId)
         if (polledOrder) return polledOrder
       } catch (_err: unknown) {
+        if (disposed) return null
         // Fall through to legacy public verification when order polling is unavailable.
       }
     }
@@ -460,6 +479,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   unmounted = true
+	disposed = true
   clearStatusRefreshTimer()
 })
 </script>

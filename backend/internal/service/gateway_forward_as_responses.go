@@ -21,6 +21,27 @@ import (
 	"go.uber.org/zap"
 )
 
+// resolveAnthropicResponsesModel returns the upstream model that a Responses
+// request for requestedModel is sent to on this account.
+func resolveAnthropicResponsesModel(account *Account, requestedModel string) string {
+	mappedModel := requestedModel
+	if account.Type == AccountTypeAPIKey || account.Type == AccountTypeServiceAccount {
+		mappedModel = account.GetMappedModel(requestedModel)
+	}
+	if mappedModel == requestedModel && account.Platform == PlatformAnthropic && account.Type == AccountTypeServiceAccount {
+		normalized := normalizeVertexAnthropicModelID(claude.NormalizeModelID(requestedModel))
+		if normalized != requestedModel {
+			mappedModel = normalized
+		}
+	} else if mappedModel == requestedModel && account.Platform == PlatformAnthropic && account.Type != AccountTypeAPIKey {
+		normalized := claude.NormalizeModelID(requestedModel)
+		if normalized != requestedModel {
+			mappedModel = normalized
+		}
+	}
+	return mappedModel
+}
+
 // ForwardAsResponses accepts an OpenAI Responses API request body, converts it
 // to Anthropic Messages format, forwards to the Anthropic upstream, and converts
 // the response back to Responses format. This enables OpenAI Responses API
@@ -47,7 +68,9 @@ func (s *GatewayService) ForwardAsResponses(
 		return nil, err
 	}
 
-	normalizedBody, normalized, err := normalizeOpenAIResponsesLegacyIngressWithConfig(s.cfg, body)
+	// Legacy messages need the final upstream model to decide which history to keep.
+	ingressModel := resolveAnthropicResponsesModel(account, gjson.GetBytes(body, "model").String())
+	normalizedBody, normalized, err := normalizeOpenAIResponsesLegacyIngressForUpstream(s.cfg, body, ingressModel)
 	if err != nil {
 		return nil, err
 	}
@@ -206,12 +229,14 @@ func (s *GatewayService) ForwardAsResponses(
 		upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(respBody))
 		upstreamMsg = sanitizeUpstreamErrorMessage(upstreamMsg)
 
+		safeguardHit := MarkClaudeSafeguardError(c, claudeAccountPlatform(account), resp.StatusCode, respBody, nil)
+
 		// Apply account policies even for statuses outside the default failover list.
 		shouldDisable := false
-		if s.rateLimitService != nil {
+		if !safeguardHit && s.rateLimitService != nil {
 			shouldDisable = s.rateLimitService.HandleUpstreamError(ctx, account, resp.StatusCode, resp.Header, respBody, mappedModel)
 		}
-		if shouldDisable || s.shouldFailoverUpstreamError(resp.StatusCode) {
+		if !safeguardHit && (shouldDisable || s.shouldFailoverUpstreamError(resp.StatusCode)) {
 			appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 				ProxyID:            opsUpstreamProxyID(account),
 				ProxyName:          opsUpstreamProxyName(account),
@@ -254,7 +279,14 @@ func (s *GatewayService) ForwardAsResponses(
 		}
 
 		statusCode, message := mapCompatClientError(resp.StatusCode, upstreamMsg)
-		writeResponsesError(c, statusCode, "server_error", message)
+		if account != nil && account.IsBedrock() && isBedrockContentFilterError(resp.StatusCode, respBody) && upstreamMsg != "" {
+			statusCode, message = http.StatusBadRequest, upstreamMsg
+		}
+		errCode := "server_error"
+		if statusCode == http.StatusBadRequest && GetOpsCyberPolicy(c) != nil {
+			errCode = "invalid_request_error"
+		}
+		writeResponsesError(c, statusCode, errCode, message)
 		return nil, fmt.Errorf("upstream error: %d %s", resp.StatusCode, upstreamMsg)
 	}
 
@@ -363,15 +395,29 @@ func liftResponsesAdditionalTools(requestBody map[string]any) (bool, error) {
 // ExtractResponsesReasoningEffortFromBody reads Responses API reasoning.effort
 // and normalizes it for usage logging.
 func ExtractResponsesReasoningEffortFromBody(body []byte, modelCandidates ...string) *string {
-	raw := strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
-	if raw == "" {
-		return nil
-	}
 	model := firstNonEmpty(modelCandidates...)
 	if model == "" {
 		model = strings.TrimSpace(gjson.GetBytes(body, "model").String())
 	}
-	normalized := normalizeOpenAIReasoningEffortForModel(raw, model)
+	if _, inputEffort := latestResponsesInputEffort(body, recognizedResponsesEffort(model)); inputEffort != "" {
+		normalized := normalizeOpenAIUsageReasoningEffort(inputEffort, model)
+		if normalized == "" {
+			return nil
+		}
+		return &normalized
+	}
+	if hasGPT63ModelCandidate(model) && hasResponsesExperimentalPersistent(body) {
+		value := ReasoningEffortPersistent
+		return &value
+	}
+	raw := strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
+	if raw == "" {
+		raw = strings.TrimSpace(gjson.GetBytes(body, "reasoning_effort").String())
+	}
+	if raw == "" {
+		return nil
+	}
+	normalized := normalizeOpenAIUsageReasoningEffort(raw, model)
 	if normalized == "" {
 		return nil
 	}
@@ -577,6 +623,7 @@ func (s *GatewayService) handleResponsesBufferedStreamingResponse(
 		}
 
 		observer.ObserveAnthropic([]byte(payload))
+		MarkClaudeRefusalPayload(c, "", []byte(payload), &usage)
 		streamStatus.observe(&event, payload)
 		if streamStatus.upstreamErrType != "" {
 			break
@@ -893,6 +940,7 @@ func (s *GatewayService) handleResponsesStreamingResponse(
 			}
 
 			observer.ObserveAnthropic(payload)
+			MarkClaudeRefusalPayload(c, "", payload, &usage)
 			stream.observe(&event, string(payload))
 			if stream.upstreamErrType != "" {
 				break
@@ -929,8 +977,14 @@ func appendRawJSON(existing json.RawMessage, fragment string) json.RawMessage {
 }
 
 // writeResponsesError writes an error response in OpenAI Responses API format.
+// When a slot-wait keepalive has already committed HTTP 200 text/event-stream
+// headers, emit a protocol-compliant response.failed SSE frame.
 func writeResponsesError(c *gin.Context, statusCode int, code, message string) {
 	MarkResponseCommitted(c)
+	if gatewaySSEStarted(c) {
+		writePreOutputResponsesFailedSSE(c, statusCode, code, message)
+		return
+	}
 	c.JSON(statusCode, gin.H{
 		"error": gin.H{
 			"code":    code,

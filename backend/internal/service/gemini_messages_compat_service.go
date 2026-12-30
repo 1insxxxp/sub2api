@@ -1227,6 +1227,7 @@ func (s *GeminiMessagesCompatService) Forward(ctx context.Context, c *gin.Contex
 		ReasoningEffort:               extractGeminiReasoningEffortFromBody(geminiReq),
 		ImageEndpoint:                 imageCount > 0,
 		ImageCount:                    imageCount,
+		geminiImageOutputObserved:     observedGeminiImageOutputs(c) > 0,
 		ImageSize:                     imageSize,
 		ImageInputSize:                imageInputSize,
 		Outcome:                       ResponseOutcomeSnapshotFromContext(c.Request.Context()),
@@ -1289,10 +1290,6 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 		}
 	}
 
-	// Some Gemini upstreams validate tool call parts strictly; ensure any `functionCall` part includes a
-	// `thoughtSignature` to avoid frequent INVALID_ARGUMENT 400s.
-	body = ensureGeminiFunctionCallThoughtSignatures(body)
-
 	mappedModel := originalModel
 	if account.Type == AccountTypeAPIKey || account.Type == AccountTypeServiceAccount {
 		mappedModel = account.GetMappedModel(originalModel)
@@ -1336,6 +1333,13 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	}
 	if action != "countTokens" && geminiImageGenerationDenied(c, body, originalModel, mappedModel) {
 		return nil, s.writeGoogleError(c, http.StatusBadRequest, ImageGenerationPermissionMessage())
+	}
+
+	// Some Gemini upstreams validate tool call parts strictly; ensure any `functionCall` part includes a
+	// `thoughtSignature` to avoid frequent INVALID_ARGUMENT 400s. Skip Claude models, which reject
+	// Gemini's dummy thoughtSignature.
+	if !isClaudeModelName(mappedModel) {
+		body = ensureGeminiFunctionCallThoughtSignatures(body)
 	}
 
 	proxyURL := ""
@@ -1788,6 +1792,12 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	var firstTokenMs *int
 	clientDisconnect := false
 	streamFinished := false
+	var groundingQueries geminiGroundingQueries
+	var observeGrounding func([]byte)
+	if action != "countTokens" && account.Platform == PlatformGemini &&
+		configuredGeminiGroundingPrice(getAPIKeyFromContext(c)) != nil {
+		observeGrounding = groundingQueries.observe
+	}
 	var forwardErr error
 	var streamOutcome *ResponseOutcome
 	_, outcomeCollector := EnsureResponseOutcomeCollector(ctx, c, http.StatusOK, resp.StatusCode)
@@ -1830,7 +1840,7 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 			c.Data(http.StatusOK, "application/json", projectGeminiInputCountingNativeUsage(c, stats.nativeUsage.project(b)))
 			usage = usageObj
 		} else {
-			usageResp, err := s.handleNativeNonStreamingResponse(c, resp, isOAuth, account, requestID)
+			usageResp, err := s.handleNativeNonStreamingResponse(c, resp, isOAuth, account, requestID, observeGrounding)
 			if err != nil {
 				return nil, err
 			}
@@ -1854,6 +1864,12 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	if streamOutcome == nil {
 		streamOutcome = ResponseOutcomeSnapshotFromContext(c.Request.Context())
 	}
+	responseModel := observedUpstreamResponseModel(c)
+	modelConflict := observedUpstreamResponseModelConflict(c)
+	queryCount := len(groundingQueries)
+	if queryCount > 0 && (imageCount > 0 || modelConflict || !geminiPerQueryGrounding(firstNonEmptyString(responseModel, mappedModel))) {
+		queryCount = 0
+	}
 
 	return &ForwardResult{
 		RequestID:                     requestID,
@@ -1861,8 +1877,8 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 		Usage:                         *usage,
 		Model:                         originalModel,
 		UpstreamModel:                 mappedModel,
-		UpstreamResponseModel:         observedUpstreamResponseModel(c),
-		UpstreamResponseModelConflict: observedUpstreamResponseModelConflict(c),
+		UpstreamResponseModel:         responseModel,
+		UpstreamResponseModelConflict: modelConflict,
 		Stream:                        stream,
 		ReasoningEffort:               extractGeminiReasoningEffortFromBody(body),
 		Duration:                      time.Since(startTime),
@@ -1870,8 +1886,10 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 		ClientDisconnect:              clientDisconnect,
 		ImageEndpoint:                 imageCount > 0,
 		ImageCount:                    imageCount,
+		geminiImageOutputObserved:     observedGeminiImageOutputs(c) > 0,
 		ImageSize:                     imageSize,
 		ImageInputSize:                imageInputSize,
+		geminiGroundingQueryCount:     queryCount,
 		Outcome:                       streamOutcome,
 		UpstreamPriceMultiplier:       VertexUpstreamPriceMultiplier(account, mappedModel, cachedContentLocation),
 	}, forwardErr
@@ -3175,6 +3193,12 @@ func collectGeminiSSEObserved(cfg *config.Config, body io.Reader, isOAuth bool, 
 	return collectResult(), usage, stats, nil
 }
 
+// collectGeminiSSE keeps the legacy helper signature used by older tests.
+func collectGeminiSSE(cfg *config.Config, body io.Reader, isOAuth bool) (map[string]any, *ClaudeUsage, error) {
+	collected, usage, _, err := collectGeminiSSEObserved(cfg, body, isOAuth, nil)
+	return collected, usage, err
+}
+
 func pickGeminiCollectResult(last map[string]any, lastWithParts map[string]any) map[string]any {
 	if lastWithParts != nil {
 		return lastWithParts
@@ -3355,7 +3379,11 @@ type UpstreamHTTPResult struct {
 	Body       []byte
 }
 
-func (s *GeminiMessagesCompatService) handleNativeNonStreamingResponse(c *gin.Context, resp *http.Response, isOAuth bool, account *Account, upstreamRequestID string) (*ClaudeUsage, error) {
+func (s *GeminiMessagesCompatService) handleNativeNonStreamingResponse(c *gin.Context, resp *http.Response, isOAuth bool, account *Account, upstreamRequestID string, groundingObservers ...func([]byte)) (*ClaudeUsage, error) {
+	var observeGrounding func([]byte)
+	if len(groundingObservers) > 0 {
+		observeGrounding = groundingObservers[0]
+	}
 	ctx := context.Background()
 	if c != nil && c.Request != nil {
 		ctx = c.Request.Context()
@@ -3390,6 +3418,9 @@ func (s *GeminiMessagesCompatService) handleNativeNonStreamingResponse(c *gin.Co
 		observer = beginUpstreamResponseModelObservation(c)
 	}
 	observer.ObserveGemini(respBody)
+	if observeGrounding != nil {
+		observeGrounding(respBody)
+	}
 	observeGeminiImageOutputs(c, respBody)
 	if sig, ok := detectGeminiResponseSignalInBody(respBody); ok {
 		s.markGeminiResponseSignal(c, account, sig, false, upstreamRequestID)
@@ -3418,7 +3449,7 @@ func (s *GeminiMessagesCompatService) handleNativeNonStreamingResponse(c *gin.Co
 }
 
 //nolint:unused // retained as the direct unit-test seam; production calls use the context-aware variant.
-func (s *GeminiMessagesCompatService) handleNativeStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, isOAuth bool, account *Account, upstreamRequestID string) (*geminiNativeStreamResult, error) {
+func (s *GeminiMessagesCompatService) handleNativeStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, isOAuth bool, account *Account, upstreamRequestID string, _ ...func([]byte)) (*geminiNativeStreamResult, error) {
 	ctx := context.Background()
 	if c != nil && c.Request != nil {
 		ctx = c.Request.Context()
@@ -3996,9 +4027,35 @@ func isValidBase64(data string) bool {
 	return err == nil
 }
 
+// Compatible upstreams can mix protobuf field names with the JSON names.
+// A canonical counter of zero is authoritative, even if both names are present.
+func geminiUsageField(obj gjson.Result, name, alias string) gjson.Result {
+	if field := obj.Get(name); field.Type != gjson.Null {
+		return field
+	}
+	return obj.Get(alias)
+}
+
 func extractGeminiUsage(data []byte) *ClaudeUsage {
 	var accumulator geminiUsageAccumulator
 	return accumulator.Observe(data)
+}
+
+// geminiUsageCounters is the streaming-facing name used by the Antigravity
+// adapters. Keep it as an alias so those adapters share the more defensive
+// accumulator used by the Gemini Messages compatibility path.
+type geminiUsageCounters = geminiUsageAccumulator
+
+func (a *geminiUsageAccumulator) observe(data []byte) *ClaudeUsage {
+	return a.Observe(data)
+}
+
+func (a *geminiUsageAccumulator) observeEnvelope(payload []byte) *ClaudeUsage {
+	inner, err := unwrapGeminiResponse(payload)
+	if err != nil {
+		return nil
+	}
+	return a.Observe(inner)
 }
 
 // ReadString may return a complete usage JSON together with a transport error.
@@ -4026,6 +4083,9 @@ type geminiUsageAccumulator struct {
 
 func (a *geminiUsageAccumulator) Observe(data []byte) *ClaudeUsage {
 	usage := gjson.GetBytes(data, "usageMetadata")
+	if usage.Type == gjson.Null {
+		usage = gjson.GetBytes(data, "usage_metadata")
+	}
 	if !usage.IsObject() {
 		return nil
 	}
@@ -5433,6 +5493,17 @@ func cleanToolSchemaNode(schema any, schemaNode bool) any {
 				delete(cleaned, "format")
 			}
 		}
+		// Gemini 要求 type=ARRAY 的 schema 必须带 items。prefixItems 被清理后，
+		// 或 items 是数组形式/空对象时，补一个兜底的 items schema，否则上游报
+		// `items: missing field`。数组形式的 items 同时记进 description。
+		if cleaned["type"] == "ARRAY" {
+			if items, ok := cleaned["items"].(map[string]any); !ok || len(items) == 0 {
+				if tuple, isTuple := v["items"].([]any); isTuple {
+					dropped["items"] = tuple
+				}
+				cleaned["items"] = map[string]any{"type": "STRING"}
+			}
+		}
 		appendDroppedSchemaConstraints(cleaned, dropped)
 		return cleaned
 	case []any:
@@ -5571,21 +5642,82 @@ func convertClaudeGenerationConfig(req map[string]any) map[string]any {
 }
 
 func (s *GeminiMessagesCompatService) extractImageInputSize(body []byte) string {
-	var req struct {
-		GenerationConfig *struct {
-			ImageConfig *struct {
-				ImageSize string `json:"imageSize"`
-			} `json:"imageConfig"`
-		} `json:"generationConfig"`
-	}
-	if err := json.Unmarshal(body, &req); err != nil {
+	return extractGeminiImageInputSize(body)
+}
+
+// extractGeminiImageInputSize extracts image resolution/size from Gemini generateContent
+// and Interactions request bodies (supporting camelCase, snake_case, top-level image_config,
+// and Interactions response_format object/array).
+func extractGeminiImageInputSize(body []byte) string {
+	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return ""
 	}
-
-	if req.GenerationConfig != nil && req.GenerationConfig.ImageConfig != nil {
-		return strings.TrimSpace(req.GenerationConfig.ImageConfig.ImageSize)
+	root := gjson.ParseBytes(body)
+	extractFromImageConfig := func(img gjson.Result) string {
+		if !img.IsObject() {
+			return ""
+		}
+		for _, sizeKey := range []string{"imageSize", "image_size", "resolution"} {
+			if val := strings.TrimSpace(img.Get(sizeKey).String()); val != "" {
+				return val
+			}
+		}
+		return ""
 	}
-
+	extractFromResponseFormat := func(rf gjson.Result) string {
+		if rf.IsObject() {
+			return extractFromImageConfig(rf)
+		}
+		if rf.IsArray() {
+			fallback := ""
+			found := ""
+			rf.ForEach(func(_, item gjson.Result) bool {
+				val := extractFromImageConfig(item)
+				if val == "" {
+					return true
+				}
+				if strings.EqualFold(strings.TrimSpace(item.Get("type").String()), "image") {
+					found = val
+					return false
+				}
+				if fallback == "" {
+					fallback = val
+				}
+				return true
+			})
+			if found != "" {
+				return found
+			}
+			return fallback
+		}
+		return ""
+	}
+	for _, genKey := range []string{"generationConfig", "generation_config"} {
+		gen := root.Get(genKey)
+		if !gen.IsObject() {
+			continue
+		}
+		for _, imgKey := range []string{"imageConfig", "image_config"} {
+			if val := extractFromImageConfig(gen.Get(imgKey)); val != "" {
+				return val
+			}
+		}
+		for _, rfKey := range []string{"responseFormat", "response_format"} {
+			if val := extractFromResponseFormat(gen.Get(rfKey)); val != "" {
+				return val
+			}
+		}
+	}
+	for _, imgKey := range []string{"imageConfig", "image_config"} {
+		if val := extractFromImageConfig(root.Get(imgKey)); val != "" {
+			return val
+		}
+	}
+	for _, rfKey := range []string{"responseFormat", "response_format"} {
+		if val := extractFromResponseFormat(root.Get(rfKey)); val != "" {
+			return val
+		}
+	}
 	return ""
 }
 

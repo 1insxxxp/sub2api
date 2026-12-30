@@ -172,7 +172,7 @@ func (h *GatewayHandler) handleModelProbeOpenAIFailure(ctx context.Context, stat
 		return false
 	}
 	state.SwitchCount++
-	return !h.openAIGatewayService.ShouldStopOpenAIOAuth429Failover(account, failure.StatusCode, state.SwitchCount, oauth429)
+	return !h.openAIGatewayService.ShouldStopOpenAIOAuth429Failover(account, failure, state.SwitchCount, oauth429)
 }
 
 func (h *GatewayHandler) modelProbeMaxSwitches(platform string) int {

@@ -18,11 +18,15 @@ import (
 // 变成中间某条，cache_control 还挂着就导致"前缀签名变化"，破坏缓存命中。
 // 统一由代理重新打断点（addMessageCacheBreakpoints）才能在多轮间稳定。
 func stripMessageCacheControl(body []byte) []byte {
-	messages := gjson.GetBytes(body, "messages")
+	if len(body) == 0 {
+		return body
+	}
+	messages := parseRawJSONView(body).Get("messages")
 	if !messages.IsArray() {
 		return body
 	}
-	msgIdx := -1
+	var edits []jsonSpanEdit
+	msgIdx := 0
 	messages.ForEach(func(_, msg gjson.Result) bool {
 		msgIdx++
 		visitAnthropicContentBlocks(msg.Get("content"), fmt.Sprintf("messages.%d.content", msgIdx), func(blockPath string, block gjson.Result) bool {
@@ -37,6 +41,9 @@ func stripMessageCacheControl(body []byte) []byte {
 		})
 		return true
 	})
+	if out, ok := applyJSONSpanEdits(body, edits); ok {
+		return out
+	}
 	return body
 }
 
