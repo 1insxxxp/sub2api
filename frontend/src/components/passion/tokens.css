@@ -259,6 +259,10 @@
 }
 
 .passion-ui[data-theme="light"] {
+  --p-public-sky-zenith: #65b5f1;
+}
+
+.passion-ui[data-theme="light"] {
   --p-public-entry-input-surface: #ffffff;
   --p-public-entry-input-text: #000000;
   --p-public-entry-input-placeholder: #8f8f8f;

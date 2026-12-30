@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from workspace_assertions import assert_placeholder_typography, light_color
+from workspace_assertions import assert_day_sky, assert_placeholder_typography, light_color
 
 
 USER = dict(id=19, role='user', username='Demo', email='demo@example.invalid', balance=12, status='active')
@@ -126,6 +126,8 @@ def check_page(browser, args, width, mode, locale='zh'):
     page.goto(f'http://127.0.0.1:{args.port}/keys')
     workspace = page.locator('.keys-workspace')
     expect(workspace).to_be_visible()
+    shell = page.locator('.app-shell-main')
+    assert_day_sky(shell, mode)
     if width < 768:
         expect(page.locator('.app-header-page-title h1')).to_be_visible()
         expect(workspace.locator('[data-page-heading]')).to_be_hidden()
@@ -143,6 +145,8 @@ def check_page(browser, args, width, mode, locale='zh'):
     expect(workspace.locator('.keys-usage').first).to_contain_text('1.2345', timeout=15000)
     rows = workspace.locator('.key-card' if width < 1280 else 'tbody tr[data-row-id]')
     if mode == 'light':
+        for selector in ('.app-shell-content', '.keys-surface'):
+            expect(page.locator(selector)).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
         expect(workspace.locator('.admin-pagination-surface > .pagination-compact')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
     if width >= 1280 and mode == 'light':
         for i, color in enumerate((light_color('canvas'), 'rgb(255, 255, 255)')):
@@ -311,7 +315,9 @@ def check_page(browser, args, width, mode, locale='zh'):
     page.keyboard.press('Escape')
     expect(page.locator('#key-form')).to_be_hidden()
     page.evaluate("document.documentElement.classList.toggle('dark')")
-    expect(surface).to_have_attribute('data-theme', 'dark' if mode == 'light' else 'light')
+    next_mode = 'dark' if mode == 'light' else 'light'
+    expect(surface).to_have_attribute('data-theme', next_mode)
+    assert_day_sky(shell, next_mode)
     assert not errors, errors
     context.close()
     print(f'{width} {mode} {locale} passed', flush=True)

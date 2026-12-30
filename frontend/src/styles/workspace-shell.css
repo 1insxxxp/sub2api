@@ -211,11 +211,6 @@ html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content
   color: var(--p-color-text-secondary);
 }
 
-/* A nested theme root wraps a route, not an independent card. */
-html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content > .passion-ui:not(.card, .p-record) {
-  background-color: var(--p-color-canvas);
-}
-
 html.workspace-console-theme.passion-ui .passion-workspace-shell .app-shell-content {
   padding-block-end: calc(2 * var(--app-content-padding-y));
   --app-content-padding-total-y: calc(var(--app-content-padding-y) + var(--app-content-padding-y) + var(--app-content-padding-y));

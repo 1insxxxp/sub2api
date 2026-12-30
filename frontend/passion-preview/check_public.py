@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from check_keys import USER, mock_api
-from workspace_assertions import assert_placeholder_typography
+from workspace_assertions import assert_day_sky, assert_placeholder_typography
 
 
 def intercept(route, port, settings):
@@ -198,6 +198,7 @@ def check(browser, args, width, mode):
         page.goto(f'http://127.0.0.1:{args.port}/{path}')
         root = page.locator('.public-home' if path == 'home' else '.auth-shell')
         expect(root).to_have_attribute('data-theme', mode, timeout=15000)
+        assert_day_sky(root, mode)
         expect(page.locator('h1')).to_contain_text('Passion API')
         expect(page.locator('.floating-support, .trial-welcome')).to_have_count(0)
         if path == 'home':

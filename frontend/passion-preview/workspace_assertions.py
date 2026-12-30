@@ -7,6 +7,21 @@ from pathlib import Path
 _LIGHT = json.loads((Path(__file__).resolve().parents[1] / 'src/components/passion/theme-colors.json').read_text())['themes']['light']
 
 
+def assert_day_sky(root, mode):
+    """The page canvas owns the sky, without a separate interactive or animated layer."""
+    loaded = root.evaluate(r'''async el => {
+      const style = getComputedStyle(el)
+      const cloud = /url\("([^"]+)"\)/.exec(style.backgroundImage)
+      if (!cloud) return null
+      const image = new Image()
+      image.src = cloud[1]
+      await image.decode()
+      return image.naturalWidth > 0 && image.naturalHeight > 0
+        && style.backgroundRepeat.split(', ').every(value => value === 'no-repeat')
+    }''')
+    assert loaded is (True if mode == 'light' else None), f'unexpected sky layer in {mode} mode'
+
+
 def light_color(token):
     """Resolve the generated light theme contract into Chromium's computed color format."""
     return 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(_LIGHT[token].removeprefix('#')))
