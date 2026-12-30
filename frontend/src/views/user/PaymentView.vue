@@ -82,7 +82,6 @@
           </section>
           <section v-if="enabledMethods.length" class="summary">
             <PaymentMethodSelector :methods="selectedPlan ? subMethodOptions : methodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
-            <PInlineAlert v-if="showWechatUnavailableHint" data-testid="wechat-payment-hint" tone="warning">{{ t('payment.wechatUnavailableHint') }}</PInlineAlert>
             <dl v-if="validAmount > 0 || selectedPlan" aria-live="polite">
               <div>
                 <dt>{{ t('payment.paymentAmount') }}</dt>
@@ -162,7 +161,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import AmountInput from '@/components/payment/AmountInput.vue'
 import { resolveRechargeMultiplier, resolveRechargePaymentAmount, validRechargePromotion } from '@/components/payment/rechargeTiers'
 import PaymentMethodSelector from '@/components/payment/PaymentMethodSelector.vue'
-import { METHOD_ORDER, getPaymentPopupFeatures, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
+import { METHOD_ORDER, getPaymentPopupFeatures } from '@/components/payment/providerConfig'
 import {
   buildCreateOrderPayload,
   clearPaymentRecoverySnapshot,
@@ -603,11 +602,6 @@ const selectedPaymentType = computed(() => selectedLimit.value?.payment_type || 
 const mobilePrecreateDeepLink = computed(() => selectedLimit.value?.alipay_mobile_precreate_deep_link
   ?? checkout.value.alipay_mobile_precreate_deep_link === true)
 const showPaymentHelp = computed(() => !selectedPlan.value && Boolean(checkout.value.help_text || checkout.value.help_image_url))
-const showWechatUnavailableHint = computed(() =>
-  Boolean(selectedLimit.value)
-  && (activeTab.value === 'recharge' || Boolean(selectedPlan.value))
-  && isBuiltInWxpayMethod(selectedPaymentType.value),
-)
 const selectedCurrency = computed(() => normalizePaymentCurrency(selectedLimit.value?.currency))
 const localeCode = computed(() => {
   const raw = i18n.locale as unknown
