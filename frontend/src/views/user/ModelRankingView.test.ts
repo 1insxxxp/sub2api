@@ -13,9 +13,10 @@ vi.mock('@/api/keys', () => ({ keysAPI: { create: vi.fn() } }))
 const { showError, copyToClipboard, appStore } = vi.hoisted(() => ({ showError: vi.fn(), copyToClipboard: vi.fn(), appStore: { apiBaseUrl: '' } }))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ ...appStore, showError }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: false }) }))
 
 const modelRankingMessages = {
-  eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', familyGemini: 'Gemini ranking', familyClaude: 'Claude ranking', refresh: 'Refresh', rangeLabel: 'Range',
+  eyebrow: 'Usage heat', title: 'Model Ranking', familyGemini: 'Gemini ranking', familyClaude: 'Claude ranking', refresh: 'Refresh', rangeLabel: 'Range',
   range24h: '24h', range7d: '7d', range30d: '30d', searchPlaceholder: 'Search', rank: 'Rank', model: 'Model',
   group: 'Group', heat: 'Heat', level: 'Level', heatLevel5: 'Very hot', heatLevel4: 'Hot', heatLevel3: 'Warm',
   heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Quick use', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', apiUrl: 'API URL', apiUrlHint: 'Use the path for your protocol', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Could not create the key. Please try again.', keyCreateConflict: 'Key creation conflicted. Please try again.', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'

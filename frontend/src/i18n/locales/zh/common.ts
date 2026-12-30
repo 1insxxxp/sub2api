@@ -667,7 +667,6 @@ export default {
   modelRanking: {
     eyebrow: '模型推荐',
     title: '模型排行榜',
-    description: '分别查看 Gemini 与 Claude 模型热度榜，每榜最多展示 20 个模型。',
     familyGemini: 'Gemini 排行榜',
     familyClaude: 'Claude 排行榜',
     refresh: '刷新',
@@ -679,7 +678,7 @@ export default {
     rank: '排名',
     model: '模型',
     group: '分组',
-    heat: '推荐度',
+    heat: '使用热度',
     level: '推荐级别',
     heatLevel5: '强烈推荐',
     heatLevel4: '热门推荐',

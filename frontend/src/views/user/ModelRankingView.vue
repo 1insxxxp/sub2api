@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div v-bind="appearance" class="passion-ui user-workspace model-ranking-page">
-      <PPageHeader class="model-ranking-header" :title="t('modelRanking.title')" :description="t('modelRanking.description')">
+      <PPageHeader class="model-ranking-header" :title="t('modelRanking.title')">
         <template #actions>
           <PIconButton v-if="authStore.isAdmin" icon="cog" :label="t('modelRanking.adminSettings')" @click="adminConfigOpen = true" />
           <PIconButton icon="refresh" :label="t('modelRanking.refresh')" :loading="loading" @click="loadRanking" />
