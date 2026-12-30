@@ -23,11 +23,11 @@
           </PButton>
         </div>
 
-        <UsageStatsCards v-if="usageStats" passion always-expanded data-testid="usage-stats-grid" class="workspace-stats workspace-panel" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
-        <PSpinner v-else-if="endpointStatsLoading" :label="t('common.loading')" />
-        <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
-
         <div id="usage-analytics-content" v-show="usageAnalyticsExpanded" class="usage-analytics-content">
+          <UsageStatsCards v-if="usageStats" passion always-expanded data-testid="usage-stats-grid" class="workspace-stats workspace-panel" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
+          <PSpinner v-else-if="endpointStatsLoading" :label="t('common.loading')" />
+          <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
+
           <div v-if="usageAnalyticsEmpty" class="usage-analytics-empty" data-testid="usage-analytics-empty">
             <PEmptyState compact icon="chart" :title="t('common.noData')" />
           </div>
