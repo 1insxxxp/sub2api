@@ -19,8 +19,6 @@ export default {
     samples: '{count} successful requests with timing data',
     recentRequests: 'Last {count} requests',
     fifteenMinuteBuckets: '24h success rate · 30 min per interval',
-    intervalLegend: '30-minute success rate',
-    unrated: 'No data',
     dayAgo: '24h ago',
     latest: 'Latest',
     bucketClickHint: 'Click a signal light to view details for this interval',
