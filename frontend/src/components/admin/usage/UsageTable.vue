@@ -20,7 +20,7 @@
     <div class="overflow-auto">
       <DataTable
         :columns="columns"
-        :mobile-layout="compactMobile ? { title: passion ? 'model' : 'user', subtitle: passion ? 'api_key' : 'model', status: 'stream', summary: ['group', 'tokens', 'cost', 'created_at'] } : undefined"
+        :mobile-layout="mobileLayout"
         :desktop-breakpoint="passion ? 1024 : 768"
         :data="data"
         :loading="loading"
@@ -653,8 +653,9 @@ interface Props {
   showBilledTokens?: boolean
   showUpstreamEndpoint?: boolean
   showCompensationAction?: boolean
-  /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   compactMobile?: boolean
+  inlineMobileDetails?: boolean
+  /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   flat?: boolean
   passion?: boolean
 }
@@ -670,8 +671,18 @@ const props = withDefaults(defineProps<Props>(), {
   showUpstreamEndpoint: true,
   showCompensationAction: false,
   compactMobile: false,
+  inlineMobileDetails: false,
   flat: false
 })
+const mobileLayout = computed(() => props.compactMobile ? {
+  title: props.passion ? 'model' : 'user',
+  subtitle: props.passion ? 'api_key' : 'model',
+  status: 'stream',
+  summary: props.inlineMobileDetails
+    ? props.columns.map(column => column.key)
+    : ['group', 'tokens', 'cost', 'created_at']
+} : undefined)
+
 const emit = defineEmits<{
   userClick: [userID: number, email?: string]
   sort: [key: string, order: 'asc' | 'desc']

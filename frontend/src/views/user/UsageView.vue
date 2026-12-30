@@ -204,7 +204,7 @@
         <div class="usage-results-panel">
         <div class="workspace-records usage-records-surface usage-table-surface">
           <UsageTable
-            passion compact-mobile flat
+            passion compact-mobile inline-mobile-details flat
             :data="usageLogs"
             :loading="loading"
             :columns="visibleColumns"

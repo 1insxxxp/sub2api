@@ -1199,7 +1199,36 @@ describe('admin UsageTable deleted-user badge', () => {
   })
 })
 
-describe('admin usage mobile cards', () => {
+describe('usage mobile cards', () => {
+  it('shows all selected user fields inline without duplicating the header or exposing hidden fields', async () => {
+    const originalMatchMedia = window.matchMedia
+    const mediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      ...originalMatchMedia(query), matches: false,
+    }))
+    const fields = ['latency', 'billing_mode', 'reasoning_effort', 'endpoint', 'ip_address']
+    const columns = ['model', 'api_key', 'stream', ...fields].map(key => ({ key, label: key }))
+    const wrapper = mount(UsageTable, {
+      props: {
+        data: [{ ...baseImageRow, inbound_endpoint: '/v1/chat/completions' }],
+        compactMobile: true, passion: true, inlineMobileDetails: true, showUpstreamEndpoint: false,
+        columns,
+      },
+      global: { stubs: { EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      const summary = wrapper.get('[data-test="mobile-record-summary"]')
+      expect(wrapper.find('details').exists()).toBe(false)
+      expect(summary.findAll('[data-field]').map(item => item.attributes('data-field'))).toEqual(fields)
+      expect(summary.get('[data-field="endpoint"]').text()).toContain('/v1/chat/completions')
+      await wrapper.setProps({ columns: columns.filter(column => column.key !== 'endpoint') })
+      expect(wrapper.text()).not.toContain('/v1/chat/completions')
+      expect(wrapper.find('details').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      mediaSpy.mockRestore()
+    }
+  })
+
   it.each([true, false])('keeps interrupted status and missing counts in mobile cards (admin=%s)', (admin) => {
     const originalMatchMedia = window.matchMedia
     const mediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
