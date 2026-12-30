@@ -272,7 +272,7 @@ type Props = {
   page: number; pageSize: number; total: number | null
   pageSizeOptions?: number[]; loading?: boolean
   hasNext?: boolean; label: string; previousLabel: string; nextLabel: string
-  sizeLabel?: string; pageLabel?: (page: number) => string
+  sizeLabel?: string; mobileSummary?: string; pageLabel?: (page: number) => string
 }
 type Events = { 'update:page': [page: number]; 'update:pageSize': [size: number] }
 type Slots = Record<string, never>
@@ -284,6 +284,8 @@ type Methods = Record<string, never>
 ### 视觉与状态
 
 桌面左范围/总数、右翻页和页容量，最小高44。手机上下页图标与“第N页”常显，其余按宽度换行，不压成微小数字。
+
+已知总数的列表可传入本地化的 `mobileSummary` 启用紧凑手机布局。小于 768px 时，左侧显示总条数，右侧为无框容量选择与前后翻页，当前页 / 总页数为只读文本。容器不超过 310px 时收起容量前缀，保留无障碍名称、范围播报和 44px 触控区。兼容入口 `Pagination` 用 `passion compact-mobile` 选择该模式。
 
 | 状态 | 规则 |
 | --- | --- |

@@ -51,6 +51,7 @@ def check(browser, args, width, theme):
     errors, requests = [], []
     empty_records = False
     long_records = False
+    check_pages = False
     long_model = 'gemini-3.1-pro-preview-' + 'long-model-name-' * 6
 
     def respond(route):
@@ -68,6 +69,8 @@ def check(browser, args, width, theme):
                 return route.fulfill(status=503, json=dict(code=503, message='Unavailable'))
             if empty_records and name in ('usage', 'usage/errors', 'usage/empty-responses'):
                 return route.fulfill(json=dict(code=0, data=dict(items=[], total=0, page=1, page_size=20, pages=0)))
+            if check_pages and name == 'usage':
+                return route.fulfill(json=dict(code=0, data={**paged(LOG), 'total': 123}))
             if long_records and name == 'usage':
                 items = [dict(LOG, id=index, model=long_model,
                               api_key=dict(id=1, name='long-api-key-name-for-responsive-record-layout')) for index in (42, 43, 44)]
@@ -92,6 +95,21 @@ def check(browser, args, width, theme):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(f'http://127.0.0.1:{args.port}/usage')
     root = page.locator('.user-usage-workspace')
+
+    def check_pager():
+        pager = root.locator('.p-pagination')
+        expect(pager).to_be_visible()
+        if width < 768:
+            expect(pager.locator('.p-pager-summary')).to_be_visible()
+            expect(pager.locator('.p-pager-readout')).to_be_visible()
+            expect(pager.locator('[aria-current=page]:visible')).to_have_count(1)
+            assert pager.locator('.p-pager-row').bounding_box()['height'] <= 45, (width, theme, pager.inner_text())
+            assert pager.locator('button:visible').evaluate_all('''buttons => buttons.every(button =>
+              button.offsetHeight >= 44 && button.offsetWidth >= 44 && getComputedStyle(button).borderTopWidth === '0px')''')
+        else:
+            expect(pager.locator('.p-pager-summary')).to_be_hidden()
+            expect(pager.locator('.p-pager-full-range')).to_be_visible()
+        return pager
 
     def snapshot(name, check_toolbar_clearance=True):
         if args.screenshots:
@@ -268,6 +286,7 @@ def check(browser, args, width, theme):
             assert len(sizes) >= 6, (width, theme, sizes)
             for label, w, h, iw, ih, border in sizes:
                 assert w >= 44 and h >= 44 and iw == ih == 16 and border == '0px', (width, theme, label, sizes)
+        check_pager()
         snapshot('overview')
         if not default_expanded:
             filters.click()
@@ -404,6 +423,7 @@ def check(browser, args, width, theme):
         tab_buttons.nth(1).click()
         error_table = records.locator('.passion-error-table')
         expect(error_table).to_be_visible()
+        check_pager()
         if width < 1440:
             assert error_table.bounding_box()['width'] >= records.bounding_box()['width'] - 2, (width, theme)
         else:
@@ -434,6 +454,7 @@ def check(browser, args, width, theme):
         claims = records.get_by_test_id('empty-response-mobile-list' if width < 1024 else 'empty-response-table-scroll')
         expect(claims).to_be_visible()
         expect(claims).to_contain_text('0.016750')
+        check_pager()
         claims.evaluate('el => el.scrollIntoView({block: "center"})')
         snapshot('claims')
         expect(filters).to_have_count(0)
@@ -458,6 +479,26 @@ def check(browser, args, width, theme):
             # The sticky cell's shadow deliberately extends past the column edge.
             assert model_cell.locator(':scope > div').evaluate('e => e.scrollWidth <= e.clientWidth + 1'), (width, 'clipped model')
         snapshot('long-records')
+        if width < 768:
+            check_pages = True
+            page.reload()
+            pager = check_pager()
+            expect(pager.locator('.p-pager-summary')).to_have_text('共 123 条')
+            forward = pager.get_by_role('button', name='下一页')
+            back = pager.get_by_role('button', name='上一页')
+            expect(back).to_be_disabled()
+            before = requests.count('usage')
+            forward.tap()
+            expect(pager.locator('.p-pager-readout')).to_have_text('2 / 7')
+            expect(back).to_be_enabled()
+            snapshot('pagination')
+            pager.get_by_role('combobox').tap()
+            pager.get_by_role('option', name='50', exact=True).tap()
+            expect(pager.locator('.p-pager-readout')).to_have_text('1 / 3')
+            expect(back).to_be_disabled()
+            expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
+            assert requests.count('usage') == before + 2, (width, theme, requests)
+            check_pages = False
         empty_records = True
         page.reload()
         empty = records.locator('.p-empty')
