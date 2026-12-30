@@ -10,7 +10,7 @@
               <span class="choice" aria-hidden="true"><PIcon v-if="modelValue === amt" name="check" size="small" /></span>
               <s v-if="getAmountDisplay(amt)?.original"><span class="p-visually-hidden">{{ t('payment.rechargePromotionOriginalPrice') }}</span>{{ getAmountDisplay(amt)?.original }}</s>
               <strong>{{ getAmountDisplay(amt)?.current ?? (currency ? formatPaymentAmount(amt, currency) : amt) }}</strong>
-              <PBadge v-if="quoteFor(amt).percent > 0" tone="success" data-testid="quick-amount-bonus-badge">{{ badgeText(amt) }}</PBadge>
+              <PBadge v-if="quoteFor(amt).percent > 0" tone="success" :class="{ 'bonus-badge': bonusMode === 'bonus' }" data-testid="quick-amount-bonus-badge">{{ badgeText(amt) }}</PBadge>
             </span>
             <span v-if="getAmountDisplay(amt)?.savings" class="saving" data-testid="recharge-promotion-savings">{{ getAmountDisplay(amt)?.savings }}</span>
             <slot name="credit" :amount="amt">
@@ -180,6 +180,10 @@ button[aria-pressed="true"] { border-color: var(--p-color-primary); box-shadow: 
 button[aria-pressed="true"] .choice { background: var(--p-color-primary); color: var(--p-color-on-primary); border: 0; }
 strong { font: var(--p-type-section); color: var(--p-color-text); }
 .saving { color: var(--p-color-success); }
+.price .bonus-badge {
+  --ink: var(--p-color-recharge-bonus);
+  --tint: color-mix(in srgb, var(--p-color-recharge-bonus) 9%, transparent);
+}
 button:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
 @container (min-width: 540px) { .amount-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 440px) { .amount-grid { gap: var(--p-space-8); } button { padding: var(--p-space-12); } }

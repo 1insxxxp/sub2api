@@ -98,6 +98,11 @@ def check(browser, args, width, theme):
     page.evaluate('document.fonts.ready')
     first = root.get_by_test_id('quick-amount-10')
     expect(first.locator('.credit-parts')).to_have_text('基础 $10.00')
+    bonus_color = 'rgb(22, 163, 74)' if theme == 'light' else 'rgb(74, 222, 128)'
+    bonus = large.locator('.credit-parts .credit-bonus')
+    expect(bonus).to_have_css('color', bonus_color)
+    expect(bonus.locator('span')).to_have_css('color', bonus_color)
+    expect(large.get_by_test_id('quick-amount-bonus-badge')).to_have_css('color', bonus_color)
     assert root.locator('.payment-help p').evaluate('''p => {
         const rect = p.getBoundingClientRect(), style = getComputedStyle(p)
         const grid = p.closest('.purchase').querySelector('.purchase-grid').getBoundingClientRect()
@@ -112,6 +117,10 @@ def check(browser, args, width, theme):
     inspect('initial')
     activate(root.get_by_test_id('quick-amount-100'))
     expect(root.get_by_test_id('recharge-credited-row')).to_contain_text('$132.00')
+    selected = root.get_by_test_id('quick-amount-100')
+    expect(selected.locator('.credit-parts .credit-bonus')).to_have_css('color', bonus_color)
+    expect(selected.locator('.credit-extra')).to_have_css('color', bonus_color)
+    expect(root.get_by_test_id('recharge-bonus-row').locator('dd')).to_have_css('color', bonus_color)
     expect(root.get_by_test_id('quick-amount-500')).to_contain_text('$825.00')
     expect(confirm).to_be_enabled()
     if theme == 'light':

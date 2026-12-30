@@ -81,9 +81,9 @@
                 <span class="credit-total" data-testid="quick-amount-credited">{{ t('payment.rechargeOfferCreditTotal') }} <b>{{ formatCreditedAmount(rechargeOverview[tier].credited) }}</b></span>
                 <span class="credit-parts">
                   <span>{{ t('payment.rechargeOfferBase') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].base) }}</span></span>
-                  <span v-if="rechargeOverview[tier].bonus > 0" class="saving">{{ t('payment.rechargeOfferBonus') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].bonus) }}</span></span>
+                  <span v-if="rechargeOverview[tier].bonus > 0" class="credit-bonus">{{ t('payment.rechargeOfferBonus') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].bonus) }}</span></span>
                 </span>
-                <span v-if="rechargeOverview[tier].extra > 0" class="credit-extra saving">{{ t('payment.activityBonus') }} <span>+{{ formatCreditedAmount(rechargeOverview[tier].extra) }}</span></span>
+                <span v-if="rechargeOverview[tier].extra > 0" class="credit-extra credit-bonus">{{ t('payment.activityBonus') }} <span>+{{ formatCreditedAmount(rechargeOverview[tier].extra) }}</span></span>
               </template>
             </AmountInput>
             <small v-if="Object.values(rechargeOverview).some(option => option.bonus > 0 || option.extra > 0)" class="bonus-hint">
@@ -108,10 +108,10 @@
                 <dt>{{ t('payment.actualPay') }}</dt><dd>{{ formatSelectedPaymentAmount(selectedPlan ? subTotalAmount : totalAmount) }}</dd>
               </div>
               <template v-if="!selectedPlan">
-                <div v-if="rechargeOverview[validAmount]?.bonus > 0"><dt>{{ t('payment.tierBonus') }}</dt><dd class="saving">+{{ formatCreditedAmount(rechargeOverview[validAmount].bonus) }}</dd></div>
+                <div v-if="rechargeOverview[validAmount]?.bonus > 0"><dt>{{ t('payment.tierBonus') }}</dt><dd class="credit-bonus">+{{ formatCreditedAmount(rechargeOverview[validAmount].bonus) }}</dd></div>
                 <div v-if="showBonusRow" data-testid="recharge-bonus-row">
                   <dt>{{ t('payment.rechargeBonus.amountLabelWithPercent', { percent: formatRechargeBonusNumber(bonusQuote.percent) }) }}</dt>
-                  <dd class="saving">+${{ bonusQuote.bonus.toFixed(2) }}</dd>
+                  <dd class="credit-bonus">+${{ bonusQuote.bonus.toFixed(2) }}</dd>
                 </div>
                 <div class="total" data-testid="recharge-credited-row"><dt>{{ t('payment.creditedBalance') }}</dt><dd>{{ formatCreditedAmount(creditedAmount) }}</dd></div>
               </template>
@@ -1317,14 +1317,14 @@ h2 { font: var(--p-type-section); }
 .credit-total b { font: var(--p-type-label); color: var(--p-color-text); }
 .credit-parts { justify-content: space-between; gap: var(--p-space-4); margin-top: var(--p-space-4); border-top: 1px dashed var(--p-color-border-subtle); padding-top: var(--p-space-6); }
 .credit-parts > span { min-width: 0; }
-.credit-parts .saving { margin-inline-start: auto; }
+.credit-parts .credit-bonus { margin-inline-start: auto; }
 @container (max-width: 180px) {
   .credit-parts > span { flex-direction: column; }
-  .credit-parts .saving { align-items: end; }
+  .credit-parts .credit-bonus { align-items: end; }
 }
-.credit-parts .saving, .credit-extra { font-weight: 500; }
+.credit-parts .credit-bonus, .credit-extra { font-weight: 500; }
 .bonus-hint { display: flex; align-items: start; gap: var(--p-space-6); }
-.bonus-hint .p-icon { flex: none; color: var(--p-color-brand); }
+.bonus-hint .p-icon { flex: none; color: var(--p-color-recharge-bonus); }
 .summary dl { display: grid; gap: var(--p-space-8); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-16); }
 .summary dl div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--p-space-12); }
 .summary dt { color: var(--p-color-text-secondary); }
@@ -1333,6 +1333,7 @@ h2 { font: var(--p-type-section); }
 .summary :deep(.p-button) { min-height: var(--p-size-touch-target); }
 .discounted { text-decoration: line-through; }
 .saving { color: var(--p-color-success); }
+.credit-bonus { color: var(--p-color-recharge-bonus); }
 .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 296px), 1fr)); gap: var(--p-space-16); }
 .subscriptions { display: grid; gap: var(--p-space-12); }
 .subscriptions h2 { margin: 0; }
