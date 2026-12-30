@@ -26,7 +26,14 @@
             :options="tabs.map(tab => ({ value: tab.key, label: tab.label }))" />
           <h2 v-else>{{ tabs[0].label }}</h2>
           <dl v-if="activeTab === 'recharge'" class="account">
-            <div><dt>{{ t('payment.rechargeAccount') }}</dt><dd>{{ user?.username || '' }}</dd></div>
+            <div class="account-owner">
+              <dt>
+                <PAvatar v-if="user?.avatar_url?.trim()" :src="user.avatar_url" :name="user.username || ''" :size="32" />
+                <DefaultUserAvatar v-else size="sm" />
+                {{ t('payment.rechargeAccount') }}
+              </dt>
+              <dd>{{ user?.username || '' }}</dd>
+            </div>
             <div><dt>{{ t('payment.currentBalance') }}</dt><dd>{{ formatCreditedAmount(user?.balance ?? 0) }}</dd></div>
           </dl>
         </header>
@@ -60,7 +67,7 @@
               :price-label="formatSelectedPaymentAmount(subPaymentAmount)"
               :original-label="selectedPlan.original_price ? formatSelectedPaymentAmount(subscriptionPaymentAmountForCurrency(selectedPlan.original_price, selectedCurrency)) : undefined" />
           </section>
-          <section v-else-if="enabledMethods.length" class="selection" data-testid="recharge-rule-overview">
+          <section v-else-if="enabledMethods.length" class="recharge-options" data-testid="recharge-rule-overview">
             <div v-if="rechargePromotion" data-testid="recharge-promotion-banner" class="promotion">
               <PBadge tone="brand">{{ t('payment.rechargePromotionBadge') }}</PBadge>
               <strong>{{ rechargePromotion.name || t('payment.rechargePromotionDefaultName') }}</strong>
@@ -71,12 +78,17 @@
               :bonus-mode="rechargeBonusMode" :currency="selectedCurrency">
               <template #credit="{ amount: tier }">
                 <span v-if="rechargeOverview[tier].discounted != null">{{ t('payment.rechargeBonus.payShort', { amount: formatSelectedPaymentAmount(rechargeOverview[tier].discounted!) }) }}</span>
-                <span data-testid="quick-amount-credited">{{ t('payment.rechargeOfferCreditTotal') }} {{ formatCreditedAmount(rechargeOverview[tier].credited) }}</span>
-                <span v-if="rechargeOverview[tier].bonus > 0" class="saving">{{ t('payment.rechargeOfferBase') }} {{ formatCreditedAmount(rechargeOverview[tier].base) }} + {{ t('payment.rechargeOfferBonus') }} {{ formatCreditedAmount(rechargeOverview[tier].bonus) }}</span>
-                <span v-if="rechargeOverview[tier].extra > 0" class="saving">{{ t('payment.activityBonus') }} +{{ formatCreditedAmount(rechargeOverview[tier].extra) }}</span>
+                <span class="credit-total" data-testid="quick-amount-credited">{{ t('payment.rechargeOfferCreditTotal') }} <b>{{ formatCreditedAmount(rechargeOverview[tier].credited) }}</b></span>
+                <span v-if="rechargeOverview[tier].bonus > 0" class="credit-parts">
+                  <span>{{ t('payment.rechargeOfferBase') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].base) }}</span></span>
+                  <span class="saving">{{ t('payment.rechargeOfferBonus') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].bonus) }}</span></span>
+                </span>
+                <span v-if="rechargeOverview[tier].extra > 0" class="credit-extra saving">{{ t('payment.activityBonus') }} <span>+{{ formatCreditedAmount(rechargeOverview[tier].extra) }}</span></span>
               </template>
             </AmountInput>
-            <small v-if="Object.values(rechargeOverview).some(option => option.bonus > 0 || option.extra > 0)">{{ t('payment.rechargeOfferIncludedHint') }}</small>
+            <small v-if="Object.values(rechargeOverview).some(option => option.bonus > 0 || option.extra > 0)" class="bonus-hint">
+              <PIcon name="gift" size="small" />{{ t('payment.rechargeOfferIncludedHint') }}
+            </small>
             <PInlineAlert v-if="amountError" tone="warning">{{ amountError }}</PInlineAlert>
             <div v-if="renderedBonusNotice" class="p-prose bonus-notice" data-testid="recharge-bonus-notice" v-html="renderedBonusNotice" />
           </section>
@@ -118,11 +130,15 @@
             <PButton v-if="selectedPlan" @click="selectedPlan = null">{{ t('common.cancel') }}</PButton>
           </section>
         </div>
-        <section v-if="showPaymentHelp" class="payment-help">
+        <section v-if="showPaymentHelp" class="payment-help" :aria-label="t('payment.helpTitle')">
+          <h2 v-if="!helpHasHeading"><PIcon name="infoCircle" size="small" />{{ t('payment.helpTitle') }}</h2>
+          <div v-if="checkout.help_text" class="p-prose" v-html="renderedHelpText" />
           <button v-if="checkout.help_image_url" type="button" :aria-label="t('payment.helpImage')" @click="previewImage = checkout.help_image_url">
             <img :src="checkout.help_image_url" alt="" />
           </button>
-          <div v-if="checkout.help_text" class="p-prose" v-html="renderedHelpText" />
+          <PButton v-if="online" variant="ghost" size="compact" class="order-lookup" @click="router.push('/orders')">
+            {{ t('payment.result.viewOrders') }}<template #trailing><PIcon name="arrowRight" size="small" /></template>
+          </PButton>
         </section>
       </template>
     </div>
@@ -144,7 +160,8 @@ import { useI18n } from 'vue-i18n'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { PBadge, PButton, PDialog, PEmptyState, PInlineAlert, PPageHeader, PSegmentedControl, PSpinner } from '@/components/passion'
+import DefaultUserAvatar from '@/components/common/DefaultUserAvatar.vue'
+import { PAvatar, PBadge, PButton, PDialog, PEmptyState, PIcon, PInlineAlert, PPageHeader, PSegmentedControl, PSpinner } from '@/components/passion'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { usePaymentStore } from '@/stores/payment'
@@ -471,6 +488,7 @@ const rechargePromotion = computed<BalanceRechargePromotion | null>(() => {
 const renderedHelpText = computed(() => DOMPurify.sanitize(
   marked.parse(checkout.value.help_text || '', { async: false, gfm: true, breaks: false }),
 ))
+const helpHasHeading = computed(() => /^<h[1-6]\b/i.test(renderedHelpText.value.trimStart()))
 
 // 充值赠送活动文案：后台 Markdown 配置，空字符串时金额卡顶部不渲染
 const renderedBonusNotice = computed(() => {
@@ -1286,17 +1304,32 @@ onUnmounted(() => {
 .purchase-page { min-width: 0; }
 .purchase-busy { display: grid; min-height: 18rem; place-items: center; padding-block: var(--p-space-64); color: var(--p-color-text-secondary); }
 .purchase-header, .account, .promotion, article header, article > div { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); }
-.purchase-header { justify-content: space-between; gap: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); padding-bottom: var(--p-space-16); }
-.account { gap: var(--p-space-12) var(--p-space-24); margin: 0; padding: var(--p-space-12) var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
-.account div { display: grid; gap: var(--p-space-2); }
+.purchase-header { justify-content: space-between; gap: var(--p-space-16); }
+.account { gap: var(--p-space-12) var(--p-space-32); margin: 0; }
+.account div { min-width: 0; display: grid; gap: var(--p-space-2); }
+.account-owner { position: relative; padding-inline-start: var(--p-space-48); }
+.account-owner dt > :first-child { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); }
+.account div:last-child { text-align: end; margin-inline-start: auto; }
+.account div:last-child dd { font: var(--p-type-section); }
 .account dd { font-weight: 600; }
 .account dt, small, article > div { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 h2 { font: var(--p-type-section); }
-.purchase-grid, .selection, .summary, .renewals, .payment-help { display: grid; align-content: start; gap: var(--p-space-16); grid-template-columns: minmax(0, 1fr); }
+.purchase-grid, .selection, .recharge-options, .summary, .renewals, .payment-help { display: grid; align-content: start; gap: var(--p-space-16); grid-template-columns: minmax(0, 1fr); }
 .purchase-grid { gap: var(--p-space-24); align-items: start; }
 .selection, .summary { padding: var(--p-space-20); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
-.selection { gap: var(--p-space-16); }
-.summary { gap: var(--p-space-16); }
+.recharge-options { gap: var(--p-space-12); }
+.credit-total, .credit-extra, .credit-parts, .credit-parts > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--p-space-4); }
+.credit-total b { font: var(--p-type-label); color: var(--p-color-text); }
+.credit-parts { justify-content: space-between; gap: var(--p-space-4); margin-top: var(--p-space-4); border-top: 1px dashed var(--p-color-border-subtle); padding-top: var(--p-space-6); }
+.credit-parts > span { min-width: 0; }
+.credit-parts .saving { margin-inline-start: auto; }
+@container (max-width: 180px) {
+  .credit-parts > span { flex-direction: column; }
+  .credit-parts .saving { align-items: end; }
+}
+.credit-parts .saving, .credit-extra { font-weight: 500; }
+.bonus-hint { display: flex; align-items: start; gap: var(--p-space-6); }
+.bonus-hint .p-icon { flex: none; color: var(--p-color-brand); }
 .summary dl { display: grid; gap: var(--p-space-8); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-16); }
 .summary dl div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--p-space-12); }
 .summary dt { color: var(--p-color-text-secondary); }
@@ -1309,19 +1342,32 @@ h2 { font: var(--p-type-section); }
 .subscriptions { display: grid; gap: var(--p-space-12); }
 .subscriptions h2 { margin: 0; }
 .subscriptions article { display: grid; gap: var(--p-space-4); padding: var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
-.payment-help { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-20); }
-.payment-help button { justify-self: start; min-height: var(--p-size-touch-target); }
+.payment-help { gap: var(--p-space-8); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
+.payment-help h2 { display: flex; align-items: center; gap: var(--p-space-8); font: var(--p-type-body); font-weight: 600; }
+.payment-help h2 .p-icon { color: var(--p-color-brand); }
+.payment-help .p-prose { max-width: 74ch; font: var(--p-type-label); font-weight: 400; line-height: 1.7; color: var(--p-color-text-secondary); text-wrap: pretty; }
+.payment-help .p-prose :deep(p:only-child) { text-wrap: balance; }
+.payment-help .p-prose :deep(> :first-child) { margin-block-start: 0; }
+.payment-help .p-prose :deep(> :last-child) { margin-block-end: 0; }
+.payment-help .p-prose :deep(:is(h1, h2, h3, h4, h5, h6, strong)) { color: var(--p-color-text); }
+.payment-help button { justify-self: start; min-height: var(--p-size-touch-target); max-width: 100%; }
+.payment-help:has(> h2) { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--p-space-4); }
+.payment-help:has(> h2) .order-lookup { grid-column: 2; grid-row: 1; }
+.payment-help .p-prose, .payment-help button:not(.order-lookup) { grid-column: 1 / -1; }
 .payment-help img { max-height: 160px; object-fit: contain; border-radius: var(--p-radius-control); }
 .image-preview { display: grid; width: 100%; place-items: center; }
 .image-preview img { max-height: 72svh; object-fit: contain; }
 @container (min-width: 800px) {
+  .payment-help:has(> h2) { column-gap: var(--p-space-32); padding-top: var(--p-space-20); }
+  .payment-help:has(> h2) .p-prose { grid-column: 1; padding-inline-start: var(--p-space-24); }
+  .payment-help:has(> h2) .order-lookup { grid-row: 1 / 3; align-self: center; }
   .purchase-grid { grid-template-columns: minmax(0, 1.6fr) minmax(344px, 1fr); gap: var(--p-space-32); }
   .summary { position: sticky; top: var(--p-space-16); }
   .unavailable:only-child { grid-column: 1 / -1; border: 0; }
 }
 @container (max-width: 520px) {
   .purchase-header > *, .account { width: 100%; }
-  .account { justify-content: space-between; }
+  .account { justify-content: space-between; border-bottom: 1px solid var(--p-color-border-subtle); padding-bottom: var(--p-space-16); }
   .purchase-grid { gap: var(--p-space-16); }
   .selection, .summary { padding: var(--p-space-16); }
 }

@@ -2262,11 +2262,14 @@
           "path": "frontend/src/views/user/PaymentView.vue",
           "styleGuard": true,
           "publicComponents": [
+            "PAvatar",
             "PBadge",
             "PButton",
             "PDialog",
             "PEmptyState",
+            "PIcon",
             "PInlineAlert",
+            "PPageHeader",
             "PSegmentedControl",
             "PSpinner"
           ]
@@ -2293,12 +2296,16 @@
           "styleGuard": true,
           "publicComponents": [
             "PBadge",
+            "PIcon",
             "PInput"
           ]
         },
         {
           "path": "frontend/src/components/payment/PaymentMethodSelector.vue",
-          "styleGuard": true
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon"
+          ]
         },
         {
           "path": "frontend/src/components/payment/SubscriptionPlanCard.vue",
@@ -2320,7 +2327,7 @@
         }
       ],
       "regions": [
-        "充值、订阅与兑换入口、分档到账与优惠、支付方式、确认明细、帮助图片、续费选择和恢复订单",
+        "充值、订阅与兑换入口、分档到账与优惠、支付方式、确认明细、支付说明与订单查询、帮助图片、续费选择和恢复订单",
         "管理员配置的外部兑换码购买入口"
       ],
       "compatibility": [

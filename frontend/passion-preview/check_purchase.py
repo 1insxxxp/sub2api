@@ -27,7 +27,7 @@ def check(browser, args, width, theme):
     checkout = dict(methods={}, plans=plans, payment_options=methods, global_min=0, global_max=0,
                     balance_disabled=False, balance_recharge_multiplier=1, subscription_usd_to_cny_rate=7.15,
                     balance_recharge_tiers=[dict(amount=v, multiplier=r) for v, r in
-                                            [(10, 1), (20, 1), (50, 1), (100, 1.2), (200, 1.2), (500, 1.5)]],
+                                            [(10, 1), (20, 1), (100, 1.2), (200, 1.2), (500, 1.5), (3200, 1.25)]],
                     recharge_bonus_tiers=[dict(min_amount=100, bonus_percent=10)],
                     recharge_fee_rate=0, help_text='## 支付帮助\n请核对充值账户。', help_image_url='/favicon.ico',
                     stripe_publishable_key='')
@@ -82,13 +82,24 @@ def check(browser, args, width, theme):
     page.goto(url)
     confirm = root.get_by_test_id('confirm-purchase')
     expect(confirm).to_be_disabled()
+    large = root.get_by_test_id('quick-amount-3200')
+    expect(large).to_contain_text('$3,200.00')
+    page.evaluate('document.fonts.ready')
+    assert large.locator('.credit-parts > span > span').evaluate_all('''amounts =>
+        amounts.length === 2 && amounts.every(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)
+    '''), 'A credited amount wrapped across lines'
+    inspect('initial')
     activate(root.get_by_test_id('quick-amount-100'))
     expect(root.get_by_test_id('recharge-credited-row')).to_contain_text('$132.00')
     expect(root.get_by_test_id('quick-amount-500')).to_contain_text('$825.00')
     expect(confirm).to_be_enabled()
     expect(root.get_by_test_id('payment-method-grid').get_by_role('button').last).to_be_disabled()
     activate(root.get_by_role('button', name='微信支付'))
-    expect(root.get_by_test_id('wechat-payment-hint')).to_contain_text('无可用账户')
+    expect(root.get_by_test_id('wechat-payment-hint')).to_have_count(0)
+    expect(root.get_by_role('button', name='微信支付')).to_have_attribute('aria-pressed', 'true')
+    expect(root.get_by_test_id('quick-amount-100')).to_have_attribute('aria-pressed', 'true')
+    expect(root.locator('.payment-help').get_by_role('heading')).to_have_count(1)
+    expect(root.locator('.payment-help').get_by_role('button', name='查看订单')).to_be_visible()
     expect(confirm).to_contain_text('101.00')
     expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     expect(root.locator('.summary dl')).to_contain_text('档位赠送+$20.00')

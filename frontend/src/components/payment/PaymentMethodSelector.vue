@@ -10,6 +10,7 @@
           <strong data-testid="payment-method-label">{{ methodLabel(method) }}</strong>
           <small>{{ t('payment.fee') }} {{ method.fee_rate }}%</small>
         </span>
+        <PIcon name="checkCircle" size="small" />
       </button>
     </div>
   </fieldset>
@@ -18,6 +19,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PIcon } from '@/components/passion'
 import { METHOD_ORDER, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from './providerConfig'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
@@ -82,12 +84,14 @@ legend { font: var(--p-type-section); margin-bottom: var(--p-space-12); }
 button { display: flex; min-width: 0; min-height: 60px; align-items: center; gap: var(--p-space-8); text-align: start; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback), transform var(--p-motion-feedback); }
 button:hover:enabled { border-color: var(--p-color-border-control); background: var(--p-color-hover); }
 button:active:enabled { transform: translateY(1px); }
-button[aria-pressed="true"]:enabled { border-color: var(--p-color-border-control); background: var(--p-color-active); box-shadow: inset 0 0 0 1px var(--p-color-border-control); }
+button[aria-pressed="true"]:enabled { border-color: var(--p-color-primary); box-shadow: inset 0 0 0 1px var(--p-color-primary); }
+.p-icon { margin-inline-start: auto; flex: none; visibility: hidden; }
+button[aria-pressed="true"]:enabled .p-icon { visibility: visible; }
 button:disabled { background: var(--p-color-surface-muted); color: var(--p-color-text-disabled); cursor: not-allowed; }
 img { width: 24px; height: 24px; flex: none; object-fit: contain; }
 span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 strong { font: var(--p-type-body); font-weight: 600; }
 small { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 button:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
-@media (max-width: 480px) { .methods { grid-template-columns: repeat(2, minmax(0, 1fr)); } button { min-height: 56px; padding: var(--p-space-8); } }
+@media (max-width: 480px) { button { min-height: 56px; padding: var(--p-space-8); } }
 </style>
