@@ -4,6 +4,7 @@
 .user-usage-workspace .usage-analytics-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .usage-range-bar, .usage-chart-granularity { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .usage-range-bar { justify-content: space-between; flex-wrap: wrap; padding-block: 4px 16px; border-block-end: 1px solid var(--p-color-border-subtle); }
+.user-usage-workspace .usage-analytics-layout:not(.usage-analytics-expanded) .usage-range-bar { padding-block-end: 0; border-block-end: 0; }
 .usage-chart-granularity { justify-content: flex-end; }
 .usage-analytics-content, .usage-analytics-content > .grid { display: grid; min-width: 0; gap: 16px; }
 .user-usage-workspace .usage-analytics-empty {
@@ -408,7 +409,6 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
     margin-top: var(--p-space-2);
     font-weight: 400;
   }
-  .user-usage-workspace[data-theme='light'] .usage-analytics-content { margin-top: var(--p-space-12); }
   .user-usage-workspace[data-theme='light'] .usage-records-section {
     gap: 0;
     padding-block-start: var(--p-space-16);

@@ -276,7 +276,9 @@ def check(browser, args, width, theme):
         focus_control.evaluate('el => el.blur()')
         records.locator('.p-error-state button').click()
         expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
-        expect(root.get_by_test_id('usage-stats-grid')).to_contain_text('0.0260')
+        stats = root.get_by_test_id('usage-stats-grid')
+        expect(stats).to_contain_text('0.0260')
+        expect(stats).to_be_hidden()
         assert requests.count('usage') == 2
         expect(root).to_have_attribute('data-palette', palette)
         expect(page.locator('.app-header-page-title h1')).to_have_text('使用记录')
@@ -295,8 +297,6 @@ def check(browser, args, width, theme):
             expect(surface).to_be_visible()
             top = surface.bounding_box()['y']
             assert top <= (565 if width == 320 else 505), ('Mobile first record too low', width, theme, top)
-            cache = root.locator('.usage-cache-detail summary')
-            assert cache.bounding_box()['height'] >= 44, (width, theme, 'cache touch target')
         if width < 768:
             buttons = records.locator('.p-icon-button:visible, .usage-export:visible')
             sizes = buttons.evaluate_all('''buttons => buttons.map(button => {
@@ -364,14 +364,18 @@ def check(browser, args, width, theme):
         page.keyboard.press('Escape')
         expect(menu).to_have_count(0)
         filters.click()
-        cache = root.locator('summary').first
+        expect(stats).to_be_hidden()
+        toggle.click()
+        expect(root.locator('.usage-analytics-content')).to_be_visible()
+        expect(stats).to_be_visible()
+        cache = stats.locator('.usage-cache-detail summary')
+        if width in (320, 390):
+            assert cache.bounding_box()['height'] >= 44, (width, theme, 'cache touch target')
         cache.click()
         expect(cache.locator('..').locator('dl')).to_be_visible()
         expect(cache.locator('..')).to_contain_text('450')
         expect(cache.locator('..')).to_contain_text('150')
         cache.click()
-        toggle.click()
-        expect(root.locator('.usage-analytics-content')).to_be_visible()
         snapshot('charts')
         rings = root.locator('.usage-analytics-content .usage-chart-ring')
         empty_analytics = root.get_by_test_id('usage-analytics-empty')
@@ -387,6 +391,9 @@ def check(browser, args, width, theme):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Page overflow at {width}/{theme}'
         toggle.click()
         expect(root.locator('.usage-analytics-content')).to_be_hidden()
+        expect(stats).to_be_hidden()
+        expect(root.locator('.usage-range-bar')).to_be_visible()
+        expect(records).to_be_visible()
         trigger = records.get_by_test_id('usage-column-settings')
         trigger.click()
         menu_box = records.locator('#usage-column-menu').bounding_box()

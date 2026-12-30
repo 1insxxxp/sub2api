@@ -417,26 +417,39 @@ describe('user UsageView', () => {
     expect(getAvailable).toHaveBeenCalled()
   })
 
-  it('keeps analytics collapsed by default and remembers an explicit expansion', async () => {
+  it('collapses summary and charts together and restores the saved expansion', async () => {
     localStorage.removeItem('user-usage-analytics-expanded')
     const wrapper = mountUsageView()
     await flushPromises()
 
     const panel = wrapper.get('[data-testid="usage-analytics-panel"]')
-    const toggle = panel.get('button')
+    const toggle = panel.get('.usage-chart-toggle')
+    const content = panel.get<HTMLElement>('#usage-analytics-content')
+    expect(toggle.attributes('aria-controls')).toBe(content.attributes('id'))
+    expect(content.find('[data-testid="usage-stats-grid"]').exists()).toBe(true)
+    expect(content.element.style.display).toBe('none')
+    expect(panel.get('.usage-range-bar').isVisible()).toBe(true)
+    expect(wrapper.get('.usage-records-section').isVisible()).toBe(true)
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(panel.classes()).not.toContain('usage-analytics-expanded')
 
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(panel.classes()).toContain('usage-analytics-expanded')
+    expect(content.element.style.display).not.toBe('none')
     expect(localStorage.getItem('user-usage-analytics-expanded')).toBe('1')
 
     wrapper.unmount()
 
     const restoredWrapper = mountUsageView()
     await flushPromises()
-    expect(restoredWrapper.get('[data-testid="usage-analytics-panel"] button').attributes('aria-expanded')).toBe('true')
+    const restoredToggle = restoredWrapper.get('.usage-chart-toggle')
+    const restoredContent = restoredWrapper.get<HTMLElement>('#usage-analytics-content')
+    expect(restoredToggle.attributes('aria-expanded')).toBe('true')
+    expect(restoredContent.element.style.display).not.toBe('none')
+    await restoredToggle.trigger('click')
+    expect(restoredContent.element.style.display).toBe('none')
+    expect(localStorage.getItem('user-usage-analytics-expanded')).toBe('0')
     restoredWrapper.unmount()
     localStorage.removeItem('user-usage-analytics-expanded')
   })
