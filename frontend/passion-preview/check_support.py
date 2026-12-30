@@ -221,7 +221,7 @@ def check(browser, args, width, theme, height=820, welcome=False):
         logo = page.locator('.sidebar-logo')
         mark = logo.locator('.gateway-mark')
         if theme == 'light':
-            expect(mark).to_have_css('fill', 'rgb(36, 89, 196)')
+            expect(mark).to_have_css('fill', 'rgb(0, 0, 0)')
         else:
             expect(mark).to_have_css('fill', logo.evaluate('el => getComputedStyle(el).color'))
         logo.click()

@@ -261,15 +261,7 @@ def main():
                 assert page.locator(".scene-list").evaluate("el => !el.getAnimations({subtree:true}).length")
                 assert page.locator('.p-skeleton').first.evaluate("el => el.getAnimations({subtree:true}).length > 0")
                 start_height = page.locator('.art-stage').bounding_box()['height']
-                mark_color = stage.evaluate('''svg => {
-                    const probe = document.createElement('span')
-                    const light = svg.closest('.passion-ui').dataset.theme === 'light'
-                    probe.style.color = light ? 'var(--p-color-brand)' : 'var(--p-color-text-secondary)'
-                    svg.parentElement.append(probe)
-                    const color = getComputedStyle(probe).color
-                    probe.remove()
-                    return color
-                }''')
+                mark_color = 'rgb(0, 0, 0)' if theme == 'light' else stage.evaluate('svg => getComputedStyle(svg).color')
                 for i, scene in enumerate(['empty', 'search', 'offline', 'complete', 'locked', 'missing']):
                     button = thumbnails.nth(i)
                     if width < 1024:

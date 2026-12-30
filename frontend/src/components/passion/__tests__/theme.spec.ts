@@ -11,6 +11,11 @@ const options = [
 afterEach(() => vi.restoreAllMocks())
 
 describe('Passion UI appearance', () => {
+  it.each(options)('keeps the logo independent of the $value accent palette', ({ value }) => {
+    expect(ui.themeColors(value, 'light').logo).toBe('#000000')
+    expect(ui.themeColors(value, 'dark').logo).toBe('currentColor')
+  })
+
   it('keeps neutral surfaces and commands while pairing blue light with neon-green dark accents', () => {
     expect(ui.themeColors('blue', 'light').surface).toBe('#ffffff')
     expect(ui.themeColors('blue', 'light').surfaceRaised).toBe('#ffffff')

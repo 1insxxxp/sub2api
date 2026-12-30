@@ -101,6 +101,7 @@
   --p-color-surface-muted: #f5f5f5;
   --p-color-text: #22252b;
   --p-color-text-secondary: #5b606b;
+  --p-color-logo: #000000;
   --p-color-text-disabled: #748093;
   --p-color-border-subtle: #ebebeb;
   --p-color-border-control: #88888e;
@@ -151,6 +152,7 @@
   --p-color-surface-muted: #151515;
   --p-color-text: #ededed;
   --p-color-text-secondary: #a4a4a4;
+  --p-color-logo: currentColor;
   --p-color-text-disabled: #71717a;
   --p-color-border-subtle: #262626;
   --p-color-border-control: #707075;
