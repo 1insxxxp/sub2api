@@ -26,6 +26,23 @@ describe('PPagination', () => {
     expect(view.emitted('update:page')).toHaveLength(1)
   })
 
+  it('keeps the full range and follows the controlled page in compact mobile mode', async () => {
+    const view = mount(PPagination, { props: {
+      ...props, mobileSummary: '123 items', sizeLabel: 'Per page', pageSizeOptions: [20, 50],
+    } })
+    expect(view.get('.p-pager-summary').text()).toBe('123 items')
+    expect(view.get('.p-pager-readout').text()).toBe('1 / 7')
+    expect(view.get('[role=combobox]').attributes('aria-label')).toBe('Per page')
+    await view.get('[aria-label="Next"]').trigger('click')
+    expect(view.emitted('update:page')).toEqual([[2]])
+    await view.setProps({ page: 2 })
+    expect(view.get('.p-pager-readout').text()).toBe('2 / 7')
+    expect(view.get('.p-pager-full-range').text()).toBe('21–40 / 123')
+    await view.setProps({ total: null })
+    expect(view.find('.p-pager-compact').exists()).toBe(false)
+    expect(view.find('.p-pager-readout').exists()).toBe(false)
+  })
+
   it('does not infer a final page from an unknown total', async () => {
     const view = mount(PPagination, { props: { ...props, total: null, page: 3 } })
     expect(view.get('[aria-label="Next"]').attributes('disabled')).toBeDefined()

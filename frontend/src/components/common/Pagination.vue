@@ -2,6 +2,7 @@
   <PPagination v-if="passion && !showJump" :label="t('pagination.navigation')" :previous-label="t('pagination.previous')"
     :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-label="n => t('pagination.goToPage', { page: n })"
     :total="total" :page="page" :page-size="pageSize" :loading="loading"
+    :mobile-summary="compactMobile && !totalIsLowerBound ? t('pagination.totalCount', { total }) : undefined"
     :page-size-options="showPageSizeSelector ? pageSizeOptions : undefined"
     @update:page="goToPage" @update:page-size="handlePageSizeChange" />
   <div v-else
@@ -9,7 +10,7 @@
     :class="{ 'pagination-compact': variant === 'compact' }"
   >
     <div class="pagination-mobile-controls flex flex-1 items-center justify-between sm:hidden">
-      <span v-if="variant === 'compact'" class="pagination-total">{{ t('pagination.totalCount', { total }) }}</span>
+      <span v-if="variant === 'compact' && !totalIsLowerBound" class="pagination-total">{{ t('pagination.totalCount', { total }) }}</span>
       <!-- Mobile pagination -->
       <button
         type="button"
@@ -22,11 +23,11 @@
         <Icon v-if="variant === 'compact'" name="chevronLeft" size="sm" />
         <template v-else>{{ t('pagination.previous') }}</template>
       </button>
-      <span class="pagination-current text-sm text-gray-700 dark:text-gray-300" role="status" :aria-label="t('pagination.pageOf', { page, total: totalPages })">
-        <template v-if="variant === 'compact'">
+      <span class="pagination-current text-sm text-gray-700 dark:text-gray-300" role="status" :aria-label="pageSummary">
+        <template v-if="variant === 'compact' && !totalIsLowerBound">
           <strong>{{ page }}</strong><span class="pagination-separator" aria-hidden="true">/</span><span>{{ totalPages }}</span>
         </template>
-        <template v-else>{{ t('pagination.pageOf', { page, total: totalPages }) }}</template>
+        <template v-else>{{ pageSummary }}</template>
       </span>
       <button
         type="button"
@@ -162,6 +163,7 @@ interface Props {
   showPageSizeSelector?: boolean
   showJump?: boolean
   passion?: boolean
+  compactMobile?: boolean
   loading?: boolean
   variant?: 'default' | 'compact'
 }
@@ -183,6 +185,9 @@ const variant = computed(() => props.variant ?? (adminAppearance.value ? 'compac
 const emit = defineEmits<Emits>()
 
 const totalPages = computed(() => Math.ceil(props.total / props.pageSize))
+const pageSummary = computed(() => t(props.totalIsLowerBound ? 'pagination.pageOfAtLeast' : 'pagination.pageOf', {
+  page: props.page, total: totalPages.value
+}))
 
 const fromItem = computed(() => {
   if (props.total === 0) return 0

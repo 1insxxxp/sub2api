@@ -112,6 +112,7 @@
         v-if="total > 0"
         variant="compact"
         :passion="passion"
+        compact-mobile
         :loading="loading"
         class="mt-4"
         :page="page"

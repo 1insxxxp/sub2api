@@ -15,6 +15,7 @@ const props = defineProps<{
   previousLabel: string
   nextLabel: string
   sizeLabel?: string
+  mobileSummary?: string
   pageLabel?: (page: number) => string
 }>()
 const emit = defineEmits<{ 'update:page': [page: number]; 'update:pageSize': [size: number] }>()
@@ -59,14 +60,22 @@ function resize(size: number | null) {
 
 <template>
   <nav class="p-pagination" :aria-label="label" :aria-busy="loading">
-    <div class="p-pager-row">
-      <span v-if="range" class="p-pager-range" role="status">{{ range }}</span>
+    <div class="p-pager-row" :class="{ 'p-pager-compact': mobileSummary && last !== null }">
+      <span v-if="range" class="p-pager-range" role="status">
+        <span class="p-pager-full-range">{{ range }}</span>
+        <span v-if="mobileSummary" class="p-pager-summary" aria-hidden="true">{{ mobileSummary }}</span>
+      </span>
       <div v-if="sizes.length" class="p-pager-size">
-        <PSelect :label="sizeLabel || label" :model-value="pageSize" :options="sizes" :disabled="loading" @update:model-value="resize" />
+        <PSelect :label="sizeLabel || label" :model-value="pageSize" :options="sizes" :disabled="loading" @update:model-value="resize">
+          <template v-if="mobileSummary && sizeLabel" #selected>
+            <span><span class="p-pager-prefix">{{ sizeLabel }}</span>{{ pageSize }}</span>
+          </template>
+        </PSelect>
       </div>
       <div class="p-pager-steps">
         <PIconButton icon="chevronLeft" :label="previousLabel" :disabled="loading || !canBack" @click="move(last === null ? page - 1 : Math.min(page - 1, last))" />
         <template v-if="pages.length">
+          <span v-if="mobileSummary" class="p-pager-readout" aria-current="page">{{ page }} / {{ last }}</span>
           <template v-for="n in pages" :key="n">
             <span v-if="n < 0" aria-hidden="true" class="p-pager-gap">…</span>
             <PButton v-else variant="ghost" :data-page="n" :aria-label="pageLabel?.(n) || String(n)" :disabled="loading"
@@ -93,7 +102,7 @@ function resize(size: number | null) {
 .p-pager-row > :first-child:not(.p-pager-range) { margin-inline-start: auto; }
 .p-pager-steps .p-button { min-width: var(--p-size-control-default); padding-inline: var(--p-space-8); }
 .p-pager-steps [aria-current] { color: var(--p-color-text); background: var(--p-color-active); font-weight: 600; }
-.p-pager-last { display: none; }
+.p-pager-last, .p-pager-summary, .p-pager-prefix, .p-pager-readout { display: none; }
 @container (max-width: 720px) {
   .p-pager-steps [data-page]:not([aria-current]), .p-pager-gap { display: none; }
   .p-pager-last { display: inline; }
@@ -103,5 +112,36 @@ function resize(size: number | null) {
   .p-pager-size { order: 2; }
   .p-pager-steps { order: 3; margin-inline-start: auto; }
   .p-pager-range { flex-basis: 100%; }
+}
+@media (max-width: 767px) {
+  .p-pager-compact { gap: 0 var(--p-space-8); }
+  .p-pager-compact .p-pager-range { flex-basis: auto; font: var(--p-type-caption); }
+  /* The complete range remains available to the live region on page changes. */
+  .p-pager-compact .p-pager-full-range { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .p-pager-compact .p-pager-summary, .p-pager-compact .p-pager-prefix { display: inline; }
+  .p-pager-compact .p-pager-prefix { margin-inline-end: var(--p-space-4); }
+  .p-pager-compact .p-pager-size { width: max-content; }
+  .p-pager-compact .p-pager-size :deep(.p-select-trigger) {
+    min-width: var(--p-size-touch-target);
+    min-height: var(--p-size-touch-target);
+    gap: var(--p-space-4);
+    padding-inline: var(--p-space-4);
+    font: var(--p-type-label);
+    border-width: 0;
+    background: transparent;
+  }
+  .p-pager-compact .p-pager-size :deep(.p-select-trigger:is(:hover, :active, [aria-expanded='true'])) { background: var(--p-color-hover); }
+  .p-pager-compact .p-pager-steps { gap: 0; margin-inline-start: 0; }
+  .p-pager-compact .p-pager-steps :is([data-page], .p-pager-gap) { display: none; }
+  .p-pager-compact .p-pager-steps .p-pager-readout {
+    display: inline;
+    background: transparent;
+    font: var(--p-type-label);
+    text-align: center;
+    white-space: nowrap;
+  }
+  @container (max-width: 310px) {
+    .p-pager-compact .p-pager-prefix { display: none; }
+  }
 }
 </style>

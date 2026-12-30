@@ -224,7 +224,7 @@
 
         <Pagination
           v-if="pagination.total > 0"
-          variant="compact" passion
+          variant="compact" passion compact-mobile
           class="usage-record-pagination"
           :page="pagination.page"
           :total="pagination.total"
@@ -451,7 +451,7 @@
 
           <Pagination
             v-if="emptyResponsePagination.total > 0"
-            variant="compact" passion
+            variant="compact" passion compact-mobile
             class="p-3"
             :page="emptyResponsePagination.page"
             :total="emptyResponsePagination.total"
