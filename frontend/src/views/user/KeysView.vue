@@ -483,10 +483,9 @@
       :title="t('nav.customGroups')"
       width="full"
       appearance="neutral"
-      data-test="custom-groups-dialog"
       @close="showCustomGroupsModal = false"
     >
-      <div class="keys-groups-content">
+      <div class="keys-groups-content" data-test="custom-groups-dialog">
         <CustomGroupsManager appearance="neutral" @changed="loadCustomGroups" />
       </div>
     </BaseDialog>

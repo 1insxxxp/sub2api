@@ -14,6 +14,7 @@ const {
   getDashboardSnapshotV2,
   listMyErrorRequests,
   listRecentEmptyResponses,
+  submitEmptyResponseClaim,
   list,
   getAvailable,
   showError,
@@ -27,6 +28,7 @@ const {
   getDashboardSnapshotV2: vi.fn(),
   listMyErrorRequests: vi.fn(),
   listRecentEmptyResponses: vi.fn(),
+  submitEmptyResponseClaim: vi.fn(),
   list: vi.fn(),
   getAvailable: vi.fn(),
   showError: vi.fn(),
@@ -105,6 +107,7 @@ vi.mock('@/api', () => ({
     getDashboardSnapshotV2,
     listMyErrorRequests,
     listRecentEmptyResponses,
+    submitEmptyResponseClaim,
   },
   keysAPI: {
     list,
@@ -137,6 +140,7 @@ vi.mock('vue-i18n', async () => {
     ...actual,
     useI18n: () => ({
       t: (key: string) => messages[key] ?? key,
+      te: (key: string) => key in messages,
     }),
   }
 })
@@ -199,6 +203,8 @@ function mountUsageView() {
 
 describe('user UsageView', () => {
   beforeEach(() => {
+    localStorage.removeItem('user-usage-analytics-expanded')
+    submitEmptyResponseClaim.mockReset()
     routeState.query = {}
     query.mockReset()
     getStats.mockReset()
@@ -274,12 +280,95 @@ describe('user UsageView', () => {
     await flushPromises()
     expect(bar.find('.p-filter-panel-toggle').exists()).toBe(false)
     expect(bar.find('.p-filter-panel-content').exists()).toBe(false)
-    expect(bar.findAll('.p-filter-panel-actions button')).toHaveLength(1)
-    expect(bar.get('.p-filter-panel-actions button').attributes('aria-label')).toBe('Refresh')
+    expect(bar.find('.p-filter-panel-actions').exists()).toBe(false)
+    expect(wrapper.get('.usage-claim-heading [aria-label="Refresh"]')).toBeTruthy()
     await bar.get('[data-testid="usage-record-tabs"] button').trigger('click')
     expect(bar.get('.p-filter-panel-toggle').attributes('aria-expanded')).toBe(expanded)
     expect(bar.get('.usage-log-filters')).toBeTruthy()
     wrapper.unmount()
+  })
+
+  it('shares model options with analytics and loads collapsed statistics only on demand', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(getStats).not.toHaveBeenCalled()
+    expect(getDashboardModels).not.toHaveBeenCalled()
+    expect(getDashboardSnapshotV2).not.toHaveBeenCalled()
+    const model = wrapper.findAllComponents(PCombobox)[0]
+    model.vm.$emit('update:open', true)
+    await flushPromises()
+    expect(getDashboardModels).toHaveBeenCalledTimes(1)
+    expect(getStats).not.toHaveBeenCalled()
+    const toggle = wrapper.get('.usage-chart-toggle')
+    for (let i = 0; i < 3; i++) await toggle.trigger('click')
+    await flushPromises()
+    expect(getDashboardModels).toHaveBeenCalledTimes(1)
+    expect(getStats).toHaveBeenCalledTimes(1)
+    expect(getDashboardSnapshotV2).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('reuses pending and empty lists, resets errors once and refreshes only recent empty responses', async () => {
+    localStorage.setItem('user-usage-analytics-expanded', '1')
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const [logs, errors, empty] = wrapper.findAll('[data-testid="usage-record-tabs"] button')
+    let resolveFirst!: (result: unknown) => void
+    listMyErrorRequests.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+    await errors.trigger('click')
+    await logs.trigger('click')
+    await errors.trigger('click')
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(1)
+    resolveFirst({ items: [], total: 0 })
+    await flushPromises()
+    await empty.trigger('click')
+    await flushPromises()
+    await errors.trigger('click')
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(1)
+    await wrapper.get('[aria-label="Reset"]').trigger('click')
+    await flushPromises()
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(2)
+    expect(query).toHaveBeenCalledTimes(1)
+    await empty.trigger('click')
+    expect(listRecentEmptyResponses).toHaveBeenCalledTimes(1)
+    getStats.mockClear()
+    getDashboardModels.mockClear()
+    getDashboardSnapshotV2.mockClear()
+    await wrapper.get('[aria-label="Refresh"]').trigger('click')
+    await flushPromises()
+    expect(listRecentEmptyResponses).toHaveBeenCalledTimes(2)
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(2)
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(getStats).not.toHaveBeenCalled()
+    expect(getDashboardModels).not.toHaveBeenCalled()
+    expect(getDashboardSnapshotV2).not.toHaveBeenCalled()
+    await logs.trigger('click')
+    expect(query).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('honors Retry-After across tabs and waits for an explicit retry', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    query.mockRejectedValueOnce({ status: 429, code: 'RATE_LIMITED', retry_after_seconds: 2 })
+    const wrapper = mountUsageView()
+    try {
+      await flushPromises()
+      expect(wrapper.text()).toContain('usage.retryAfter')
+      expect(wrapper.get('[aria-label="Refresh"]').attributes('disabled')).toBeDefined()
+      await wrapper.get('[data-testid="empty-response-tab"]').trigger('click')
+      await wrapper.get('.usage-chart-toggle').trigger('click')
+      expect(getStats).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(listRecentEmptyResponses).not.toHaveBeenCalled()
+      await wrapper.get('.usage-records-section .p-error-state button').trigger('click')
+      await flushPromises()
+      expect(listRecentEmptyResponses).toHaveBeenCalledTimes(1)
+      expect(query).toHaveBeenCalledTimes(1)
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
   })
 
   it('uses shared Passion selectors for standard usage filters', async () => {
@@ -321,7 +410,8 @@ describe('user UsageView', () => {
     expect(mobile.text()).not.toContain('usage.emptyResponse.compensationRate')
     expect(mobile.text()).not.toContain('usage.emptyResponse.compensationInputTokens')
     expect(wrapper.get('[data-testid="empty-response-table"]').text()).toContain('$5.000000')
-    expect(wrapper.get('[data-testid="empty-response-cap-rules"]').text()).toContain('usage.emptyResponse.capHint')
+    expect(wrapper.get('.usage-claim-rules').findAll('dd')).toHaveLength(4)
+    expect(wrapper.get('.usage-claim-rules').text()).toContain('usage.emptyResponse.bulk.capValue')
     expect(wrapper.get('[data-testid="claim-empty-response-mobile-42"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="claim-empty-response-mobile-43"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="claim-empty-response-mobile-44"]').exists()).toBe(false)
@@ -329,7 +419,31 @@ describe('user UsageView', () => {
     expect(wrapper.get('[data-testid="empty-response-table"]').text()).toContain('$8.750000')
   })
 
+  it.each([
+    [{ status: 429, code: 'RATE_LIMITED', retry_after_seconds: 2 }, 'usage.retryAfter', true],
+    [{ status: 429, reason: 'EMPTY_RESPONSE_CLAIM_DAILY_LIMIT_EXCEEDED' }, 'usage.emptyResponse.dailyLimitReached', false],
+  ] as const)('does not confuse throttling with the daily quota: %o', async (failure, message, limited) => {
+    listRecentEmptyResponses.mockResolvedValue({
+      items: [{ usage_log_id: 42, status: 'claimable', estimated_refund: 1, created_at: usageLog.created_at }],
+      total: 1, page: 1, page_size: 20,
+    })
+    submitEmptyResponseClaim.mockRejectedValueOnce(failure)
+    const wrapper = mountUsageView()
+    await wrapper.get('[data-testid="empty-response-tab"]').trigger('click')
+    await flushPromises()
+    const claim = '[data-testid="claim-empty-response-mobile-42"]'
+    expect(wrapper.text()).not.toContain('reasonCode.undefined')
+    await wrapper.get(claim).trigger('click')
+    await flushPromises()
+    expect(submitEmptyResponseClaim).toHaveBeenCalledTimes(1)
+    expect(showWarning).toHaveBeenCalledWith(message)
+    expect(wrapper.find(claim).exists()).toBe(limited)
+    if (limited) expect(wrapper.get(claim).attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
   it('invalidates the summary when the key changes and recovers on refresh', async () => {
+    localStorage.setItem('user-usage-analytics-expanded', '1')
     const wrapper = mountUsageView()
     await flushPromises()
     const cards = () => wrapper.findComponent({ name: 'UsageStatsCards' })
@@ -382,6 +496,7 @@ describe('user UsageView', () => {
   })
 
   it('retries failed records in isolation and keeps the selected summary', async () => {
+    localStorage.setItem('user-usage-analytics-expanded', '1')
     query.mockRejectedValueOnce(new Error('Unavailable'))
     const wrapper = mountUsageView()
     await flushPromises()
@@ -395,7 +510,8 @@ describe('user UsageView', () => {
     wrapper.unmount()
   })
 
-  it('loads logs, stats, model stats, and snapshot on first render', async () => {
+  it('loads logs, stats, model stats, and snapshot when analytics start expanded', async () => {
+    localStorage.setItem('user-usage-analytics-expanded', '1')
     const wrapper = mountUsageView()
     await flushPromises()
 
@@ -426,7 +542,7 @@ describe('user UsageView', () => {
     const toggle = panel.get('.usage-chart-toggle')
     const content = panel.get<HTMLElement>('#usage-analytics-content')
     expect(toggle.attributes('aria-controls')).toBe(content.attributes('id'))
-    expect(content.find('[data-testid="usage-stats-grid"]').exists()).toBe(true)
+    expect(content.find('[data-testid="usage-stats-grid"]').exists()).toBe(false)
     expect(content.element.style.display).toBe('none')
     expect(panel.get('.usage-range-bar').isVisible()).toBe(true)
     expect(wrapper.get('.usage-records-section').isVisible()).toBe(true)
@@ -434,6 +550,8 @@ describe('user UsageView', () => {
     expect(panel.classes()).not.toContain('usage-analytics-expanded')
 
     await toggle.trigger('click')
+    await flushPromises()
+    expect(content.find('[data-testid="usage-stats-grid"]').exists()).toBe(true)
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(panel.classes()).toContain('usage-analytics-expanded')
     expect(content.element.style.display).not.toBe('none')
@@ -607,6 +725,7 @@ describe('user UsageView', () => {
   })
 
   it('propagates and resets the native compaction filter across page requests', async () => {
+    localStorage.setItem('user-usage-analytics-expanded', '1')
     const wrapper = mountUsageView()
     await flushPromises()
 
