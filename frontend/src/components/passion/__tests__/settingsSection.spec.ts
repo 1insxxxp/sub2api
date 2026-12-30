@@ -16,6 +16,19 @@ it('keeps a nested settings heading out of the workspace page title detection', 
   expect(header.attributes('data-page-heading')).toBeDefined()
 })
 
+it('only marks static page introductions for removal on mobile', async () => {
+  const props = { title: 'Workbench', description: 'Overview' }
+  const header = mount(PPageHeader, { props })
+  expect(header.attributes('data-mobile-intro')).toBeDefined()
+  await header.setProps({ keepMobileIntro: true })
+  expect(header.attributes('data-mobile-intro')).toBeUndefined()
+  await header.setProps({ keepMobileIntro: false, embedded: true })
+  expect(header.attributes('data-mobile-intro')).toBeUndefined()
+  const withActions = mount(PPageHeader, { props, slots: { actions: '<button>Refresh</button>' } })
+  expect(withActions.attributes('data-mobile-intro')).toBeUndefined()
+  expect(withActions.get('[data-page-actions] button').text()).toBe('Refresh')
+})
+
 describe('PSettingsSection', () => {
   it('provides a single field with the heading and description as its accessible name and hint', async () => {
     const section = mount(PSettingsSection, {

@@ -644,40 +644,35 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-actions { gap: 0; }
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-balance-pill { background: var(--p-color-surface); }
 
-  html.workspace-console-theme.passion-ui .app-shell-main:has(.app-shell-content [data-page-heading]) .app-header-page-title { display: none; }
-  html.workspace-console-theme.passion-ui .app-shell-main:not(:has(.app-shell-content [data-page-heading])) .app-header-page-title {
+  /* Both workspaces keep the route name in the mobile toolbar for static intros. */
+  html.workspace-console-theme.passion-ui .app-shell-main:not(:has(.app-shell-content [data-page-heading])) .app-header-page-title,
+  html.workspace-console-theme.passion-ui .app-shell-main:has(.app-shell-content [data-mobile-intro]) .app-header-page-title {
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
     flex-direction: column;
   }
+
+  html.workspace-console-theme.passion-ui .app-shell-content [data-mobile-intro],
+  html.workspace-console-theme.passion-ui .app-shell-content .layout-section-page-header:has(> [data-mobile-intro]:only-child) {
+    display: none;
+  }
 }
 
 @media (max-width: 639px) {
-  /* Plain page introductions move to the toolbar. Actions stay paired with their title. */
-  html.workspace-console-theme.passion-ui .passion-user-shell .app-shell-main:has(.app-shell-content [data-mobile-intro]) .app-header-page-title {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-  }
-
-  html.workspace-console-theme.passion-ui .passion-user-shell .app-shell-content [data-mobile-intro],
-  html.workspace-console-theme.passion-ui .passion-user-shell .layout-section-page-header:has(> [data-mobile-intro]:only-child) {
-    display: none;
-  }
 
   html.workspace-console-theme.passion-ui .passion-user-shell .p-page-header:has([data-page-actions]) .p-page-title {
     font: 600 16px/22px var(--p-font-sans);
   }
 
-  html.workspace-console-theme.passion-ui .passion-user-shell .app-header-actions { gap: 0; }
-  html.workspace-console-theme.passion-ui .passion-user-shell .app-header-title-group { flex: 1; gap: var(--p-space-4); }
-  html.workspace-console-theme.passion-ui .passion-user-shell .app-header-toolbar { gap: var(--p-space-4); }
-  html.workspace-console-theme.passion-ui .passion-user-shell .app-header-page-title {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-actions { gap: 0; }
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-title-group { flex: 1; gap: var(--p-space-4); }
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-toolbar { gap: var(--p-space-4); }
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-page-title {
     container: mobile-page-title / inline-size;
     flex: 1;
   }
-  html.workspace-console-theme.passion-ui .passion-user-shell .app-header-page-title h1 {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-page-title h1 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -688,7 +683,7 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
   }
   /* Keep one accessible heading even if a long balance leaves no room for a word. */
   @container mobile-page-title (max-width: 54px) {
-    html.workspace-console-theme.passion-ui .passion-user-shell .app-header-page-title h1 {
+    html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-page-title h1 {
       position: absolute;
       width: 1px;
       height: 1px;

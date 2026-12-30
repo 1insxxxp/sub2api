@@ -3183,6 +3183,7 @@
       ],
       "regions": [
         "用户和管理员共用导航及顶部栏外观与当前路由选中态",
+        "768px 以下的静态页名由顶栏承载，不重复展示正文介绍及其占位；保留操作、活动和嵌入标题",
         "用户页画布与响应式留白",
         "Vercel 中性深色表面与 Passion 品牌强调色",
         "四套色盘、浅深主题和手机抽屉"
@@ -4532,6 +4533,7 @@
         {
           "path": "frontend/src/views/admin/AdminWorkbenchView.vue",
           "publicComponents": [
+            "PPageHeader",
             "PTabs",
             "PButton",
             "PInlineAlert"

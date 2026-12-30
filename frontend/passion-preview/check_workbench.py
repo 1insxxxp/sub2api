@@ -248,6 +248,22 @@ def check(browser, args, width, theme):
     expect(root.get_by_role('tab')).to_have_count(7)
     expect(root).to_have_attribute('data-theme', theme)
     expect(root).to_have_attribute('data-palette', palette)
+    intro = root.locator('[data-mobile-intro]')
+    title = page.locator('.app-header-page-title h1')
+    expect(page.get_by_role('heading', level=1)).to_have_count(1)
+    if width < 768:
+        expect(intro).to_be_hidden()
+        expect(title).to_have_text('管理员页面')
+        expect(title).to_be_visible()
+        assert root.evaluate('''el => {
+          const nav = el.querySelector('[data-test="workbench-navigation"]');
+          return nav.getBoundingClientRect().top - el.getBoundingClientRect().top <= 16;
+        }'''), ('empty heading space', width, theme)
+    else:
+        expect(intro).to_be_visible()
+        expect(title).to_be_hidden()
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'workbench-heading-{width}-{theme}.png')
     tabs = root.get_by_role('tab')
     balance = root.locator('[role=tab][data-value=balance-transfer]')
     expect(balance).to_have_attribute('aria-selected', 'true')
