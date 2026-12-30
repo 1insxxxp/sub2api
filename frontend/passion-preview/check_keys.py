@@ -40,7 +40,7 @@ def mock_api(route, port):
     route.fulfill(json=dict(code=0, message='ok', data=data))
 
 
-def check_sidebar(page, args, surface, width, mode, palette):
+def check_sidebar(page, args, surface, width, mode, palette, suffix):
     root = page.locator('html.workspace-console-theme.passion-ui:not(.admin-console-theme)')
     expect(root).to_have_attribute('data-theme', mode)
     expect(root).to_have_attribute('data-palette', palette)
@@ -60,7 +60,7 @@ def check_sidebar(page, args, surface, width, mode, palette):
         assert round(sidebar.bounding_box()['width']) == 248
     expect(sidebar.locator('.workspace-palette-picker')).to_have_count(0)
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'sidebar-{width}-{mode}.png', animations='disabled')
+        page.screenshot(path=args.screenshots / f'sidebar-{width}-{mode}{suffix}.png', animations='disabled')
     if width < 1024:
         page.keyboard.press('Escape')
         expect(menu).to_be_focused()
@@ -77,7 +77,34 @@ def check_sidebar(page, args, surface, width, mode, palette):
         expect(sidebar.locator('.sidebar-brand')).to_be_visible()
 
 
-def check_page(browser, args, width, mode):
+def check_mobile_toolbar(toolbar, width):
+    controls = toolbar.locator('.p-controls')
+    rows = controls.evaluate('''el => {
+        const bounds = el.getBoundingClientRect();
+        const items = [...el.querySelectorAll('.p-search, button, .keys-toolbar-selection')]
+          .filter(n => !n.closest('.p-search button') && n.getClientRects().length)
+          .map(n => {
+            const r = n.getBoundingClientRect();
+            return {left: r.left - bounds.left, right: bounds.right - r.right,
+                    y: r.top - bounds.top, w: r.width, h: r.height};
+          });
+        return [items.filter(r => r.y < 1), items.filter(r => r.y >= 1)]
+          .map(row => row.sort((a,b) => a.left - b.left));
+    }''')
+    assert [len(row) for row in rows] == [3, 5], (width, rows)
+    for row in rows:
+        assert abs(row[0]['left']) <= 1 and abs(row[-1]['right']) <= 1, (width, row)
+        for item in row:
+            assert item['w'] >= 44 and item['h'] == 44 and abs(item['y'] - row[0]['y']) <= 1, (width, item)
+        for prev, item in zip(row, row[1:]):
+            assert item['left'] - prev['left'] - prev['w'] >= 7.9, (width, row)
+    assert rows[1][0]['y'] >= 52, (width, rows)
+    groups = toolbar.locator('[data-test="keys-mobile-custom-groups"]')
+    assert groups.evaluate('''el => el.clientWidth - el.querySelector('.p-button-content').offsetWidth <= 32
+        && el.scrollWidth <= el.clientWidth + 1'''), f'Custom groups stretched or clipped at {width}'
+
+
+def check_page(browser, args, width, mode, locale='zh'):
     context = browser.new_context(viewport={'width': width, 'height': 900}, has_touch=width < 1280,
                                   locale='zh-CN', reduced_motion='reduce', service_workers='block')
     context.route('**/*', lambda route: mock_api(route, args.port))
@@ -86,6 +113,7 @@ def check_page(browser, args, width, mode):
         localStorage.setItem('auth_token', 'fixture-only');
         localStorage.setItem('auth_user', JSON.stringify({json.dumps(USER)}));
         localStorage.setItem('theme', '{mode}');
+        localStorage.setItem('sub2api_locale', '{locale}');
         localStorage.setItem('passion-ui.appearance.v1', JSON.stringify({{palette: '{palette}'}}));
         localStorage.setItem('user_guide_19_user_v4_interactive', 'true');
     """)
@@ -131,6 +159,8 @@ def check_page(browser, args, width, mode):
         return rects.every((a, i) => a.right <= innerWidth && a.left >= 0 && rects.slice(i+1).every(b =>
           a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
     }'''), f'Overlapping controls at {width}'
+    if width < 640:
+        check_mobile_toolbar(toolbar, width)
     if width >= 1280:
         assert workspace.locator('thead').bounding_box()['height'] <= 48
         assert rows.last.bounding_box()['height'] <= 100
@@ -153,9 +183,26 @@ def check_page(browser, args, width, mode):
           .filter(node => node.width < 44 || node.height < 44)''')
         assert not undersized_targets, f'Touch target at {width}: {undersized_targets}'
     assert 'private-fixture' not in workspace.inner_html()
+    suffix = '' if locale == 'zh' else f'-{locale}'
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'keys-{width}-{mode}.png', animations='disabled')
-    check_sidebar(page, args, surface, width, mode, palette)
+        page.screenshot(path=args.screenshots / f'keys-{width}-{mode}{suffix}.png', animations='disabled')
+    if width < 640:
+        selection = toolbar.locator('.keys-toolbar-selection')
+        selection.tap()
+        expect(workspace.locator('.key-card.is-selected')).to_have_count(3)
+        selection.tap()
+        expect(workspace.locator('.key-card.is-selected')).to_have_count(0)
+        toolbar.locator('[data-test="keys-mobile-custom-groups"]').tap()
+        groups_dialog = page.locator('.keys-groups-content')
+        expect(groups_dialog).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(groups_dialog).to_be_hidden()
+        endpoints = toolbar.locator('[data-test="keys-endpoints-toggle"]')
+        endpoints.tap()
+        expect(page.locator('#keys-endpoint-popover')).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(endpoints).to_be_focused()
+    check_sidebar(page, args, surface, width, mode, palette, suffix)
     if width < 1280:
         rows.first.locator('.key-card-details-toggle').tap()
         expect(rows.first.locator('.key-card-details')).to_be_visible()
@@ -189,7 +236,7 @@ def check_page(browser, args, width, mode):
     bulk.locator('[data-test="expiration-input"]').fill('2030-02-02T15:30')
     assert bulk.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (width, 'bulk')
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'bulk-{width}-{mode}.png', animations='disabled')
+        page.screenshot(path=args.screenshots / f'bulk-{width}-{mode}{suffix}.png', animations='disabled')
     page.keyboard.press('Escape')
     expect(bulk).to_be_hidden()
     toggle = toolbar.locator('.p-controls > button[aria-controls]')
@@ -199,6 +246,8 @@ def check_page(browser, args, width, mode):
     status.press('ArrowDown')
     status.press('Enter')
     expect(rows).to_have_count(1)
+    if width < 640:
+        check_mobile_toolbar(toolbar, width)
     expect(batch).to_be_hidden()
     toolbar.locator('[data-test="keys-clear-filters"]').click()
     expect(rows).to_have_count(3)
@@ -225,7 +274,7 @@ def check_page(browser, args, width, mode):
     toolbar.locator('[data-test="keys-create-entry"]').click()
     expect(page.locator('#key-form')).to_be_visible()
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'create-{width}-{mode}.png', animations='disabled')
+        page.screenshot(path=args.screenshots / f'create-{width}-{mode}{suffix}.png', animations='disabled')
     switches = page.locator('#key-form [role="switch"]')
     expect(switches).to_have_count(4)
     form = page.locator('#key-form')
@@ -240,7 +289,7 @@ def check_page(browser, args, width, mode):
     expect(page.locator('[data-tour="key-form-submit"]')).to_be_enabled()
     assert form.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (width, 'advanced')
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'advanced-{width}-{mode}.png', animations='disabled')
+        page.screenshot(path=args.screenshots / f'advanced-{width}-{mode}{suffix}.png', animations='disabled')
     for switch in switches.all():
         switch.click()
     for switch in switches.all():
@@ -254,7 +303,7 @@ def check_page(browser, args, width, mode):
     expect(surface).to_have_attribute('data-theme', 'dark' if mode == 'light' else 'light')
     assert not errors, errors
     context.close()
-    print(f'{width} {mode} passed', flush=True)
+    print(f'{width} {mode} {locale} passed', flush=True)
 
 
 def main():
@@ -266,10 +315,12 @@ def main():
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        for width in (390, 1440, 320, 768, 1024, 1280):
+        for width in (390, 1440, 320, 360, 440, 768, 1024, 1280):
             browser = playwright.chromium.launch(executable_path=args.chrome)
             for mode in ('light', 'dark'):
                 check_page(browser, args, width, mode)
+            if width in (320, 390, 440):
+                check_page(browser, args, width, 'light', 'en')
             browser.close()
 
 

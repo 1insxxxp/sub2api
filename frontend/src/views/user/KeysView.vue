@@ -47,6 +47,11 @@
               </PButton>
             </div>
             <div class="keys-mobile-utilities">
+              <PButton class="keys-mobile-groups" data-test="keys-mobile-custom-groups" aria-haspopup="dialog"
+                :aria-label="t('nav.customGroups')" :title="t('nav.customGroups')" @click="showCustomGroupsModal = true">
+                <template #leading><PIcon class="keys-groups-icon" name="grid" size="small" /></template>
+                <span class="keys-groups-label">{{ t('nav.customGroups') }}</span>
+              </PButton>
               <button
                 v-if="endpointCount"
                 ref="mobileEndpointsTriggerRef"
@@ -62,9 +67,6 @@
               >
                 <PIcon name="globe" />
               </button>
-              <PButton variant="ghost" data-test="keys-mobile-custom-groups" aria-haspopup="dialog" @click="showCustomGroupsModal = true">
-                {{ t('nav.customGroups') }}
-              </PButton>
               <label class="keys-toolbar-selection" :title="t('common.selectAll')">
                 <input
                   type="checkbox"
@@ -2518,19 +2520,22 @@ onUnmounted(() => {
   .keys-toolbar :deep(.p-controls) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: var(--p-space-4);
+    gap: var(--p-space-8);
+    white-space: nowrap;
   }
   .keys-toolbar :deep(.p-controls > .p-actions) { display: contents; }
   .keys-toolbar :deep(.p-controls > .p-button) { grid-row: 2; grid-column: 1; padding-inline: var(--p-space-8); }
+  .keys-toolbar :deep(.p-controls > .p-button .p-button-content:has(> span) .p-icon) { display: none; }
   .keys-toolbar :deep(.p-search) { grid-column: 1 / 3; }
   .keys-toolbar :deep(.p-query input) { width: 0; }
-  .keys-toolbar-actions { grid-column: 3; gap: var(--p-space-4); }
+  .keys-toolbar-actions { grid-column: 3; }
   .keys-toolbar-actions .keys-desktop-action, .keys-toolbar .keys-inline-endpoints { display: none; }
   .keys-mobile-utilities {
+    container: key-tools / inline-size;
     grid-column: 2 / -1;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: var(--p-space-8);
     color: var(--p-color-text-secondary);
   }
   .keys-mobile-utilities > button, .keys-toolbar-selection {
@@ -2545,7 +2550,18 @@ onUnmounted(() => {
     cursor: pointer;
     font: var(--p-type-label);
   }
-  .keys-mobile-utilities > .p-button { flex: 1; }
+  .keys-mobile-utilities > .keys-mobile-groups { padding-inline: var(--p-space-8); color: var(--p-color-text); }
+  .keys-toolbar-selection { margin-inline-start: auto; }
+  /* Keep the group name until only the icon fits beside the selection controls. */
+  @container key-tools (width < 332px) {
+    .keys-groups-label:lang(en) { display: none; }
+  }
+  @container key-tools (248px <= width < 268px) {
+    .keys-groups-icon:lang(zh) { display: none; }
+  }
+  @container key-tools (width < 248px) {
+    .keys-groups-label, .keys-toolbar-selection:lang(en) span { display: none; }
+  }
   .keys-mobile-utilities > button[aria-expanded=true] { background: var(--p-color-active); color: var(--p-color-text); }
   .keys-toolbar :deep(.p-filters) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .keys-toolbar :deep(.p-filters > .p-button) { grid-column: 1 / -1; }
@@ -2554,7 +2570,8 @@ onUnmounted(() => {
   .keys-table:not(.has-selection) :deep(.table-mobile-selection + [data-mobile-table-row]) { margin-top: 0; }
 }
 @media (max-width: 374px) {
-  .keys-toolbar-selection span, .keys-toolbar-actions [data-test="keys-create-entry"] :deep(.p-icon) { display: none; }
+  .keys-toolbar :deep(.p-query .p-input) { padding-inline-start: var(--p-space-8); gap: var(--p-space-4); }
+  .keys-toolbar-actions [data-test="keys-create-entry"] :deep(.p-icon) { display: none; }
   .keys-toolbar-actions .p-button { padding-inline: var(--p-space-6); }
 }
 </style>
