@@ -343,13 +343,12 @@ describe('PaymentView help text', () => {
     expect(selector.props('selected')).toBe('alipay')
   })
 
-  it('pairs the configured payment instructions with an order lookup, without submitting', async () => {
+  it('shows plain payment instructions without an extra heading or order action', async () => {
     const wrapper = await mountHelp('Check your order before paying again.')
     const help = wrapper.get('.payment-help')
-    expect(help.get('h2').text()).toBe('payment.helpTitle')
+    expect(help.find('h2').exists()).toBe(false)
+    expect(help.find('button').exists()).toBe(false)
     expect(help.get('.p-prose').text()).toBe('Check your order before paying again.')
-    await help.get('button').trigger('click')
-    expect(routerPush).toHaveBeenCalledWith('/orders')
     expect(createOrder).not.toHaveBeenCalled()
   })
 
