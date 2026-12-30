@@ -421,8 +421,8 @@ describe('PaymentView recharge rate preview', () => {
     await flushPromises()
 
     const rows = wrapper.findAll('[data-testid="recharge-rule-row"]')
-    expect(rows[0].text()).toContain('$50.00')
-    expect(rows[0].text()).not.toContain('payment.rechargeOfferBase')
+    expect(rows[0].get('[data-testid="quick-amount-credited"]').text()).toContain('$50.00')
+    expect(rows[0].get('.credit-parts').text()).toBe('payment.rechargeOfferBase $50.00')
     expect(rows[1].text()).toContain('$100.00')
     expect(rows[1].text()).toContain('payment.rechargeOfferBase $90.00')
     expect(rows[1].text()).toContain('payment.rechargeOfferBonus $10.00')
@@ -531,7 +531,7 @@ describe('PaymentView recharge rate preview', () => {
     const rows = wrapper.findAll('[data-testid="recharge-rule-row"]')
     expect(rows[0].text()).toContain('¥5.00')
     expect(rows[0].text()).toContain('$20.00')
-    expect(rows[0].text()).not.toContain('payment.rechargeOfferBase')
+    expect(rows[0].get('.credit-parts').text()).toBe('payment.rechargeOfferBase $20.00')
     expect(rows[1].text()).toContain('$54.00')
   })
 
@@ -555,7 +555,7 @@ describe('PaymentView recharge rate preview', () => {
     const row = wrapper.get('[data-testid="recharge-rule-row"]')
     expect(row.text()).toContain('¥8.00')
     expect(row.text()).toContain('$50.00')
-    expect(row.text()).not.toContain('payment.rechargeOfferBase')
+    expect(row.get('.credit-parts').text()).toBe('payment.rechargeOfferBase $50.00')
   })
 
   it('shows the regular price, activity price, and savings in the offer and quick amount button', async () => {

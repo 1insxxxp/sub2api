@@ -29,7 +29,10 @@ def check(browser, args, width, theme):
                     balance_recharge_tiers=[dict(amount=v, multiplier=r) for v, r in
                                             [(10, 1), (20, 1), (100, 1.2), (200, 1.2), (500, 1.5), (3200, 1.25)]],
                     recharge_bonus_tiers=[dict(min_amount=100, bonus_percent=10)],
-                    recharge_fee_rate=0, help_text='## 支付帮助\n请核对充值账户。', help_image_url='/favicon.ico',
+                    recharge_fee_rate=0, help_text=('## 支付帮助\n支付完成后余额或订阅通常会自动到账。'
+                                                    '如支付成功后 5 分钟仍未到账，请保留商户订单号并联系客服。'
+                                                    '请勿重复支付同一订单。'),
+                    help_image_url='/favicon.ico',
                     stripe_publishable_key='')
     sub = dict(id=10, group_id=1, status='active', group=dict(name='已订阅分组', platform='openai', rate_multiplier=1))
     fixtures = {'/api/v1/auth/me': user, '/api/v1/payment/checkout-info': checkout,
@@ -85,6 +88,16 @@ def check(browser, args, width, theme):
     large = root.get_by_test_id('quick-amount-3200')
     expect(large).to_contain_text('$3,200.00')
     page.evaluate('document.fonts.ready')
+    first = root.get_by_test_id('quick-amount-10')
+    expect(first.locator('.credit-parts')).to_have_text('基础 $10.00')
+    assert root.locator('.payment-help p').evaluate('''p => {
+        const rect = p.getBoundingClientRect(), style = getComputedStyle(p)
+        const grid = p.closest('.purchase').querySelector('.purchase-grid').getBoundingClientRect()
+        const singleLine = rect.height <= parseFloat(style.lineHeight) + 1
+        return Math.abs(rect.left - grid.left) < 1 && Math.abs(rect.right - grid.right) < 1
+            && (grid.width > 520 || style.textAlign === 'justify')
+            && (grid.width < 800 || singleLine) && p.scrollWidth <= p.clientWidth + 1
+    }'''), 'Payment help must match the checkout width and fit on one line when space permits'
     assert large.locator('.credit-parts > span > span').evaluate_all('''amounts =>
         amounts.length === 2 && amounts.every(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)
     '''), 'A credited amount wrapped across lines'

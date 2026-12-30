@@ -79,9 +79,9 @@
               <template #credit="{ amount: tier }">
                 <span v-if="rechargeOverview[tier].discounted != null">{{ t('payment.rechargeBonus.payShort', { amount: formatSelectedPaymentAmount(rechargeOverview[tier].discounted!) }) }}</span>
                 <span class="credit-total" data-testid="quick-amount-credited">{{ t('payment.rechargeOfferCreditTotal') }} <b>{{ formatCreditedAmount(rechargeOverview[tier].credited) }}</b></span>
-                <span v-if="rechargeOverview[tier].bonus > 0" class="credit-parts">
+                <span class="credit-parts">
                   <span>{{ t('payment.rechargeOfferBase') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].base) }}</span></span>
-                  <span class="saving">{{ t('payment.rechargeOfferBonus') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].bonus) }}</span></span>
+                  <span v-if="rechargeOverview[tier].bonus > 0" class="saving">{{ t('payment.rechargeOfferBonus') }} <span>{{ formatCreditedAmount(rechargeOverview[tier].bonus) }}</span></span>
                 </span>
                 <span v-if="rechargeOverview[tier].extra > 0" class="credit-extra saving">{{ t('payment.activityBonus') }} <span>+{{ formatCreditedAmount(rechargeOverview[tier].extra) }}</span></span>
               </template>
@@ -1338,8 +1338,7 @@ h2 { font: var(--p-type-section); }
 .subscriptions h2 { margin: 0; }
 .subscriptions article { display: grid; gap: var(--p-space-4); padding: var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
 .payment-help { gap: var(--p-space-8); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
-.payment-help .p-prose { max-width: 74ch; font: var(--p-type-label); font-weight: 400; line-height: 1.7; color: var(--p-color-text-secondary); text-wrap: pretty; }
-.payment-help .p-prose :deep(p:only-child) { text-wrap: balance; }
+.payment-help .p-prose { font: var(--p-type-label); font-weight: 400; line-height: 1.7; color: var(--p-color-text-secondary); }
 .payment-help .p-prose :deep(> :first-child) { margin-block-start: 0; }
 .payment-help .p-prose :deep(> :last-child) { margin-block-end: 0; }
 .payment-help .p-prose :deep(:is(h1, h2, h3, h4, h5, h6, strong)) { color: var(--p-color-text); }
@@ -1357,5 +1356,7 @@ h2 { font: var(--p-type-section); }
   .account { justify-content: space-between; border-bottom: 1px solid var(--p-color-border-subtle); padding-bottom: var(--p-space-16); }
   .purchase-grid { gap: var(--p-space-16); }
   .selection, .summary { padding: var(--p-space-16); }
+  .payment-help .p-prose { font: var(--p-type-caption); line-height: 1.7; }
+  .payment-help .p-prose :deep(p:lang(zh)) { text-align: justify; }
 }
 </style>
