@@ -1,7 +1,7 @@
 <template>
   <component :is="props.embedded ? 'div' : PSettingsSection" :title="props.embedded ? undefined : t('profile.avatar.title')"
     :description="props.embedded ? undefined : t('profile.avatar.description')">
-    <div class="profile-avatar-editor">
+    <div class="profile-avatar-editor" :class="{ 'profile-avatar-embedded': props.embedded, 'has-draft': avatarDraft }">
       <div class="profile-avatar-frame">
         <img v-if="avatarPreviewUrl" data-testid="profile-avatar-preview" :src="avatarPreviewUrl" :alt="displayName" class="h-full w-full object-cover">
         <DefaultUserAvatar v-else size="lg" />
@@ -11,7 +11,7 @@
         <div class="profile-inline">
           <input ref="fileInput" data-testid="profile-avatar-file-input" type="file" accept="image/*" class="profile-file-input" tabindex="-1" @change="handleAvatarFileChange">
           <PButton :disabled="avatarSaving" @click="fileInput?.click()"><template #leading><PIcon name="upload" /></template>{{ t('profile.avatar.uploadAction') }}</PButton>
-          <PIconButton data-testid="profile-avatar-save" icon="check" :label="t('common.save')" variant="primary" :loading="avatarSaving" :disabled="!avatarDraft" @click="handleAvatarSave" />
+          <PIconButton class="profile-avatar-save" data-testid="profile-avatar-save" icon="check" :label="t('common.save')" variant="primary" :loading="avatarSaving" :disabled="!avatarDraft" @click="handleAvatarSave" />
           <PIconButton data-testid="profile-avatar-delete" icon="trash" :label="t('common.delete')" :disabled="avatarSaving" @click="handleAvatarDelete" />
         </div>
       </div>

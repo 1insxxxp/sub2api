@@ -124,7 +124,11 @@ def check_page(browser, args, width, mode, locale='zh'):
     page.goto(f'http://127.0.0.1:{args.port}/keys')
     workspace = page.locator('.keys-workspace')
     expect(workspace).to_be_visible()
-    assert workspace.locator('[data-page-heading]').evaluate('''element => {
+    if width < 640:
+        expect(page.locator('.app-header-page-title h1')).to_be_visible()
+        expect(workspace.locator('[data-page-heading]')).to_be_hidden()
+    first_row = workspace.locator('.keys-toolbar' if width < 640 else '[data-page-heading]')
+    assert first_row.evaluate('''element => {
       const content = element.closest('.app-shell-content');
       return element.getBoundingClientRect().top <= content.getBoundingClientRect().top
         + parseFloat(getComputedStyle(content).paddingTop) + 2;

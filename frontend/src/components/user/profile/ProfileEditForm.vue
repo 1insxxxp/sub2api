@@ -1,6 +1,6 @@
 <template>
   <component :is="props.embedded ? 'div' : PSettingsSection" :title="props.embedded ? undefined : t('profile.editProfile')">
-    <form class="profile-form" @submit.prevent="handleUpdateProfile">
+    <form class="profile-form" :class="{ 'profile-name-form': props.embedded }" @submit.prevent="handleUpdateProfile">
       <PFormField id="username" :label="t('profile.username')" v-slot="field">
         <PInput v-model="username" :id="field.controlId" :aria-describedby="field.describedBy" autocomplete="nickname"
           :placeholder="t('profile.enterUsername')" />

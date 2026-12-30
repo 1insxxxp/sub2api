@@ -120,6 +120,11 @@ def check(browser, args, width, theme, mode):
         expect(claude_heading.locator('.group-provider-icon svg')).to_have_count(1)
         expect(claude_heading.locator('.group-provider-icon-fallback')).to_have_count(0)
     if mode == 'workspace':
+        if width < 640:
+            expect(page.locator('.app-header-page-title h1')).to_be_visible()
+            expect(root.locator('.status-heading')).to_be_hidden()
+        else:
+            expect(root.locator('.status-heading')).to_be_visible()
         expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
         active_nav = page.locator('.sidebar-link-active')
         expect(active_nav).to_have_count(1)
@@ -131,7 +136,10 @@ def check(browser, args, width, theme, mode):
             expect(label).to_have_css('font-weight', '500')
         expect(inactive_label).to_have_css('color', 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(77, 77, 77)')
         selected_background = active_nav.evaluate('element => getComputedStyle(element).backgroundColor')
+        mobile_light = width < 768 and theme == 'light'
         expected_selected_background = 'rgb(31, 31, 31)' if theme == 'dark' else 'rgb(235, 235, 235)'
+        if mobile_light:
+            expected_selected_background = 'rgb(242, 242, 242)'
         expect(active_nav).to_have_css('color', 'rgb(237, 237, 237)' if theme == 'dark' else 'rgb(23, 23, 23)')
         assert selected_background == expected_selected_background, (theme, selected_background)
         sidebar_background = page.locator('.sidebar').evaluate('element => getComputedStyle(element).backgroundColor')
@@ -139,7 +147,11 @@ def check(browser, args, width, theme, mode):
         assert sidebar_background == expected_sidebar_background, (theme, sidebar_background)
         search_border = root.locator('.status-filters .p-input').first.evaluate('element => getComputedStyle(element).borderTopColor')
         expected_search_border = 'rgb(112, 112, 117)' if theme == 'dark' else 'rgb(136, 136, 142)'
+        if mobile_light:
+            expected_search_border = 'rgb(232, 232, 232)'
         assert search_border == expected_search_border, (theme, search_border)
+    else:
+        expect(root.locator('.status-heading')).to_be_visible()
     search_input = root.locator('.status-filters .p-input input').first
     search_input.press('Tab')
     page.keyboard.press('Shift+Tab')

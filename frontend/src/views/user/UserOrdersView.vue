@@ -2,7 +2,7 @@
   <component :is="pageShell">
     <section v-bind="appearance" class="passion-ui user-workspace user-orders" :aria-label="t('payment.orders.title')">
       <PPageHeader v-if="!embedded" :title="t('payment.orders.title')" />
-      <PSegmentedControl v-if="!embedded" v-model="section" class="orders-switch" :label="t('nav.myOrders')"
+      <PSegmentedControl v-if="!embedded" v-model="section" class="orders-switch p-mobile-section-nav" :label="t('nav.myOrders')"
         :options="[{ value: 'orders', label: t('billing.orders') }, { value: 'apply', label: t('billing.apply') }, { value: 'records', label: t('billing.records') }]" />
       <InvoicePanel v-if="section !== 'orders'" :mode="section" @submitted="section = 'records'" />
       <template v-else>
@@ -202,7 +202,7 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 </script>
 
 <style scoped>
-.orders-switch { justify-self: start; max-width: 100%; overflow-x: auto; }
+.orders-switch { justify-self: start; max-width: 100%; }
 .user-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
 .user-orders :deep(.p-search) { flex: 0 1 12rem; min-width: 0; }
 .order-reference { margin-block-start: var(--p-space-12); color: var(--p-color-text-secondary); }

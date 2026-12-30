@@ -138,7 +138,7 @@ Header52，Sidebar248/64，1024起桌面，页面内容最大1600。手机边距
 ### 接口
 
 ```ts
-type Props = { title: string; description?: string; embedded?: boolean }
+type Props = { title: string; description?: string; embedded?: boolean; keepMobileIntro?: boolean }
 type Events = Record<string, never>
 type Slots = { actions: Slot; breadcrumbs: Slot }
 type Methods = Record<string, never>
@@ -166,7 +166,7 @@ H1为22/30字重600；说明14/22，间距6。标题到下一区域24，操作�
 
 ### 响应式与组合
 
-手机标题与操作可分两行，主按钮不挤掉标题。次操作进入工具栏或菜单，一页只有一个明确主命令。
+用户工作区在 640px 以下只保留一个页名。无操作的静态介绍由顶栏接管，内容区直接从工具或数据开始，不留标题分隔线与空行。顶栏可用宽度不足时保留读屏标题。活动名称等不能省略的内容传 `keepMobileIntro`。带操作的页头保留 16/22、600 的紧凑标题与原操作；嵌入、访客、独立页和管理端不套用用户端的隐藏规则。
 
 ### 示例
 

@@ -558,7 +558,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
   }
 
   /* The rail is 32px tall. The actual buttons extend 6px beyond each edge. */
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment, .p-segment-buttons) {
+  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) {
     align-items: stretch;
     min-height: var(--p-size-control-compact);
     gap: 0;
@@ -568,7 +568,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
     background: var(--p-color-surface);
   }
 
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment, .p-segment-buttons) > :is(label, button.tab[aria-pressed]) {
+  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) > :is(label, button.tab[aria-pressed]) {
     align-items: stretch;
     justify-content: center;
     min-height: var(--p-size-touch-target);
@@ -579,7 +579,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
     background: transparent;
   }
 
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment, .p-segment-buttons) > :is(label, button) > span {
+  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)), .p-segment-buttons) > :is(label, button) > span {
     display: grid;
     place-items: center;
     flex: 1;
@@ -593,13 +593,13 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
     overflow-wrap: anywhere;
   }
 
-  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment input:checked + span, .p-segment-buttons > [aria-pressed='true'] > span) {
+  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)) input:checked + span, .p-segment-buttons > [aria-pressed='true'] > span) {
     background: var(--p-color-active);
     color: var(--p-color-text);
   }
 
   @media (hover: hover) {
-    html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment label:hover input:enabled:not(:checked) + span, .p-segment-buttons > [aria-pressed='false']:hover > span) {
+    html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.p-segment:not(:where(.p-mobile-section-nav)) label:hover input:enabled:not(:checked) + span, .p-segment-buttons > [aria-pressed='false']:hover > span) {
       background: var(--p-color-surface-muted);
       color: var(--p-color-text);
     }
@@ -611,6 +611,54 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
     border: 1px solid var(--p-color-border-subtle);
     border-radius: var(--p-radius-surface);
     color: var(--p-color-text-secondary);
+  }
+}
+
+@media (max-width: 767px) {
+  /* Route sections use the same underline for radio choices and anchor links.
+     Their touch targets stay inside the strip, unlike compact segmented filters. */
+  html.workspace-console-theme.passion-ui .passion-user-shell .p-mobile-section-nav:is(.p-segment, nav) {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-block-end: 1px solid var(--p-color-border-subtle);
+    border-radius: 0;
+    background: var(--p-color-canvas);
+    overflow: visible;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .p-mobile-section-nav > :is(label, a) {
+    display: flex;
+    flex: 1 0 auto;
+    justify-content: center;
+    align-items: stretch;
+    min-width: var(--p-size-touch-target);
+    margin: 0;
+    padding: 0;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .p-mobile-section-nav :is(label > span, a[href]) {
+    display: grid;
+    place-items: center;
+    min-height: var(--p-size-touch-target);
+    padding: 0;
+    border: 0;
+    border-block-end: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--p-color-text-secondary);
+    font: 500 14px/20px var(--p-font-sans);
+    white-space: nowrap;
+    outline-offset: -3px;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .p-mobile-section-nav :is(label input:checked + span, a[aria-current]) {
+    color: var(--p-color-text);
+    border-block-end-color: currentColor;
+    background: transparent;
   }
 }
 

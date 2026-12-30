@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div class="lottery-page passion-ui user-workspace" v-bind="appearance">
-      <PPageHeader :title="state?.activity.name || t('lottery.title')" :description="state?.activity.description || t('lottery.description')" />
+      <PPageHeader keep-mobile-intro :title="state?.activity.name || t('lottery.title')" :description="state?.activity.description || t('lottery.description')" />
       <div v-if="loading" class="lottery-loading"><PSpinner :label="t('lottery.loading')" /></div>
       <PErrorState v-else-if="loadError" :title="t('lottery.unavailable')" :message="loadError" retryable :retry-label="t('common.retry')" @retry="load" />
       <template v-else>

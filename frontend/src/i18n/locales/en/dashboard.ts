@@ -1236,6 +1236,8 @@ export default {
       label: 'Settings navigation',
       profile: 'Profile',
       security: 'Login & Security',
+      securityShort: 'Security',
+      notificationsShort: 'Alerts',
       notifications: 'Notifications',
       account: 'Account'
     },

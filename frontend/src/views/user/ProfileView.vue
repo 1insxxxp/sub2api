@@ -3,7 +3,7 @@
     <div v-bind="appearance" data-testid="profile-shell" class="passion-ui user-workspace profile-account-shell mx-auto w-full max-w-6xl">
       <div class="user-settings-layout">
         <Teleport :to="sectionTarget ?? 'body'" :disabled="!sectionTarget">
-        <nav class="user-settings-nav" :aria-label="t('profile.settingsNavigation.label')">
+        <nav class="user-settings-nav p-mobile-section-nav" :aria-label="t('profile.settingsNavigation.label')">
           <a
             v-for="section in settingsSections"
             :key="section.id"
@@ -13,7 +13,11 @@
             :aria-current="activeSection === section.id ? 'location' : undefined"
             @click="activeSection = section.id"
           >
-            {{ section.label }}
+            <template v-if="section.shortLabel">
+              <span class="hidden sm:inline">{{ section.label }}</span>
+              <span class="sm:hidden">{{ section.shortLabel }}</span>
+            </template>
+            <template v-else>{{ section.label }}</template>
           </a>
         </nav>
         </Teleport>
@@ -91,10 +95,10 @@ const accountDeletionEnabled = ref(false)
 const showAccountDeletion = computed(() =>
   accountDeletionEnabled.value && !!user.value && user.value.role !== 'admin'
 )
-const settingsSections = computed(() => [
+const settingsSections = computed<{ id: string; label: string; shortLabel?: string }[]>(() => [
   { id: 'settings-profile', label: t('profile.settingsNavigation.profile') },
-  { id: 'settings-security', label: t('profile.settingsNavigation.security') },
-  { id: 'settings-notifications', label: t('profile.settingsNavigation.notifications') },
+  { id: 'settings-security', label: t('profile.settingsNavigation.security'), shortLabel: t('profile.settingsNavigation.securityShort') },
+  { id: 'settings-notifications', label: t('profile.settingsNavigation.notifications'), shortLabel: t('profile.settingsNavigation.notificationsShort') },
   ...(showAccountDeletion.value ? [{ id: 'settings-account', label: t('profile.settingsNavigation.account') }] : [])
 ])
 const activeSection = ref('settings-profile')

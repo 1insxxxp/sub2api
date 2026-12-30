@@ -100,6 +100,8 @@ tablist/tab/tabpanel 成对关联，roving tabindex。默认 horizontal 用左�
 <a id="psegmentedcontrol"></a>
 ## PSegmentedControl
 
+用户工作区的短分区导航可显式使用 `p-mobile-section-nav`。768px 以下由 `PSegmentedControl` 的原生单选项或设置页的锚点占满一行，按标签所需宽度均分余量，最小触控目标 44px，文字 14/20、500。选中项用 2px 正文色下划线，底部为细分隔线，不使用滚动容器、负外边距或选中底色。该样式仅用于能完整排下的短标签；普通筛选维持下方默认规则。
+
 少量互斥模式，如时段或视图，不承担多级导航。
 
 ### 接口

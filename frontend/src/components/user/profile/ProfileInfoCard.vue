@@ -9,7 +9,7 @@
         </div>
         <div class="profile-identity-copy">
           <h2>{{ displayName }}</h2>
-          <p>{{ primaryEmailDisplay || '-' }}</p>
+          <p v-if="primaryEmailDisplay">{{ primaryEmailDisplay }}</p>
           <div v-if="user" class="profile-inline">
             <PStatusBadge tone="neutral"
               :label="user.role === 'admin' ? t('profile.administrator') : t('profile.user')" />

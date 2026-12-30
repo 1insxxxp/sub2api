@@ -1240,6 +1240,8 @@ export default {
       label: '设置导航',
       profile: '个人资料',
       security: '登录与安全',
+      securityShort: '安全',
+      notificationsShort: '通知',
       notifications: '通知',
       account: '账户'
     },
