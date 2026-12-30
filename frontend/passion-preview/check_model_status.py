@@ -124,7 +124,7 @@ def check(browser, args, width, theme, mode):
         expect(claude_heading.locator('.group-provider-icon svg')).to_have_count(1)
         expect(claude_heading.locator('.group-provider-icon-fallback')).to_have_count(0)
     if mode == 'workspace':
-        if width < 640:
+        if width < 768:
             expect(page.locator('.app-header-page-title h1')).to_be_visible()
             expect(root.locator('.status-heading')).to_be_hidden()
         else:

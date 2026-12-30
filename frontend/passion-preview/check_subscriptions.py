@@ -64,7 +64,8 @@ def check(browser, args, width, theme):
     try:
         page.goto(f'http://127.0.0.1:{args.port}/subscriptions')
         root = page.locator('.subscriptions-page')
-        expect(root.locator('.p-page-header')).to_be_visible()
+        expect(page.locator('.app-header-page-title h1' if width < 768 else '.subscriptions-page h1')).to_be_visible()
+        expect(page.get_by_role('heading', level=1)).to_have_count(1)
         cards = root.locator('.subscription')
         expect(cards).to_have_count(2)
         expect(cards.first.locator('.subscription-meta')).to_contain_text('Shared access')

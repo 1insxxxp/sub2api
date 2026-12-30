@@ -234,13 +234,13 @@ def check(browser, args, width, theme):
         expect(sidebar.locator('.sidebar-link-active')).to_have_attribute('href', '/' + active_path)
         page.wait_for_function('window.scrollY <= 1', timeout=5000)
         page.evaluate('document.fonts.ready')
-        if width < 640 and path in ('keys', 'model-status', 'dashboard', 'orders', 'settings', 'redeem'):
+        if width < 768 and path in ('keys', 'model-status', 'dashboard', 'orders', 'settings', 'redeem'):
             expect(page.locator('.app-header-page-title h1')).to_be_visible()
             expect(main.locator('h1:visible')).to_have_count(0)
         if path == 'keys':
             expect(main).not_to_contain_text("t('keys.")
             expect(main).not_to_contain_text('keys.status.undefined')
-            first_row = main.locator('.keys-toolbar' if width < 640 else '[data-page-heading]')
+            first_row = main.locator('.keys-toolbar' if width < 768 else '[data-page-heading]')
             expect(first_row).to_be_visible()
             assert first_row.evaluate('''element => {
               const content = element.closest('.app-shell-content');
