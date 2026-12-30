@@ -2623,8 +2623,7 @@
             "PIconButton",
             "PInput",
             "PSegmentedControl",
-            "PSkeleton",
-            "PTextarea"
+            "PSkeleton"
           ]
         }
       ],
@@ -3824,12 +3823,30 @@
         {
           "path": "frontend/src/views/admin/SubscriptionsView.vue",
           "publicComponents": [
+            "PAvatar",
+            "PBadge",
             "PButton",
+            "PCheckbox",
+            "PCombobox",
+            "PDialog",
             "PEmptyState",
             "PIcon",
             "PIconButton",
+            "PInlineAlert",
+            "PNumberInput",
             "PPageHeader",
+            "PProgress",
             "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/subscription/BulkSubscriptionActionDialog.vue",
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PDialog",
+            "PInlineAlert",
+            "PNumberInput"
           ]
         },
         {

@@ -1,125 +1,60 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t(`admin.subscriptions.bulk.${currentAction}`)"
-    width="normal"
-    :close-on-escape="canClose"
-    :show-close-button="canClose"
-    @close="handleClose"
-  >
-    <form id="bulk-subscription-action-form" class="space-y-4" novalidate @submit.prevent="submit">
+  <PDialog :open="show" :title="t(`admin.subscriptions.bulk.${currentAction}`)" :close-label="t('common.close')"
+    :dismissible="canClose" @close="handleClose">
+    <form id="bulk-subscription-action-form" class="subscription-bulk-form" novalidate @submit.prevent="submit">
       <div>
-        <p class="mb-2 text-sm font-medium text-gray-900 dark:text-gray-100">
-          {{ t('admin.subscriptions.bulk.confirmTargets', { count: targets.length }) }}
-        </p>
-        <ul class="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-dark-700 dark:border-dark-600">
-          <li v-for="subscription in targets" :key="subscription.id" class="px-3 py-2 text-sm">
-            <div class="break-all text-gray-900 dark:text-gray-100">
-              {{ subscription.email || `#${subscription.id}` }}
-            </div>
-            <div class="break-words text-xs text-gray-500 dark:text-gray-400">
-              {{ subscription.group || t('admin.subscriptions.bulk.groupFallback', { id: subscription.groupId }) }}
-              <span v-if="subscription.email" class="ml-2">#{{ subscription.id }}</span>
-            </div>
+        <p class="subscription-bulk-label">{{ t('admin.subscriptions.bulk.confirmTargets', { count: targets.length }) }}</p>
+        <ul class="subscription-bulk-targets">
+          <li v-for="subscription in targets" :key="subscription.id">
+            <span>{{ subscription.email || `#${subscription.id}` }}</span>
+            <small>{{ subscription.group || t('admin.subscriptions.bulk.groupFallback', { id: subscription.groupId }) }} <span v-if="subscription.email"> · #{{ subscription.id }}</span></small>
           </li>
         </ul>
       </div>
-
-      <fieldset :disabled="parametersLocked" class="space-y-3 disabled:opacity-70">
-        <div v-if="currentAction === 'extend'">
-          <label for="bulk-subscription-days" class="input-label">
-            {{ t('admin.subscriptions.form.adjustDays') }}
-          </label>
-          <input
-            id="bulk-subscription-days"
-            v-model.number="days"
-            type="number"
-            min="-36500"
-            max="36500"
-            step="1"
-            class="input"
-            :disabled="parametersLocked"
-            :placeholder="t('admin.subscriptions.adjustDaysPlaceholder')"
-            aria-describedby="bulk-subscription-days-hint"
-          />
-          <p id="bulk-subscription-days-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.subscriptions.bulk.extendHint') }}
-          </p>
-        </div>
-
+      <fieldset :disabled="parametersLocked" class="subscription-bulk-parameters">
+        <PNumberInput v-if="currentAction === 'extend'" id="bulk-subscription-days" v-model="days" :precision="0"
+          :min="-36500" :max="36500" :label="t('admin.subscriptions.form.adjustDays')" :disabled="parametersLocked"
+          :placeholder="t('admin.subscriptions.adjustDaysPlaceholder')" :help="t('admin.subscriptions.bulk.extendHint')"
+          @validity-change="daysValid = $event.valid" />
         <template v-else-if="currentAction === 'reset_quota'">
-          <legend class="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {{ t('admin.subscriptions.bulk.resetWindows') }}
-          </legend>
-          <div class="flex flex-wrap gap-5">
-            <label v-for="window in quotaWindows" :key="window" class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <input
-                v-model="windows[window]"
-                :name="window"
-                type="checkbox"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                :disabled="parametersLocked"
-              />
-              {{ t(`admin.subscriptions.${window}`) }}
-            </label>
+          <legend class="subscription-bulk-label">{{ t('admin.subscriptions.bulk.resetWindows') }}</legend>
+          <div class="subscription-bulk-windows">
+            <PCheckbox v-for="window in quotaWindows" :key="window" v-model="windows[window]" :name="window"
+              :label="t(`admin.subscriptions.${window}`)" :disabled="parametersLocked" />
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.subscriptions.bulk.resetHint') }}
-          </p>
+          <p class="subscription-bulk-hint">{{ t('admin.subscriptions.bulk.resetHint') }}</p>
         </template>
-
-        <p v-else class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-          {{ t(`admin.subscriptions.bulk.${currentAction}Hint`) }}
-        </p>
+        <PInlineAlert v-else tone="warning">{{ t(`admin.subscriptions.bulk.${currentAction}Hint`) }}</PInlineAlert>
       </fieldset>
-
-      <p v-if="validationError && !parametersLocked" role="alert" class="text-sm text-red-600 dark:text-red-400">
-        {{ validationError }}
-      </p>
-
-      <div v-if="requestError" role="alert" class="space-y-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
-        <p>{{ requestError }}</p>
-        <p v-if="pendingOperation">{{ t('admin.subscriptions.bulk.retryHint') }}</p>
-      </div>
-
-      <div v-if="result" aria-live="polite" class="space-y-3">
-        <p class="rounded-lg bg-gray-50 p-3 text-sm font-medium text-gray-900 dark:bg-dark-700 dark:text-gray-100">
-          {{ t('admin.subscriptions.bulk.result', { success: result.success_count, failed: result.failed_count }) }}
-        </p>
-        <ul v-if="failedResults.length" class="max-h-48 space-y-2 overflow-y-auto">
-          <li v-for="item in failedResults" :key="item.subscription_id" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
-            <p class="break-all font-medium">{{ failedTargetLabel(item.subscription_id) }}</p>
-            <p class="mt-1 break-words">{{ item.error || t('admin.subscriptions.bulk.itemFailed') }}</p>
+      <PInlineAlert v-if="validationError && !parametersLocked" tone="danger" urgent>{{ validationError }}</PInlineAlert>
+      <PInlineAlert v-if="requestError" tone="danger" urgent>
+        <p>{{ requestError }}</p><p v-if="pendingOperation">{{ t('admin.subscriptions.bulk.retryHint') }}</p>
+      </PInlineAlert>
+      <div v-if="result" class="subscription-bulk-result" aria-live="polite">
+        <PInlineAlert :tone="result.failed_count ? 'warning' : 'success'">{{ t('admin.subscriptions.bulk.result', { success: result.success_count, failed: result.failed_count }) }}</PInlineAlert>
+        <ul v-if="failedResults.length" class="subscription-bulk-failures">
+          <li v-for="item in failedResults" :key="item.subscription_id">
+            <strong>{{ failedTargetLabel(item.subscription_id) }}</strong>
+            <p>{{ item.error || t('admin.subscriptions.bulk.itemFailed') }}</p>
           </li>
         </ul>
       </div>
     </form>
-
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" class="btn btn-secondary" :disabled="!canClose" @click="handleClose">
-          {{ result ? t('common.close') : t('common.cancel') }}
-        </button>
-        <button
-          v-if="!result"
-          type="submit"
-          form="bulk-subscription-action-form"
-          :class="['btn', currentAction === 'revoke' ? 'btn-danger' : 'btn-primary']"
-          :disabled="submitting || (!pendingOperation && !!validationError)"
-        >
-          {{ submitting ? t('common.processing') : pendingOperation ? t('admin.subscriptions.bulk.retry') : t('admin.subscriptions.bulk.confirm') }}
-        </button>
-      </div>
+      <PButton :disabled="!canClose" @click="handleClose">{{ result ? t('common.close') : t('common.cancel') }}</PButton>
+      <PButton v-if="!result" type="submit" form="bulk-subscription-action-form" :variant="currentAction === 'revoke' ? 'danger' : 'primary'"
+        :loading="submitting" :disabled="!pendingOperation && (!!validationError || !daysValid)">
+        {{ submitting ? t('common.processing') : pendingOperation ? t('admin.subscriptions.bulk.retry') : t('admin.subscriptions.bulk.confirm') }}
+      </PButton>
     </template>
-  </BaseDialog>
+  </PDialog>
 </template>
-
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { SubscriptionBulkAction, SubscriptionBulkActionRequest, SubscriptionBulkActionResult } from '@/api/admin/subscriptions'
-import BaseDialog from '@/components/common/BaseDialog.vue'
+import { PButton, PCheckbox, PDialog, PInlineAlert, PNumberInput } from '@/components/passion'
 import type { UserSubscription } from '@/types'
 import { completeBulkSubscriptionOperation, prepareBulkSubscriptionOperation, type BulkSubscriptionOperation } from './bulkSubscriptionOperation'
 
@@ -136,7 +71,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const quotaWindows = ['daily', 'weekly', 'monthly'] as const
-const days = ref<number | string>(30)
+const days = ref<number | null>(30)
+const daysValid = ref(true)
 const windows = reactive({ daily: true, weekly: true, monthly: true })
 const submitting = ref(false)
 const requestError = ref('')
@@ -154,7 +90,7 @@ const validationError = computed(() => {
   if (targets.value.length > 100) return t('admin.subscriptions.bulk.selectionLimit')
   if (currentAction.value === 'extend') {
     const value = Number(days.value)
-    if (!Number.isInteger(value) || value === 0 || Math.abs(value) > 36500) {
+    if (!daysValid.value || !Number.isInteger(value) || value === 0 || Math.abs(value) > 36500) {
       return t('admin.subscriptions.bulk.invalidDays')
     }
   }
@@ -223,3 +159,17 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+.subscription-bulk-form, .subscription-bulk-parameters, .subscription-bulk-result { display: grid; gap: 16px; min-width: 0; }
+.subscription-bulk-parameters { padding: 0; border: 0; }
+.subscription-bulk-label { margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--p-color-text); }
+.subscription-bulk-targets { max-height: 192px; overflow-y: auto; border-block: 1px solid var(--p-color-border-subtle); }
+.subscription-bulk-targets li { display: grid; gap: 3px; padding: 10px 0; overflow-wrap: anywhere; font-size: 13px; }
+.subscription-bulk-targets li + li { border-top: 1px solid var(--p-color-border-subtle); }
+.subscription-bulk-targets small, .subscription-bulk-hint { color: var(--p-color-text-secondary); font-size: 12px; line-height: 1.5; }
+.subscription-bulk-windows { display: flex; flex-wrap: wrap; gap: 16px; }
+.subscription-bulk-failures { display: grid; gap: 12px; max-height: 192px; overflow-y: auto; font-size: 13px; overflow-wrap: anywhere; }
+.subscription-bulk-failures li { padding-left: 12px; border-left: 2px solid var(--p-color-danger); }
+.subscription-bulk-failures p { margin-top: 4px; color: var(--p-color-text-secondary); }
+</style>

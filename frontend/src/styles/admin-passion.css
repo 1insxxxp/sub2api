@@ -73,14 +73,14 @@ html.admin-console-theme.passion-ui :is(.select-trigger, .date-picker-trigger, .
   outline: none;
 }
 html.admin-console-theme.passion-ui .modal-overlay {
-  --dialog-surface: var(--p-color-surface-raised);
-  --dialog-control: var(--p-color-surface);
+  --dialog-surface: var(--p-color-surface);
+  --dialog-control: var(--p-color-surface-muted);
   --dialog-rule: var(--p-color-border-subtle);
   --dialog-highlight: transparent;
   background: var(--p-color-overlay);
   backdrop-filter: none;
 }
-html.admin-console-theme.passion-ui .modal-overlay .modal-content { background: var(--p-color-surface-raised); box-shadow: var(--p-color-shadow-dialog); }
+html.admin-console-theme.passion-ui .modal-overlay .modal-content { background: var(--p-color-surface); box-shadow: var(--p-color-shadow-dialog); }
 html.admin-console-theme.passion-ui .table-mobile-selection { background: var(--p-color-surface); box-shadow: none; }
 html.admin-console-theme.passion-ui .app-shell-content :is(.admin-table-loading-card, .admin-table-mobile-row, .admin-table-body, tbody .sticky-col) { background: var(--p-color-surface); }
 html.admin-console-theme.passion-ui .app-shell-content .admin-data-table-head { background: var(--p-color-surface-muted); }

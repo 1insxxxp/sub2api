@@ -474,7 +474,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.dropdown-i
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.modal-content, .dialog-content, .p-dialog-inner) {
   border: 1px solid var(--p-color-border-subtle);
   border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface-raised);
+  background: var(--p-color-surface);
   box-shadow: var(--p-color-shadow-dialog);
 }
 

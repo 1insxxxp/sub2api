@@ -112,6 +112,13 @@ describe('PCombobox', () => {
     expect(wrapper.findAll('[role=option]')).toHaveLength(3)
   })
 
+  it('emits an empty remote query when the selected label is deleted', async () => {
+    const { wrapper, input } = render({ filterMode: 'remote' })
+    expect(input.element.value).not.toBe('')
+    await input.setValue('')
+    expect(wrapper.emitted('search')).toEqual([['']])
+  })
+
   it('keeps results while loading, handles failure and retries without submitting a value', async () => {
     const { wrapper, input } = render({ filterMode: 'remote', loading: true, retryLabel: 'Retry' })
     await input.trigger('click')

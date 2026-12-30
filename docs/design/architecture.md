@@ -82,6 +82,7 @@ frontend/src/
 | Toggle | PSwitch | 明确布尔值、异步提交与读屏状态 |
 | BaseDialog | PDialog | 补完整焦点约束、模态归属和层级 |
 | ConfirmDialog | PConfirmDialog | 复用 PDialog，保留危险动作语义 |
+| MarkdownEditor | 公告与更新日志领域 | 保留 Markdown 编辑、预览和富文本内容边界，公共表面沿用 Passion UI 字段契约 |
 | HelpTooltip | PTooltip | 补触控与键盘入口，区分可交互 Popover |
 | DateRangePicker | PDateRangePicker | 保留时区、日期边界与 dismiss 测试 |
 | DataTable | PDataTable | 保留列插槽、选择、虚拟化，明确移动布局契约 |

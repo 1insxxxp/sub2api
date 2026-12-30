@@ -56,7 +56,8 @@ const display = computed({
   set: (text: string) => {
     if (locked.value) return
     show()
-    if (text === query.value) return
+    // Clearing the selected label is an explicit edit even after the query resets.
+    if (text === query.value && !(props.filterMode === 'remote' && text === '' && value.value !== null)) return
     query.value = text
     if (props.filterMode === 'remote') emit('search', text)
   },

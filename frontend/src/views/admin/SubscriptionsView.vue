@@ -11,62 +11,19 @@
           filter-id="subscriptions-list-filters"
         >
           <template #search>
-            <!-- User Search -->
-            <div
-              class="relative w-full sm:w-64"
-              data-filter-user-search
-            >
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                v-model="filterUserKeyword"
-                type="text"
-                :placeholder="t('admin.users.searchUsers')"
-                class="input pl-10 pr-8"
-                @input="debounceSearchFilterUsers"
-                @focus="showFilterUserDropdown = true"
-              />
-              <button
-                v-if="selectedFilterUser"
-                @click="clearFilterUser"
-                type="button"
-                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                :title="t('common.clear')"
+            <div class="w-full sm:w-64" data-filter-user-search>
+              <PCombobox
+                :model-value="filters.user_id" v-model:query="filterUserKeyword"
+                :options="filterUserOptions" filter-mode="remote"
+                :label="t('admin.users.searchUsers')" :placeholder="t('admin.users.searchUsers')"
+                :loading="filterUserLoading" :loading-label="t('common.loading')"
+                :empty-label="t('common.noOptionsFound')" clearable :clear-label="t('common.clear')"
+                @search="debounceSearchFilterUsers" @update:model-value="chooseFilterUser"
               >
-                <Icon name="x" size="sm" :stroke-width="2" />
-              </button>
-
-              <!-- User Dropdown -->
-              <div
-                v-if="showFilterUserDropdown && (filterUserResults.length > 0 || filterUserKeyword)"
-                class="admin-action-menu absolute z-50 mt-1 max-h-60 w-full overflow-auto"
-              >
-                <div
-                  v-if="filterUserLoading"
-                  class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-                >
-                  {{ t('common.loading') }}
-                </div>
-                <div
-                  v-else-if="filterUserResults.length === 0 && filterUserKeyword"
-                  class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-                >
-                  {{ t('common.noOptionsFound') }}
-                </div>
-                <button
-                  v-for="user in filterUserResults"
-                  :key="user.id"
-                  type="button"
-                  @click="selectFilterUser(user)"
-                  class="admin-action-menu-item"
-                >
-                  <span class="font-medium text-gray-900 dark:text-white">{{ user.email }}</span>
-                  <span class="ml-2 text-gray-500 dark:text-gray-400">#{{ user.id }}</span>
-                </button>
-              </div>
+                <template #option="{ option }">
+                  <span class="subscription-user-option"><span>{{ option.label }}</span><small>#{{ option.value }}</small></span>
+                </template>
+              </PCombobox>
             </div>
           </template>
           <template #filters>
@@ -98,21 +55,18 @@
           <template #actions>
             <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadSubscriptions" />
             <!-- Column Settings Dropdown -->
-            <div class="relative" ref="columnDropdownRef">
-              <PButton
+            <div class="relative" ref="columnDropdownRef" @keydown.esc.stop="closeColumnMenu" @focusout="onColumnFocusOut">
+              <button ref="columnTriggerRef" type="button" class="p-icon-button"
                 @click="showColumnDropdown = !showColumnDropdown"
-                class="px-2 md:px-3"
-                :title="t('admin.users.columnSettings')"
+                :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')"
+                :aria-expanded="showColumnDropdown" aria-controls="subscription-column-menu"
               >
-                <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
-                </svg>
-                <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
-              </PButton>
+                <PIcon name="grid" />
+              </button>
               <!-- Dropdown menu -->
               <div
                 v-if="showColumnDropdown"
-                class="admin-action-menu absolute right-0 z-50 mt-2 w-48 origin-top-right"
+                id="subscription-column-menu" class="admin-action-menu subscription-column-menu absolute right-0 z-50 mt-2 w-48 origin-top-right"
               >
                 <div class="p-2">
                   <!-- User column mode selection -->
@@ -122,6 +76,7 @@
                     </div>
                     <button
                       @click="setUserColumnMode('email')"
+                      type="button" :aria-pressed="userColumnMode === 'email'"
                       class="admin-action-menu-item justify-between"
                     >
                       <span>{{ t('admin.users.columns.email') }}</span>
@@ -129,6 +84,7 @@
                     </button>
                     <button
                       @click="setUserColumnMode('username')"
+                      type="button" :aria-pressed="userColumnMode === 'username'"
                       class="admin-action-menu-item justify-between"
                     >
                       <span>{{ t('admin.users.columns.username') }}</span>
@@ -140,6 +96,7 @@
                     v-for="col in toggleableColumns"
                     :key="col.key"
                     @click="toggleColumn(col.key)"
+                    type="button" :aria-pressed="isColumnVisible(col.key)"
                     class="admin-action-menu-item justify-between"
                   >
                     <span>{{ col.label }}</span>
@@ -148,14 +105,9 @@
                 </div>
               </div>
             </div>
-            <PButton
-              @click="showGuideModal = true"
-              :title="t('admin.subscriptions.guide.showGuide')"
-            >
-              <Icon name="questionCircle" size="md" />
-            </PButton>
+            <PIconButton icon="questionCircle" :label="t('admin.subscriptions.guide.showGuide')" @click="showGuideModal = true" />
             <PButton @click="showAssignModal = true" variant="primary">
-              <Icon name="plus" size="md" class="mr-2" />
+              <template #leading><PIcon name="plus" /></template>
               {{ t('admin.subscriptions.assignSubscription') }}
             </PButton>
           </template>
@@ -176,14 +128,7 @@
             <Icon :name="option.icon" size="sm" />
             {{ t(`admin.subscriptions.bulk.${option.action}`) }}
           </PButton>
-          <PButton
-            type="button"
-            :title="t('admin.subscriptions.bulk.clearSelection')"
-            :aria-label="t('admin.subscriptions.bulk.clearSelection')"
-            @click="selectedSubscriptionIds = []"
-          >
-            <Icon name="x" size="sm" />
-          </PButton>
+          <PIconButton icon="x" :label="t('admin.subscriptions.bulk.clearSelection')" @click="selectedSubscriptionIds = []" />
         </div>
           </template>
         </AdminListToolbar>
@@ -212,20 +157,11 @@
           @sort="handleSort"
         >
           <template #cell-user="{ row }">
-            <div class="flex items-center gap-2">
-              <div
-                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
-              >
-                <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
-                  {{ userColumnMode === 'email'
-                    ? (row.user?.email?.charAt(0).toUpperCase() || '?')
-                    : (row.user?.username?.charAt(0).toUpperCase() || '?')
-                  }}
-                </span>
-              </div>
+            <div class="subscription-user">
+              <PAvatar :name="row.user?.email || String(row.user_id)" :size="24" />
               <RouterLink
                 :to="{ path: '/admin/usage', query: { user_id: row.user_id } }"
-                class="rounded font-medium text-gray-900 hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:text-white dark:hover:text-primary-400 dark:focus-visible:ring-offset-dark-800"
+                class="subscription-user-link"
               >
                 {{ userColumnMode === 'email'
                   ? (row.user?.email || t('admin.redeem.userPrefix', { id: row.user_id }))
@@ -248,135 +184,20 @@
           </template>
 
           <template #cell-usage="{ row }">
-            <div class="w-full min-w-0 space-y-2 sm:min-w-[280px]">
-              <!-- Daily Usage -->
-              <div v-if="row.group?.daily_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
-                  <span class="usage-label">{{ t('admin.subscriptions.daily') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
-                    <div
-                      class="h-1.5 rounded-full transition-all"
-                      :class="getProgressClass(row.daily_usage_usd, row.group?.daily_limit_usd)"
-                      :style="{
-                        width: getProgressWidth(row.daily_usage_usd, row.group?.daily_limit_usd)
-                      }"
-                    ></div>
-                  </div>
-                  <span class="usage-amount">
-                    ${{ row.daily_usage_usd?.toFixed(2) || '0.00' }}
-                    <span class="text-gray-400">/</span>
-                    ${{ row.group?.daily_limit_usd?.toFixed(2) }}
-                  </span>
+            <div class="subscription-quotas">
+              <div v-for="quota in quotaRows(row)" :key="quota.period" class="subscription-quota">
+                <div class="subscription-quota-heading">
+                  <span>{{ t(`admin.subscriptions.${quota.period}`) }}</span>
+                  <span class="subscription-quota-amount">{{ money(quota.used) }} <span>/</span> {{ money(quota.limit) }}</span>
                 </div>
-                <div class="reset-info" v-if="row.daily_window_start">
-                  <svg
-                    class="h-3 w-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <span>{{ formatDailyUsageWindow(row) }}</span>
-                </div>
+                <PProgress :label="t(`admin.subscriptions.${quota.period}`)" :value="Math.min(Math.max(quota.used, 0), quota.limit)"
+                  :max="quota.limit" :tone="quota.used / quota.limit >= 0.9 ? 'danger' : quota.used / quota.limit >= 0.7 ? 'warning' : 'brand'"
+                  :value-text="`${money(quota.used)} / ${money(quota.limit)}`" />
+                <div v-if="quota.reset" class="subscription-quota-reset"><PIcon name="clock" size="small" /><span>{{ quota.reset }}</span></div>
               </div>
-
-              <!-- Weekly Usage -->
-              <div v-if="row.group?.weekly_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
-                  <span class="usage-label">{{ t('admin.subscriptions.weekly') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
-                    <div
-                      class="h-1.5 rounded-full transition-all"
-                      :class="getProgressClass(row.weekly_usage_usd, row.group?.weekly_limit_usd)"
-                      :style="{
-                        width: getProgressWidth(row.weekly_usage_usd, row.group?.weekly_limit_usd)
-                      }"
-                    ></div>
-                  </div>
-                  <span class="usage-amount">
-                    ${{ row.weekly_usage_usd?.toFixed(2) || '0.00' }}
-                    <span class="text-gray-400">/</span>
-                    ${{ row.group?.weekly_limit_usd?.toFixed(2) }}
-                  </span>
-                </div>
-                <div class="reset-info" v-if="row.weekly_window_start">
-                  <svg
-                    class="h-3 w-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <span>{{ formatResetTime(row.weekly_window_start, 'weekly') }}</span>
-                </div>
-              </div>
-
-              <!-- Monthly Usage -->
-              <div v-if="row.group?.monthly_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
-                  <span class="usage-label">{{ t('admin.subscriptions.monthly') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
-                    <div
-                      class="h-1.5 rounded-full transition-all"
-                      :class="getProgressClass(row.monthly_usage_usd, row.group?.monthly_limit_usd)"
-                      :style="{
-                        width: getProgressWidth(row.monthly_usage_usd, row.group?.monthly_limit_usd)
-                      }"
-                    ></div>
-                  </div>
-                  <span class="usage-amount">
-                    ${{ row.monthly_usage_usd?.toFixed(2) || '0.00' }}
-                    <span class="text-gray-400">/</span>
-                    ${{ row.group?.monthly_limit_usd?.toFixed(2) }}
-                  </span>
-                </div>
-                <div class="reset-info" v-if="row.monthly_window_start">
-                  <svg
-                    class="h-3 w-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <span>{{ formatResetTime(row.monthly_window_start, 'monthly') }}</span>
-                </div>
-              </div>
-
-              <!-- No Limits - Unlimited badge -->
-              <div
-                v-if="
-                  !row.group?.daily_limit_usd &&
-                  !row.group?.weekly_limit_usd &&
-                  !row.group?.monthly_limit_usd
-                "
-                class="subscriptions-unlimited flex items-center gap-2 px-3 py-2"
-              >
-                <span class="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
-                <span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                  {{ t('admin.subscriptions.unlimited') }}
-                </span>
-              </div>
+              <PBadge v-if="!quotaRows(row).length" tone="success" class="subscriptions-unlimited">{{ t('admin.subscriptions.unlimited') }}</PBadge>
             </div>
           </template>
-
           <template #cell-expires_at="{ value }">
             <div v-if="value">
               <span
@@ -404,58 +225,23 @@
           </template>
 
           <template #cell-status="{ value }">
-            <span
-              :class="[
-                'badge',
-                value === 'active'
-                  ? 'badge-success'
-                  : value === 'expired'
-                    ? 'badge-warning'
-                    : 'badge-danger'
-              ]"
-            >
+            <PBadge :tone="value === 'active' ? 'success' : value === 'expired' ? 'warning' : 'danger'" dot>
               {{ t(`admin.subscriptions.status.${value}`) }}
-            </span>
+            </PBadge>
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <button
-                v-if="row.status === 'active' || row.status === 'expired'"
-                @click="handleExtend(row)"
-                class="admin-inline-action"
-              >
-                <Icon name="calendar" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.adjust') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'active'"
-                @click="handleResetQuota(row)"
-                :disabled="resettingQuota && resettingSubscription?.id === row.id"
-                class="admin-inline-action admin-inline-action-warning disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon name="refresh" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.resetQuota') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'active'"
-                @click="handleRevoke(row)"
-                class="admin-inline-action admin-inline-action-danger"
-              >
-                <Icon name="ban" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.revoke') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'revoked'"
-                @click="handleRestore(row)"
-                class="admin-inline-action admin-inline-action-success"
-              >
-                <Icon name="refresh" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.restore') }}</span>
-              </button>
+            <div class="subscription-row-actions">
+              <PIconButton v-if="row.status === 'active' || row.status === 'expired'" icon="calendar"
+                :label="t('admin.subscriptions.adjust')" @click="handleExtend(row)" />
+              <PIconButton v-if="row.status === 'active'" icon="refresh" :label="t('admin.subscriptions.resetQuota')"
+                :loading="resettingQuota && resettingSubscription?.id === row.id" @click="handleResetQuota(row)" />
+              <PIconButton v-if="row.status === 'active'" icon="ban" class="p-danger"
+                :label="t('admin.subscriptions.revoke')" @click="handleRevoke(row)" />
+              <PIconButton v-if="row.status === 'revoked'" icon="refresh"
+                :label="t('admin.subscriptions.restore')" @click="handleRestore(row)" />
             </div>
           </template>
-
           <template #empty>
             <PEmptyState illustration="empty" :title="t('admin.subscriptions.noSubscriptionsYet')" :description="t('admin.subscriptions.assignFirstSubscription')">
               <template #action>
@@ -491,257 +277,81 @@
       @completed="handleBulkCompleted"
     />
 
-    <!-- Assign Subscription Modal -->
-    <BaseDialog
-      :show="showAssignModal"
-      :title="t('admin.subscriptions.assignSubscription')"
-      width="normal"
-      :close-on-escape="!submitting"
-      :show-close-button="!submitting"
-      @close="!submitting && closeAssignModal()"
-    >
-      <form
-        id="assign-subscription-form"
-        @submit.prevent="handleAssignSubscription"
-        class="space-y-5"
-      >
-        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <input
-            v-model="batchAssignMode"
-            type="checkbox"
-            :disabled="submitting"
-            class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            @change="toggleBatchAssignMode"
-          />
-          {{ t('admin.subscriptions.batchAssign.enable') }}
-        </label>
-        <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.user') }}</label>
-          <div class="relative" data-assign-user-search>
-            <input
-              v-model="userSearchKeyword"
-              type="text"
-              :disabled="submitting"
-              class="input pr-8"
-              :placeholder="t('admin.usage.searchUserPlaceholder')"
-              @input="debounceSearchUsers"
-              @focus="showUserDropdown = true"
-            />
-            <button
-              v-if="selectedUser"
-              @click="clearUserSelection"
-              type="button"
-              :disabled="submitting"
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-            >
-              <Icon name="x" size="sm" :stroke-width="2" />
-            </button>
-            <!-- User Dropdown -->
-            <div
-              v-if="showUserDropdown && (userSearchResults.length > 0 || userSearchKeyword)"
-              class="admin-action-menu absolute z-50 mt-1 max-h-60 w-full overflow-auto"
-            >
-              <div
-                v-if="userSearchLoading"
-                class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('common.loading') }}
-              </div>
-              <div
-                v-else-if="userSearchResults.length === 0 && userSearchKeyword"
-                class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('common.noOptionsFound') }}
-              </div>
-              <button
-                v-for="user in userSearchResults"
-                :key="user.id"
-                type="button"
-                :disabled="submitting"
-                @click="selectUser(user)"
-                class="admin-action-menu-item"
-              >
-                <span class="font-medium text-gray-900 dark:text-white">{{ user.email }}</span>
-                <span class="ml-2 text-gray-500 dark:text-gray-400">#{{ user.id }}</span>
-              </button>
-            </div>
-          </div>
+    <PDialog :open="showAssignModal" :title="t('admin.subscriptions.assignSubscription')" :close-label="t('common.close')"
+      :dismissible="!submitting" @close="closeAssignModal">
+      <form id="assign-subscription-form" class="subscription-form" novalidate @submit.prevent="handleAssignSubscription">
+        <PCheckbox v-model="batchAssignMode" :disabled="submitting" :label="t('admin.subscriptions.batchAssign.enable')" @update:model-value="toggleBatchAssignMode" />
+        <div data-assign-user-search>
+          <PCombobox :model-value="assignForm.user_id" v-model:query="userSearchKeyword"
+            :label="t('admin.subscriptions.form.user')" :placeholder="t('admin.usage.searchUserPlaceholder')"
+            :options="assignUserOptions" filter-mode="remote" :disabled="submitting"
+            :loading="userSearchLoading" :loading-label="t('common.loading')" :empty-label="t('common.noOptionsFound')"
+            clearable :clear-label="t('common.clear')" @search="debounceSearchUsers" @update:model-value="chooseAssignUser"
+          >
+            <template #option="{ option }"><span class="subscription-user-option"><span>{{ option.label }}</span><small>#{{ option.value }}</small></span></template>
+          </PCombobox>
         </div>
-        <div v-if="batchAssignMode && assignUsers.length" data-test="assign-users">
-          <p class="mb-2 text-sm text-gray-600 dark:text-gray-300">
-            {{ t('admin.subscriptions.batchAssign.selected', { count: assignUsers.length }) }}
-          </p>
-          <ul class="admin-list-surface max-h-48 overflow-y-auto">
-            <li v-for="user in assignUsers" :key="user.id" class="admin-list-row flex items-center gap-2 px-3 py-1">
-              <span class="min-w-0 flex-1 break-all text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</span>
-              <button
-                type="button"
-                class="admin-inline-action !min-h-8 !min-w-8 !rounded-lg !p-1"
-                :disabled="submitting"
-                :aria-label="t('admin.subscriptions.batchAssign.removeUser', { email: user.email })"
-                :title="t('admin.subscriptions.batchAssign.removeUser', { email: user.email })"
-                @click="removeAssignUser(user.id)"
-              >
-                <Icon name="x" size="sm" />
-              </button>
+        <div v-if="batchAssignMode && assignUsers.length" data-test="assign-users" class="subscription-assignees">
+          <p class="subscription-muted" aria-live="polite">{{ t('admin.subscriptions.batchAssign.selected', { count: assignUsers.length }) }}</p>
+          <ul>
+            <li v-for="user in assignUsers" :key="user.id">
+              <span>{{ user.email }}</span>
+              <PIconButton icon="x" :disabled="submitting" :label="t('admin.subscriptions.batchAssign.removeUser', { email: user.email })" @click="removeAssignUser(user.id)" />
             </li>
           </ul>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.group') }}</label>
-          <Select passion :aria-label="t('admin.subscriptions.selectGroup')"
-            v-model="assignForm.group_id"
-            :disabled="submitting"
-            :options="subscriptionGroupOptions"
-            :placeholder="t('admin.subscriptions.selectGroup')"
-          >
+          <p class="subscription-field-label">{{ t('admin.subscriptions.form.group') }}</p>
+          <PSelect v-model="assignForm.group_id" :label="t('admin.subscriptions.selectGroup')" :disabled="submitting"
+            :options="subscriptionGroupOptions" :placeholder="t('admin.subscriptions.selectGroup')">
             <template #selected="{ option }">
-              <GroupBadge
-                v-if="option"
-                :name="(option as unknown as GroupOption).label"
-                :platform="(option as unknown as GroupOption).platform"
-                :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-              />
-              <span v-else class="text-gray-400">{{ t('admin.subscriptions.selectGroup') }}</span>
+              <GroupBadge v-if="option" :name="(option as GroupOption).label" :platform="(option as GroupOption).platform"
+                :subscription-type="(option as GroupOption).subscriptionType" :rate-multiplier="(option as GroupOption).rate" />
+              <span v-else>{{ t('admin.subscriptions.selectGroup') }}</span>
             </template>
-            <template #option="{ option, selected }">
-              <GroupOptionItem
-                :tag="(option as unknown as GroupOption).tag"
-                :tag-color="(option as unknown as GroupOption).tag_color"
-                :name="(option as unknown as GroupOption).label"
-                :platform="(option as unknown as GroupOption).platform"
-                :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-                :description="(option as unknown as GroupOption).description"
-                :selected="selected"
-              />
+            <template #option="{ option }">
+              <GroupOptionItem :name="(option as GroupOption).label" :platform="(option as GroupOption).platform"
+                :subscription-type="(option as GroupOption).subscriptionType" :rate-multiplier="(option as GroupOption).rate"
+                :description="(option as GroupOption).description" :tag="(option as GroupOption).tag" :tag-color="(option as GroupOption).tag_color" />
             </template>
-          </Select>
-          <p class="input-hint">{{ t('admin.subscriptions.groupHint') }}</p>
+          </PSelect>
+          <p class="subscription-hint">{{ t('admin.subscriptions.groupHint') }}</p>
         </div>
-        <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
-          <input v-model.number="assignForm.validity_days" type="number" min="1" class="input" :disabled="submitting" />
-          <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
-        </div>
-        <div v-if="batchAssignResult" data-test="batch-assign-result" class="space-y-2 text-sm" aria-live="polite">
-          <p class="font-medium text-gray-900 dark:text-gray-100">
-            {{ t('admin.subscriptions.batchAssign.result', { success: batchAssignResult.success_count, failed: batchAssignResult.failed_count }) }}
-          </p>
-          <ul v-if="batchAssignResult.errors.length" class="space-y-1 text-red-600 dark:text-red-400">
-            <li v-for="(error, index) in batchAssignResult.errors" :key="index" class="break-words">{{ error }}</li>
-          </ul>
-          <p v-if="assignUsers.length" class="text-gray-500 dark:text-gray-400">
-            {{ t('admin.subscriptions.batchAssign.retryHint') }}
-          </p>
-        </div>
+        <PNumberInput v-model="assignForm.validity_days" :label="t('admin.subscriptions.form.validityDays')" :min="1" :precision="0"
+          :help="t('admin.subscriptions.validityHint')" :disabled="submitting" required @validity-change="assignDaysValid = $event.valid" />
+        <PInlineAlert v-if="batchAssignResult" data-test="batch-assign-result" :tone="batchAssignResult.failed_count ? 'warning' : 'success'" :dismiss-label="t('common.close')">
+          <p>{{ t('admin.subscriptions.batchAssign.result', { success: batchAssignResult.success_count, failed: batchAssignResult.failed_count }) }}</p>
+          <ul v-if="batchAssignResult.errors.length"><li v-for="(error, index) in batchAssignResult.errors" :key="index">{{ error }}</li></ul>
+          <p v-if="assignUsers.length">{{ t('admin.subscriptions.batchAssign.retryHint') }}</p>
+        </PInlineAlert>
       </form>
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <PButton @click="closeAssignModal" type="button"  :disabled="submitting">
-            {{ t('common.cancel') }}
-          </PButton>
-          <PButton
-            type="submit"
-            form="assign-subscription-form"
-            :disabled="submitting"
-            variant="primary"
-          >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            {{ submitting ? t('admin.subscriptions.assigning') : t('admin.subscriptions.assign') }}
-          </PButton>
-        </div>
+        <PButton :disabled="submitting" @click="closeAssignModal">{{ t('common.cancel') }}</PButton>
+        <PButton type="submit" form="assign-subscription-form" variant="primary" :loading="submitting" :disabled="!assignDaysValid">
+          {{ submitting ? t('admin.subscriptions.assigning') : t('admin.subscriptions.assign') }}
+        </PButton>
       </template>
-    </BaseDialog>
+    </PDialog>
 
-    <!-- Adjust Subscription Modal -->
-    <BaseDialog
-      :show="showExtendModal"
-      :title="t('admin.subscriptions.adjustSubscription')"
-      width="narrow"
-      @close="closeExtendModal"
-    >
-      <form
-        v-if="extendingSubscription"
-        id="extend-subscription-form"
-        @submit.prevent="handleExtendSubscription"
-        class="space-y-5"
-      >
-        <div class="admin-form-section !space-y-0 p-4">
-          <p class="text-sm text-gray-600 dark:text-gray-400">
-            {{ t('admin.subscriptions.adjustingFor') }}
-            <span class="font-medium text-gray-900 dark:text-white">{{
-              extendingSubscription.user?.email
-            }}</span>
-          </p>
-          <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ t('admin.subscriptions.currentExpiration') }}:
-            <span class="font-medium text-gray-900 dark:text-white">
-              {{
-                extendingSubscription.expires_at
-                  ? formatDateOnly(extendingSubscription.expires_at)
-                  : t('admin.subscriptions.noExpiration')
-              }}
-            </span>
-          </p>
-          <p v-if="extendingSubscription.expires_at" class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ t('admin.subscriptions.remainingDays') }}:
-            <span class="font-medium text-gray-900 dark:text-white">
-              {{ getDaysRemaining(extendingSubscription.expires_at) ?? 0 }}
-            </span>
-          </p>
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.adjustDays') }}</label>
-          <div class="flex items-center gap-2">
-            <input
-              v-model.number="extendForm.days"
-              type="number"
-              required
-              class="input text-center"
-              :placeholder="t('admin.subscriptions.adjustDaysPlaceholder')"
-            />
-          </div>
-          <p class="input-hint">{{ t('admin.subscriptions.adjustHint') }}</p>
-        </div>
+    <PDialog :open="showExtendModal" :title="t('admin.subscriptions.adjustSubscription')" :close-label="t('common.close')"
+      width="narrow" :dismissible="!submitting" @close="closeExtendModal">
+      <form v-if="extendingSubscription" id="extend-subscription-form" class="subscription-form" novalidate @submit.prevent="handleExtendSubscription">
+        <dl class="subscription-summary">
+          <div><dt>{{ t('admin.subscriptions.form.user') }}</dt><dd>{{ extendingSubscription.user?.email || t('admin.redeem.userPrefix', { id: extendingSubscription.user_id }) }}</dd></div>
+          <div><dt>{{ t('admin.subscriptions.currentExpiration') }}</dt><dd>{{ extendingSubscription.expires_at ? formatDateOnly(extendingSubscription.expires_at) : t('admin.subscriptions.noExpiration') }}</dd></div>
+          <div v-if="extendingSubscription.expires_at"><dt>{{ t('admin.subscriptions.remainingDays') }}</dt><dd>{{ getDaysRemaining(extendingSubscription.expires_at) ?? 0 }}</dd></div>
+        </dl>
+        <PNumberInput v-model="extendForm.days" :label="t('admin.subscriptions.form.adjustDays')" :precision="0"
+          :placeholder="t('admin.subscriptions.adjustDaysPlaceholder')" :help="t('admin.subscriptions.adjustHint')"
+          :disabled="submitting" required @validity-change="extendDaysValid = $event.valid" />
       </form>
       <template #footer>
-        <div v-if="extendingSubscription" class="flex justify-end gap-3">
-          <PButton @click="closeExtendModal" type="button">
-            {{ t('common.cancel') }}
-          </PButton>
-          <PButton
-            type="submit"
-            form="extend-subscription-form"
-            :disabled="submitting"
-            variant="primary"
-          >
-            {{ submitting ? t('admin.subscriptions.adjusting') : t('admin.subscriptions.adjust') }}
-          </PButton>
-        </div>
+        <PButton :disabled="submitting" @click="closeExtendModal">{{ t('common.cancel') }}</PButton>
+        <PButton type="submit" form="extend-subscription-form" variant="primary" :loading="submitting" :disabled="!extendDaysValid || !extendForm.days">
+          {{ submitting ? t('admin.subscriptions.adjusting') : t('admin.subscriptions.adjust') }}
+        </PButton>
       </template>
-    </BaseDialog>
-
+    </PDialog>
     <!-- Revoke Confirmation Dialog -->
     <ConfirmDialog
       :show="showRevokeDialog"
@@ -775,100 +385,29 @@
       @confirm="confirmResetQuota"
       @cancel="showResetQuotaConfirm = false"
     />
-    <!-- Subscription Guide Modal -->
-    <teleport to="body">
-      <transition name="modal">
-        <div v-if="showGuideModal" class="brand-overlay z-50 flex items-start justify-center overflow-y-auto p-4 pt-[7vh]" @mousedown.self="showGuideModal = false">
-          <div class="brand-floating-panel w-full max-w-2xl">
-            <div class="brand-floating-header flex items-start justify-between gap-4">
-              <div class="flex min-w-0 items-start gap-3">
-                <div class="brand-floating-icon h-11 w-11 rounded-2xl">
-                  <Icon name="book" size="md" />
-                </div>
-                <div class="min-w-0">
-                  <span class="brand-floating-chip">{{ t('admin.subscriptions.manageSubscription') }}</span>
-                  <h2 class="mt-3 text-lg font-semibold text-slate-950 dark:text-white">{{ t('admin.subscriptions.guide.title') }}</h2>
-                  <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{{ t('admin.subscriptions.guide.subtitle') }}</p>
-                </div>
-              </div>
-              <button type="button" class="brand-floating-close flex-shrink-0" @click="showGuideModal = false" :aria-label="t('common.close')">
-                <Icon name="x" size="md" :stroke-width="2" />
-              </button>
-            </div>
-
-            <div class="max-h-[calc(85vh-9rem)] overflow-y-auto px-6 py-5">
-              <!-- Step 1 -->
-              <div class="mb-5">
-                <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">1</span>
-                  {{ t('admin.subscriptions.guide.step1.title') }}
-                </h3>
-                <ol class="ml-8 list-decimal space-y-1 text-sm text-gray-600 dark:text-gray-300">
-                  <li>{{ t('admin.subscriptions.guide.step1.line1') }}</li>
-                  <li>{{ t('admin.subscriptions.guide.step1.line2') }}</li>
-                  <li>{{ t('admin.subscriptions.guide.step1.line3') }}</li>
-                </ol>
-                <div class="ml-8 mt-2">
-                  <router-link
-                    to="/admin/groups"
-                    @click="showGuideModal = false"
-                    class="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-                  >
-                    {{ t('admin.subscriptions.guide.step1.link') }}
-                    <Icon name="arrowRight" size="xs" />
-                  </router-link>
-                </div>
-              </div>
-
-              <!-- Step 2 -->
-              <div class="mb-5">
-                <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">2</span>
-                  {{ t('admin.subscriptions.guide.step2.title') }}
-                </h3>
-                <ol class="ml-8 list-decimal space-y-1 text-sm text-gray-600 dark:text-gray-300">
-                  <li>{{ t('admin.subscriptions.guide.step2.line1') }}</li>
-                  <li>{{ t('admin.subscriptions.guide.step2.line2') }}</li>
-                  <li>{{ t('admin.subscriptions.guide.step2.line3') }}</li>
-                </ol>
-              </div>
-
-              <!-- Step 3 -->
-              <div class="mb-5">
-                <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">3</span>
-                  {{ t('admin.subscriptions.guide.step3.title') }}
-                </h3>
-                <div class="admin-list-surface ml-8 !rounded-xl">
-                  <table class="w-full text-sm">
-                    <tbody>
-                      <tr v-for="(row, i) in guideActionRows" :key="i" class="border-b border-gray-100 dark:border-dark-700 last:border-0">
-                        <td class="whitespace-nowrap bg-primary-50/70 px-3 py-2 font-medium text-primary-700 dark:bg-primary-500/10 dark:text-primary-200">{{ row.action }}</td>
-                        <td class="px-3 py-2 text-gray-600 dark:text-gray-400">{{ row.desc }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <!-- Tip -->
-              <div class="rounded-lg bg-blue-50 p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">
-                {{ t('admin.subscriptions.guide.tip') }}
-              </div>
-
-              <div class="mt-5 flex justify-end border-t border-blue-100/70 pt-4 dark:border-blue-500/10">
-                <PButton type="button" variant="primary" size="compact" @click="showGuideModal = false">{{ t('common.close') }}</PButton>
-              </div>
-            </div>
-          </div>
-        </div>
-      </transition>
-    </teleport>
+    <PDialog :open="showGuideModal" :title="t('admin.subscriptions.guide.title')" :description="t('admin.subscriptions.guide.subtitle')"
+      :close-label="t('common.close')" width="wide" close-on-backdrop @close="showGuideModal = false">
+      <div class="subscription-guide">
+        <section v-for="step in [1, 2]" :key="step">
+          <h3>{{ t(`admin.subscriptions.guide.step${step}.title`) }}</h3>
+          <ol><li v-for="line in [1, 2, 3]" :key="line">{{ t(`admin.subscriptions.guide.step${step}.line${line}`) }}</li></ol>
+          <RouterLink v-if="step === 1" to="/admin/groups" class="subscription-guide-link" @click="showGuideModal = false">
+            {{ t('admin.subscriptions.guide.step1.link') }}<PIcon name="arrowRight" size="small" />
+          </RouterLink>
+        </section>
+        <section>
+          <h3>{{ t('admin.subscriptions.guide.step3.title') }}</h3>
+          <dl class="subscription-summary"><div v-for="row in guideActionRows" :key="row.action"><dt>{{ row.action }}</dt><dd>{{ row.desc }}</dd></div></dl>
+        </section>
+        <PInlineAlert :dismiss-label="t('common.close')">{{ t('admin.subscriptions.guide.tip') }}</PInlineAlert>
+      </div>
+      <template #footer><PButton @click="showGuideModal = false">{{ t('common.close') }}</PButton></template>
+    </PDialog>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { PButton, PEmptyState, PIcon, PIconButton, PPageHeader, PSelect } from '@/components/passion'
+import { PAvatar, PBadge, PButton, PCheckbox, PCombobox, PDialog, PEmptyState, PIcon, PIconButton, PInlineAlert, PNumberInput, PPageHeader, PProgress, PSelect } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -883,10 +422,8 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
-import Select from '@/components/common/Select.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import BulkSubscriptionActionDialog from '@/components/admin/subscription/BulkSubscriptionActionDialog.vue'
@@ -1028,6 +565,14 @@ const columns = computed<Column[]>(() =>
 // Column dropdown state
 const showColumnDropdown = ref(false)
 const columnDropdownRef = ref<HTMLElement | null>(null)
+const columnTriggerRef = ref<HTMLButtonElement | null>(null)
+const closeColumnMenu = () => {
+  showColumnDropdown.value = false
+  columnTriggerRef.value?.focus()
+}
+const onColumnFocusOut = (event: FocusEvent) => {
+  if (!columnDropdownRef.value?.contains(event.relatedTarget as Node | null)) showColumnDropdown.value = false
+}
 
 // Filter options
 const statusOptions = computed(() => [
@@ -1075,16 +620,23 @@ let abortController: AbortController | null = null
 const filterUserKeyword = ref('')
 const filterUserResults = ref<SimpleUser[]>([])
 const filterUserLoading = ref(false)
-const showFilterUserDropdown = ref(false)
 const selectedFilterUser = ref<SimpleUser | null>(null)
 let filterUserSearchTimeout: ReturnType<typeof setTimeout> | null = null
+let filterUserSearchVersion = 0
+const filterUserOptions = computed(() => [...new Map([
+  ...filterUserResults.value,
+  ...(selectedFilterUser.value ? [selectedFilterUser.value] : [])
+].map(user => [user.id, { value: user.id, label: user.email }])).values()])
 
 // User search state
 const userSearchKeyword = ref('')
 const userSearchResults = ref<AdminUser[]>([])
 const userSearchLoading = ref(false)
-const showUserDropdown = ref(false)
 const selectedUser = ref<AdminUser | null>(null)
+const assignUserOptions = computed(() => [...new Map([
+  ...userSearchResults.value,
+  ...(selectedUser.value ? [selectedUser.value] : [])
+].map(user => [user.id, { value: user.id, label: user.email }])).values()])
 let userSearchTimeout: ReturnType<typeof setTimeout> | null = null
 let userSearchVersion = 0
 const batchAssignMode = ref(false)
@@ -1126,12 +678,14 @@ const restoringSubscription = ref<UserSubscription | null>(null)
 const assignForm = reactive({
   user_id: null as number | null,
   group_id: null as number | null,
-  validity_days: 30
+  validity_days: 30 as number | null
 })
 
 const extendForm = reactive({
-  days: 30
+  days: 30 as number | null
 })
+const assignDaysValid = ref(true)
+const extendDaysValid = ref(true)
 
 // Group options for filter (all groups)
 const groupOptions = computed(() => [
@@ -1243,6 +797,9 @@ const loadGroups = async () => {
 
 // Toolbar user filter search with debounce
 const debounceSearchFilterUsers = () => {
+  filterUserSearchVersion++
+  filterUserResults.value = []
+  filterUserLoading.value = false
   if (filterUserSearchTimeout) {
     clearTimeout(filterUserSearchTimeout)
   }
@@ -1251,6 +808,7 @@ const debounceSearchFilterUsers = () => {
 
 const searchFilterUsers = async () => {
   const keyword = filterUserKeyword.value.trim()
+  const version = filterUserSearchVersion
 
   // Clear active user filter if user modified the search keyword
   if (selectedFilterUser.value && keyword !== selectedFilterUser.value.email) {
@@ -1266,28 +824,36 @@ const searchFilterUsers = async () => {
 
   filterUserLoading.value = true
   try {
-    filterUserResults.value = await adminAPI.usage.searchUsers(keyword)
+    const users = await adminAPI.usage.searchUsers(keyword)
+    if (version === filterUserSearchVersion) filterUserResults.value = users
   } catch (error) {
+    if (version !== filterUserSearchVersion) return
     console.error('Failed to search users:', error)
     filterUserResults.value = []
   } finally {
-    filterUserLoading.value = false
+    if (version === filterUserSearchVersion) filterUserLoading.value = false
   }
 }
 
-const selectFilterUser = (user: SimpleUser) => {
+const chooseFilterUser = (id: number | null) => {
+  if (id === null) return clearFilterUser()
+  const user = filterUserResults.value.find(item => item.id === id)
+  if (!user) return
+  filterUserSearchVersion++
+  if (filterUserSearchTimeout) clearTimeout(filterUserSearchTimeout)
+  filterUserLoading.value = false
   selectedFilterUser.value = user
-  filterUserKeyword.value = user.email
-  showFilterUserDropdown.value = false
   filters.user_id = user.id
   applyFilters()
 }
 
 const clearFilterUser = () => {
+  filterUserSearchVersion++
+  if (filterUserSearchTimeout) clearTimeout(filterUserSearchTimeout)
+  filterUserLoading.value = false
   selectedFilterUser.value = null
   filterUserKeyword.value = ''
   filterUserResults.value = []
-  showFilterUserDropdown.value = false
   filters.user_id = null
   applyFilters()
 }
@@ -1349,9 +915,13 @@ const selectUser = (user: AdminUser) => {
     return
   }
   selectedUser.value = user
-  userSearchKeyword.value = user.email
-  showUserDropdown.value = false
   assignForm.user_id = user.id
+}
+
+const chooseAssignUser = (id: number | null) => {
+  if (id === null) return clearUserSelection()
+  const user = userSearchResults.value.find(item => item.id === id)
+  if (user) selectUser(user)
 }
 
 const clearUserSelection = () => {
@@ -1361,7 +931,6 @@ const clearUserSelection = () => {
   selectedUser.value = null
   userSearchKeyword.value = ''
   userSearchResults.value = []
-  showUserDropdown.value = false
   assignForm.user_id = null
 }
 
@@ -1398,6 +967,7 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
 }
 
 const closeAssignModal = () => {
+  if (submitting.value) return
   showAssignModal.value = false
   assignForm.user_id = null
   assignForm.group_id = null
@@ -1409,7 +979,7 @@ const closeAssignModal = () => {
 }
 
 const handleAssignSubscription = async () => {
-  if (submitting.value) return
+  if (submitting.value || !assignDaysValid.value) return
   if (batchAssignMode.value ? assignUsers.value.length === 0 : !assignForm.user_id) {
     appStore.showError(t('admin.subscriptions.pleaseSelectUser'))
     return
@@ -1446,6 +1016,7 @@ const handleAssignSubscription = async () => {
       validity_days: assignForm.validity_days
     })
     appStore.showSuccess(t('admin.subscriptions.subscriptionAssigned'))
+    submitting.value = false
     closeAssignModal()
     loadSubscriptions()
   } catch (error: any) {
@@ -1463,12 +1034,13 @@ const handleExtend = (subscription: UserSubscription) => {
 }
 
 const closeExtendModal = () => {
+  if (submitting.value) return
   showExtendModal.value = false
   extendingSubscription.value = null
 }
 
 const handleExtendSubscription = async () => {
-  if (!extendingSubscription.value) return
+  if (submitting.value || !extendingSubscription.value || !extendDaysValid.value || !extendForm.days) return
 
   // 前端验证：调整后的过期时间必须在未来
   if (extendingSubscription.value.expires_at) {
@@ -1486,6 +1058,7 @@ const handleExtendSubscription = async () => {
       days: extendForm.days
     })
     appStore.showSuccess(t('admin.subscriptions.subscriptionAdjusted'))
+    submitting.value = false
     closeExtendModal()
     loadSubscriptions()
   } catch (error: any) {
@@ -1588,22 +1161,21 @@ const isExpiringSoon = (expiresAt: string): boolean => {
   return days !== null && days <= 7
 }
 
-const getProgressWidth = (used: number | null | undefined, limit: number | null): string => {
-  if (!limit || limit === 0) return '0%'
-  const usedValue = used ?? 0
-  const percentage = Math.min((usedValue / limit) * 100, 100)
-  return `${percentage}%`
-}
+const money = (value: number) => '$' + value.toFixed(2)
 
-const getProgressClass = (used: number | null | undefined, limit: number | null): string => {
-  if (!limit || limit === 0) return 'bg-gray-400'
-  const usedValue = used ?? 0
-  const percentage = (usedValue / limit) * 100
-  if (percentage >= 90) return 'bg-red-500'
-  if (percentage >= 70) return 'bg-orange-500'
-  return 'bg-green-500'
+const quotaRows = (subscription: UserSubscription) => {
+  const periods = ['daily', 'weekly', 'monthly'] as const
+  return periods.flatMap(period => {
+    const limit = subscription.group?.[`${period}_limit_usd`]
+    if (!limit || !Number.isFinite(limit) || limit <= 0) return []
+    const used = subscription[`${period}_usage_usd`] ?? 0
+    const windowStart = subscription[`${period}_window_start`]
+    return [{
+      period, limit, used,
+      reset: windowStart ? period === 'daily' ? formatDailyUsageWindow(subscription) : formatResetTime(windowStart, period) : ''
+    }]
+  })
 }
-
 const formatResetDuration = (parts: RemainingDurationParts): string => {
   if (parts.days > 0) {
     return t('admin.subscriptions.resetInDaysHours', { days: parts.days, hours: parts.hours })
@@ -1666,8 +1238,6 @@ const formatResetTime = (windowStart: string | null, period: 'daily' | 'weekly' 
 // Handle click outside to close dropdowns
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  if (!target.closest('[data-assign-user-search]')) showUserDropdown.value = false
-  if (!target.closest('[data-filter-user-search]')) showFilterUserDropdown.value = false
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false
   }
@@ -1682,6 +1252,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  filterUserSearchVersion++
+  userSearchVersion++
+  abortController?.abort()
   document.removeEventListener('click', handleClickOutside)
   if (filterUserSearchTimeout) {
     clearTimeout(filterUserSearchTimeout)
@@ -1693,25 +1266,47 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.subscriptions-unlimited {
-  border-radius: var(--p-radius-control);
-  color: var(--p-color-success);
-  background: var(--p-color-success-soft);
+.subscription-user, .subscription-user-option, .subscription-quota-heading, .subscription-quota-reset, .subscription-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
-
-.usage-row {
-  @apply space-y-1;
+.subscription-user-link { min-width: 0; overflow-wrap: anywhere; color: var(--p-color-text); font-weight: 500; }
+.subscription-user-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.subscription-user-option { flex: 1; justify-content: space-between; }
+.subscription-user-option > span { min-width: 0; overflow-wrap: anywhere; }
+.subscription-user-option small { color: var(--p-color-text-secondary); white-space: nowrap; }
+.subscription-quotas { display: grid; gap: 12px; min-width: 240px; max-width: 380px; }
+.subscription-quota { display: grid; gap: 5px; }
+.subscription-quota-heading { justify-content: space-between; font-size: 12px; color: var(--p-color-text-secondary); }
+.subscription-quota-amount { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--p-color-text); }
+.subscription-quota-amount > span { color: var(--p-color-text-secondary); }
+.subscription-quota-reset { align-items: flex-start; gap: 4px; font-size: 11px; color: var(--p-color-text-secondary); }
+.subscription-quota-reset .p-icon { flex: 0 0 12px; margin-top: 2px; }
+.subscription-row-actions { gap: 2px; }
+.subscription-form { display: grid; gap: 20px; }
+.subscription-field-label { margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--p-color-text); }
+.subscription-hint, .subscription-muted { margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--p-color-text-secondary); }
+.subscription-assignees ul { max-height: 192px; overflow-y: auto; margin-top: 8px; border-block: 1px solid var(--p-color-border-subtle); }
+.subscription-assignees li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.subscription-assignees li + li { border-top: 1px solid var(--p-color-border-subtle); }
+.subscription-assignees li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.subscription-summary { display: grid; gap: 12px; font-size: 13px; }
+.subscription-summary > div { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, 2fr); gap: 16px; }
+.subscription-summary dt { color: var(--p-color-text-secondary); }
+.subscription-summary dd { margin: 0; color: var(--p-color-text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.subscription-guide { display: grid; gap: 24px; }
+.subscription-guide h3 { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.subscription-guide ol { padding-left: 20px; list-style: decimal; font-size: 13px; line-height: 1.8; color: var(--p-color-text-secondary); }
+.subscription-guide-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--p-color-brand); }
+.subscription-column-menu { max-width: calc(100vw - 32px); }
+@media (max-width: 1023px) {
+  .subscription-quotas { min-width: 0; max-width: none; width: 100%; }
+  .subscription-row-actions { justify-content: flex-end; }
 }
-
-.usage-label {
-  @apply w-10 flex-shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400;
-}
-
-.usage-amount {
-  @apply whitespace-nowrap text-xs tabular-nums text-gray-600 dark:text-gray-300;
-}
-
-.reset-info {
-  @apply flex items-center gap-1 pl-12 text-[10px] text-blue-600 dark:text-blue-400;
+@media (max-width: 639px) {
+  .subscription-summary > div { grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr); gap: 12px; }
+  .subscription-column-menu button { min-height: 44px; }
 }
 </style>

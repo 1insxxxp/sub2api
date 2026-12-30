@@ -74,6 +74,23 @@ describe('KeysView toolbar layout', () => {
     expect(keysViewSource).not.toContain("'w-[380px] slide-in-from-top-2'")
   })
 
+  it('keeps the teleported group selector opaque and theme-matched', () => {
+    expect(keysViewSource).toContain("'passion-ui keys-sheet keys-group-dropdown fixed z-[100000020]")
+    expect(keysViewSource).toContain("'keys-group-options min-h-0 space-y-2 overflow-y-auto p-2'")
+    expect(keysViewSource).toContain(
+      ':global(html.workspace-console-theme.passion-ui) .keys-group-dropdown {\n  background-color: var(--p-color-surface-raised);\n}'
+    )
+    expect(keysViewSource).toContain(
+      ':global(html.workspace-console-theme.passion-ui) .keys-group-options {\n  background-color: var(--p-color-surface-muted);\n}'
+    )
+    expect(keysViewSource).toContain(
+      '.keys-group-search {\n  padding: var(--p-space-12);\n  border-bottom: 1px solid var(--p-color-border-subtle);\n  background: var(--p-color-surface-muted);\n}'
+    )
+    expect(keysViewSource).toContain(
+      '.keys-group-search :deep(.p-input) {\n  min-height: max(var(--p-target), var(--p-size-control-default));\n  background: var(--p-color-surface-muted);\n}'
+    )
+  })
+
   it('closes the group selector when the viewport size changes', () => {
     expect(keysViewSource).toContain("window.addEventListener('resize', closeGroupSelector)")
     expect(keysViewSource).toContain("window.removeEventListener('resize', closeGroupSelector)")

@@ -215,7 +215,7 @@ async function review(result: ReviewResult) {
   border: 1px solid var(--p-color-border-subtle);
   background: var(--p-color-surface-muted);
   color: var(--p-color-text-secondary);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
+  box-shadow: none;
 }
 .invoice-processing-alert :deep(.p-icon) { color: var(--p-color-brand); }
 .invoice-bar, .summary, .preview div, .chips { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }

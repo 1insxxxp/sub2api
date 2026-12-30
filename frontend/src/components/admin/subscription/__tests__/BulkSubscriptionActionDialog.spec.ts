@@ -37,9 +37,9 @@ function mountDialog(action: SubscriptionBulkAction = 'extend', subscriptions = 
     props: { show: true, action, subscriptions },
     global: {
       stubs: {
-        BaseDialog: {
-          name: 'BaseDialog',
-          props: ['show', 'title', 'closeOnEscape', 'showCloseButton'],
+        PDialog: {
+          name: 'PDialog',
+          props: ['open', 'title', 'dismissible'],
           emits: ['close'],
           template: '<section><h2>{{ title }}</h2><slot /><footer><slot name="footer" /></footer></section>'
         }
@@ -69,7 +69,7 @@ describe('BulkSubscriptionActionDialog', () => {
     const wrapper = mountDialog()
     expect(wrapper.text()).toContain('user1@example.com')
     expect(wrapper.text()).toContain('Subscription group')
-    await wrapper.get('input[type="number"]').setValue(days)
+    await wrapper.get('#bulk-subscription-days').setValue(days)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(bulkAction).toHaveBeenCalledWith({ subscription_ids: [1, 2], action: 'extend', days }, expect.any(String))
@@ -79,7 +79,7 @@ describe('BulkSubscriptionActionDialog', () => {
 
   it.each([0, 1.5, 36501, -36501, ''])('rejects invalid day value %s', async days => {
     const wrapper = mountDialog()
-    await wrapper.get('input[type="number"]').setValue(days)
+    await wrapper.get('#bulk-subscription-days').setValue(days)
     await wrapper.get('form').trigger('submit')
     expect(wrapper.text()).toContain('admin.subscriptions.bulk.invalidDays')
     expect(bulkAction).not.toHaveBeenCalled()
@@ -124,16 +124,15 @@ describe('BulkSubscriptionActionDialog', () => {
     const wrapper = mountDialog()
     await wrapper.get('form').trigger('submit')
     await wrapper.get('form').trigger('submit')
-    const dialog = wrapper.findComponent({ name: 'BaseDialog' })
+    const dialog = wrapper.findComponent({ name: 'PDialog' })
     dialog.vm.$emit('close')
     expect(bulkAction).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('input[type="number"]').attributes('disabled')).toBeDefined()
-    expect(dialog.props('closeOnEscape')).toBe(false)
-    expect(dialog.props('showCloseButton')).toBe(false)
+    expect(wrapper.get('#bulk-subscription-days').attributes('disabled')).toBeDefined()
+    expect(dialog.props('dismissible')).toBe(false)
     expect(wrapper.emitted('close')).toBeUndefined()
     resolve(successResult)
     await flushPromises()
-    expect(dialog.props('closeOnEscape')).toBe(true)
+    expect(dialog.props('dismissible')).toBe(true)
   })
 
   it('shows partial failures and keeps the original target list after the parent refreshes', async () => {
@@ -160,13 +159,13 @@ describe('BulkSubscriptionActionDialog', () => {
   it('retries an unknown outcome with the original payload and key, even when props change', async () => {
     bulkAction.mockRejectedValueOnce({ status: 0, message: 'Connection lost' })
     const wrapper = mountDialog()
-    await wrapper.get('input[type="number"]').setValue(-7)
+    await wrapper.get('#bulk-subscription-days').setValue(-7)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.text()).toContain('Connection lost')
     expect(wrapper.text()).toContain('admin.subscriptions.bulk.retryHint')
-    expect(wrapper.get('input[type="number"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.findComponent({ name: 'BaseDialog' }).props('closeOnEscape')).toBe(true)
+    expect(wrapper.get('#bulk-subscription-days').attributes('disabled')).toBeDefined()
+    expect(wrapper.findComponent({ name: 'PDialog' }).props('dismissible')).toBe(true)
     await wrapper.setProps({ action: 'revoke', subscriptions: [subscription(3)] })
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -201,8 +200,8 @@ describe('BulkSubscriptionActionDialog', () => {
     const wrapper = mountDialog()
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.get('input[type="number"]').attributes('disabled')).toBeUndefined()
-    await wrapper.get('input[type="number"]').setValue(7)
+    expect(wrapper.get('#bulk-subscription-days').attributes('disabled')).toBeUndefined()
+    await wrapper.get('#bulk-subscription-days').setValue(7)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(bulkAction.mock.calls[1]![0].days).toBe(7)

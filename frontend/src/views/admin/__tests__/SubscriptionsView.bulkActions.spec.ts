@@ -32,7 +32,7 @@ function mountView() {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
         DataTable: { name: 'DataTable', props: ['data', 'selectedKeys'], emits: ['update:selectedKeys', 'sort'], template: '<div />' },
-        BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
+        PDialog: { props: ['open'], template: '<div v-if="open"><slot /><slot name="footer" /></div>' },
         Pagination: true, Select: true, ConfirmDialog: true, Icon: true,
         GroupBadge: true, GroupOptionItem: true, EmptyState: true, Teleport: true, RouterLink: true
       }
@@ -130,7 +130,7 @@ describe('subscription bulk operations', () => {
     await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.assignSubscription')!.trigger('click')
     const form = wrapper.get('#assign-subscription-form')
     await form.get('input[type="checkbox"]').setValue(true)
-    form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
+    form.getComponent({ name: 'PSelect' }).vm.$emit('update:modelValue', 7)
     const search = form.get('[data-assign-user-search] input')
     for (const id of [11, 11, 22]) {
       listUsers.mockResolvedValue({ items: [{ id, email: `user${id}@example.com` }] })
@@ -138,7 +138,7 @@ describe('subscription bulk operations', () => {
       await search.setValue(`user${id}`)
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
-      await form.get('[data-assign-user-search] button').trigger('click')
+      await form.get('[data-assign-user-search] [role="option"]').trigger('click')
     }
     expect(form.get('[data-test="assign-users"]').text()).toContain('user11@example.com')
     expect(form.get('[data-test="assign-users"]').text()).toContain('user22@example.com')
@@ -152,7 +152,7 @@ describe('subscription bulk operations', () => {
     for (const input of form.findAll('input, button')) {
       expect(input.attributes('disabled')).toBeDefined()
     }
-    expect(form.getComponent({ name: 'Select' }).attributes('disabled')).toBeDefined()
+    expect(form.getComponent({ name: 'PSelect' }).props('disabled')).toBe(true)
     resolveAssign({ success_count: 1, failed_count: 1, subscriptions: [], statuses: { 11: 'reused', 22: 'failed' }, errors: ['User 22: conflict'] })
     await flushPromises()
     expect(form.get('[data-test="assign-users"]').text()).not.toContain('user11@example.com')

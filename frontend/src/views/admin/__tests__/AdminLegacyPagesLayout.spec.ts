@@ -97,6 +97,13 @@ describe('admin legacy page layout unification', () => {
     } else if (fileName === 'RedeemView.vue') {
       expect(source.match(/<PDialog\b/g)).toHaveLength(3)
       expect(source).toContain('<PFormField')
+    } else if (fileName === 'SubscriptionsView.vue') {
+      expect(source.match(/<PDialog\b/g)).toHaveLength(3)
+      expect(source.match(/<PCombobox\b/g)).toHaveLength(2)
+      expect(source).toContain('<PProgress')
+      expect(source).toContain('<PNumberInput')
+      expect(source).not.toContain('<BaseDialog')
+      expect(source).not.toContain('<teleport')
     } else {
       expect(source).toMatch(/admin-form-section|admin-list-surface|admin-choice-card/)
     }

@@ -46,6 +46,7 @@ const DataTableStub = {
     <div>
       <div v-for="row in data" :key="row.id">
         <slot name="cell-user" :row="row" />
+        <slot name="cell-usage" :row="row" />
       </div>
     </div>
   `
@@ -102,9 +103,9 @@ describe('admin subscription users', () => {
         DataTable: DataTableStub,
         RouterLink: RouterLinkStub,
         Pagination: true,
-        BaseDialog: {
-          props: ['show'],
-          template: '<div v-if="show"><slot /><slot name="footer" /></div>'
+        PDialog: {
+          props: ['open'],
+          template: '<div v-if="open"><slot /><slot name="footer" /></div>'
         },
         ConfirmDialog: true,
         EmptyState: true,
@@ -138,7 +139,7 @@ describe('admin subscription users', () => {
       const picker = wrapper.get('[data-assign-user-search]')
       expect(picker.text()).toContain('reader@example.com')
       expect(picker.text()).not.toContain('deleted@example.com')
-      await picker.get('button').trigger('click')
+      await picker.get('[role="option"]').trigger('click')
       expect((search.element as HTMLInputElement).value).toBe('reader@example.com')
     } finally {
       wrapper.unmount()
@@ -155,13 +156,13 @@ describe('admin subscription users', () => {
         .find((button) => button.text() === 'admin.subscriptions.assignSubscription')!
         .trigger('click')
       const form = wrapper.get('#assign-subscription-form')
-      form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 3)
+      form.getComponent({ name: 'PSelect' }).vm.$emit('update:modelValue', 3)
       const search = wrapper.get('[data-assign-user-search] input')
       await search.trigger('focus')
       await search.setValue('reader')
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
-      await wrapper.get('[data-assign-user-search] button').trigger('click')
+      await wrapper.get('[data-assign-user-search] [role="option"]').trigger('click')
 
       await search.setValue(keyword)
       await form.trigger('submit')
@@ -176,7 +177,7 @@ describe('admin subscription users', () => {
       await search.setValue('another')
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
-      await wrapper.get('[data-assign-user-search] button').trigger('click')
+      await wrapper.get('[data-assign-user-search] [role="option"]').trigger('click')
       await form.trigger('submit')
       await flushPromises()
 
@@ -205,13 +206,60 @@ describe('admin subscription users', () => {
       expect(listUsers).not.toHaveBeenCalled()
       const picker = wrapper.get('[data-filter-user-search]')
       expect(picker.text()).toContain('deleted@example.com')
-      await picker.get('button').trigger('click')
+      await picker.get('[role="option"]').trigger('click')
       expect(listSubscriptions).toHaveBeenLastCalledWith(
         1, expect.any(Number), expect.objectContaining({ user_id: 14 }), expect.any(Object)
       )
     } finally {
       wrapper.unmount()
       vi.useRealTimers()
+    }
+  })
+
+  it('ignores stale assignment search results after the query changes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = mountView()
+    try {
+      await flushPromises()
+      await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.assignSubscription')!.trigger('click')
+      let resolveOld!: (value: unknown) => void
+      listUsers.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+      const search = wrapper.get('[data-assign-user-search] input')
+      await search.setValue('old')
+      await vi.advanceTimersByTimeAsync(300)
+      listUsers.mockResolvedValueOnce({ items: [{ id: 84, email: 'new@example.com' }] })
+      await search.setValue('new')
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+      resolveOld({ items: [{ id: 42, email: 'old@example.com' }] })
+      await flushPromises()
+      const options = wrapper.get('[data-assign-user-search] [role="listbox"]')
+      expect(options.text()).toContain('new@example.com')
+      expect(options.text()).not.toContain('old@example.com')
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('exposes daily, weekly and monthly quota values through semantic progress controls', async () => {
+    const result = await listSubscriptions()
+    result.items[0] = {
+      ...result.items[0],
+      group: { daily_limit_usd: 10, weekly_limit_usd: 50, monthly_limit_usd: 200 },
+      daily_usage_usd: 12, weekly_usage_usd: 40, monthly_usage_usd: 60
+    }
+    listSubscriptions.mockResolvedValue(result)
+    const wrapper = mountView()
+    try {
+      await flushPromises()
+      const progress = wrapper.findAll('progress')
+      expect(progress).toHaveLength(3)
+      expect(progress.map(item => item.attributes('aria-valuetext'))).toEqual(['$12.00 / $10.00', '$40.00 / $50.00', '$60.00 / $200.00'])
+      expect(progress.map(item => item.attributes('data-tone'))).toEqual(['danger', 'warning', 'brand'])
+      expect(progress[0]!.attributes('value')).toBe('10')
+    } finally {
+      wrapper.unmount()
     }
   })
 

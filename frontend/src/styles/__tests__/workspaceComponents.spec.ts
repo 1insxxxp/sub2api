@@ -175,6 +175,7 @@ describe('workspace component adapters', () => {
     expect(source).toContain("html.workspace-console-theme.passion-ui .passion-admin-shell .app-shell-content")
     expect(source).toContain("[class~='rounded-xl'][class*='border']")
     expect(source).toContain("[class~='bg-white/80']")
+    expect(source).toContain('background: var(--p-color-surface);\n  box-shadow: var(--p-color-shadow-dialog);')
   })
 
   it('adapts neutral legacy panels inside pages and teleported dialogs', () => {
