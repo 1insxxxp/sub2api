@@ -1,23 +1,31 @@
-/* Absolute stops keep the same vertical color profile across surfaces of different heights. */
 @media screen and (forced-colors: none) {
-  html.workspace-console-theme.passion-ui[data-theme='light'] :is(.app-shell-main, .sidebar),
+  html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-main,
   .passion-ui[data-theme='light']:is(
-    .public-home, .auth-shell, .status-guest:where(:not(.status-capture-mode)),
+    .status-guest:where(:not(.status-capture-mode)),
     .plaza-public, .key-usage-page, .legal-page, .setup-page
   ) {
-    --sky-top: color-mix(in srgb, var(--p-public-sky-zenith) 34%, var(--p-color-surface));
-    --sky-depth: 420px;
-    background-image: linear-gradient(180deg, var(--sky-top), var(--p-color-surface) var(--sky-depth));
+    --sky-depth: 400px;
+    background-image: linear-gradient(180deg, var(--p-public-sky-zenith) var(--p-size-header),
+      var(--p-public-sky-horizon) var(--sky-depth));
   }
 
-  /* The sticky bar paints the same opaque slice even when a table scrolls under it. */
+  /* Keep the sticky header opaque, with the strongest tint at the navigation edge. */
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-shell {
-    background: inherit;
+    background-image: linear-gradient(110deg, var(--p-public-sky-header), var(--p-public-sky-rail) 28%,
+      var(--p-public-sky-footer) 52%, var(--p-color-surface) 86%);
+  }
+
+  html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar {
+    background-image: linear-gradient(180deg, var(--p-public-sky-rail), var(--p-color-surface) 230px);
+  }
+
+  html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar-footer-shell {
+    background-image: linear-gradient(180deg, var(--p-public-sky-footer), var(--p-color-surface));
   }
 
   .passion-ui[data-theme='light']:is(.public-home, .auth-shell) {
-    --sky-top: color-mix(in srgb, var(--p-public-sky-zenith) 48%, var(--p-color-surface));
-    --sky-depth: 92svh;
+    background-image: linear-gradient(180deg, var(--p-public-sky-header), var(--p-public-sky-zenith) 24svh,
+      var(--p-color-surface) 92svh);
   }
 
   .passion-ui.public-home[data-theme='light'] > header:not(.scrolled, .expanded) {
@@ -25,7 +33,6 @@
   }
 
   /* Only page wrappers let the gradient through. Tables, sticky bars and overlays own their surfaces. */
-  html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar-footer-shell,
   html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell .app-shell-content,
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content > .passion-ui:not(.card, .p-record),
   .passion-ui.status-guest[data-theme='light'] > .status-content.public-data {
@@ -33,7 +40,7 @@
   }
 
   @media (max-width: 767px) {
-    html.workspace-console-theme.passion-ui[data-theme='light'] :is(.app-shell-main, .sidebar) {
+    html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-main {
       --sky-depth: 320px;
     }
   }

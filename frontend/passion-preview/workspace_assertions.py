@@ -8,28 +8,38 @@ _LIGHT = json.loads((Path(__file__).resolve().parents[1] / 'src/components/passi
 
 
 def assert_day_sky(root, mode):
-    """Light canvases use one vertical gradient, with no cloud images or extra layers."""
+    """Light pages use a single quiet gradient, without decorative image layers."""
     image = root.evaluate('el => getComputedStyle(el).backgroundImage')
     if mode == 'light':
         assert image.startswith('linear-gradient(') and image.count('gradient(') == 1 and 'url(' not in image, image
+        assert 'rgb(237, 242, 251)' in image, image
     else:
         assert image == 'none', image
     return image
 
 
 def assert_workspace_sky(page, mode):
-    """The rail, sticky header and main area share the same light gradient."""
+    """The canvas, header and rail have distinct surfaces, also in the mobile drawer."""
     sidebar = page.locator('#app-sidebar')
+    header = page.locator('.app-header-shell')
     main_image = assert_day_sky(page.locator('.app-shell-main'), mode)
-    for region in (sidebar, page.locator('.app-header-shell')):
-        assert assert_day_sky(region, mode) == main_image
-        if mode == 'dark':
+    if mode == 'dark':
+        for region in (sidebar, header):
+            assert region.evaluate('el => getComputedStyle(el).backgroundImage') == 'none'
             assert region.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(0, 0, 0)'
-    if mode == 'light':
-        assert sidebar.locator('.sidebar-footer-shell').evaluate('''el => {
-            const style = getComputedStyle(el)
-            return style.backgroundImage === 'none' && style.backgroundColor === 'rgba(0, 0, 0, 0)'
-        }'''), 'The account area must not repaint the gradient'
+        return
+
+    assert 'rgb(248, 250, 252)' in main_image, main_image
+    for region, start in (
+        (header, '110deg, rgb(230, 238, 253)'),
+        (sidebar, 'rgb(246, 250, 255)'),
+        (sidebar.locator('.sidebar-footer-shell'), 'rgb(243, 248, 255)'),
+    ):
+        image = region.evaluate('el => getComputedStyle(el).backgroundImage')
+        assert image.startswith(f'linear-gradient({start}') and 'url(' not in image, image
+        assert 'rgb(255, 255, 255)' in image, image
+    if sidebar.evaluate('el => el.inert'):
+        assert sidebar.evaluate('el => getComputedStyle(el).boxShadow') == 'none'
 
 
 def light_color(token):

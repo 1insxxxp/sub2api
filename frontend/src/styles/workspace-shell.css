@@ -625,7 +625,8 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
     min-height: var(--p-size-touch-target);
   }
   html.workspace-console-theme.passion-ui .sidebar-link { min-height: var(--p-size-touch-target); }
-  html.workspace-console-theme.passion-ui .sidebar { width: min(288px, calc(100vw - 32px)); box-shadow: var(--p-color-shadow-popover); }
+  html.workspace-console-theme.passion-ui .sidebar { width: min(288px, calc(100vw - 32px)); }
+  html.workspace-console-theme.passion-ui .sidebar[aria-modal='true'] { box-shadow: var(--p-color-shadow-popover); }
   html.workspace-console-theme.passion-ui .sidebar.w-16 { width: min(288px, calc(100vw - 32px)); }
   html.workspace-console-theme.passion-ui .sidebar-header { padding-inline: var(--p-space-16); }
   html.workspace-console-theme.passion-ui .sidebar-nav { padding: var(--p-space-12); }
