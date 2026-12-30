@@ -292,7 +292,35 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
   .user-usage-workspace .usage-log-filters .usage-filter-primary { grid-column: 1 / -1; }
   .user-usage-workspace .usage-results-count { display: none; }
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-header { align-items: stretch; gap: var(--p-space-8); }
-  .user-usage-workspace .usage-record-filter-panel .p-filter-panel-actions { margin-inline-start: auto; gap: var(--p-space-4); }
+  .user-usage-workspace .usage-record-filter-panel .p-filter-panel-actions { margin-inline-start: auto; gap: 0; }
+  .user-usage-workspace .usage-record-filter-panel .p-filter-panel-toggle { border-color: var(--p-color-border-subtle); }
+  .user-usage-workspace :is(.usage-chart-toggle, .usage-records-section .p-icon-button, .usage-export) .p-icon {
+    --p-icon: var(--p-size-icon-small);
+  }
+  .user-usage-workspace .usage-records-section :is(.p-icon-button, .usage-export) {
+    min-width: var(--p-size-touch-target);
+    min-height: var(--p-size-touch-target);
+    border-width: 0;
+    background: transparent;
+  }
+  .user-usage-workspace .usage-records-section :is(.p-icon-button, .usage-export):enabled {
+    color: var(--p-color-text-secondary);
+  }
+  .user-usage-workspace .usage-records-section :is(.p-icon-button, .usage-export):enabled:is(:focus-visible, :active, [aria-expanded='true']) {
+    color: var(--p-color-text);
+    background: var(--p-color-active);
+  }
+  @media (hover: hover) {
+    .user-usage-workspace .usage-records-section :is(.p-icon-button, .usage-export):enabled:hover {
+      color: var(--p-color-text);
+      background: var(--p-color-hover);
+    }
+  }
+  /* Let the hit area use the card's existing gutters without shrinking it. */
+  .user-usage-workspace .admin-record-value .usage-detail-trigger {
+    margin-block: calc(-1 * var(--p-space-4));
+    margin-inline-start: calc(-1 * var(--p-space-6));
+  }
   .passion-ui.user-usage-workspace .usage-record-tabs-segmented {
     display: flex;
     width: 100%;
