@@ -100,7 +100,7 @@ tablist/tab/tabpanel 成对关联，roving tabindex。默认 horizontal 用左�
 <a id="psegmentedcontrol"></a>
 ## PSegmentedControl
 
-用户工作区的短分区导航可显式使用 `p-mobile-section-nav`。768px 以下由 `PSegmentedControl` 的原生单选项或设置页的锚点占满一行，按标签所需宽度均分余量，最小触控目标 44px，文字 14/20、500。选中项用 2px 正文色下划线，底部为细分隔线，不使用滚动容器、负外边距或选中底色。该样式仅用于能完整排下的短标签；普通筛选维持下方默认规则。
+用户工作区的短分区导航可显式使用 `p-mobile-section-nav`。768px 以下由 `PSegmentedControl` 的原生单选项或设置页的锚点占满一行，各项等宽，长文本可换行，最小触控目标 44px，文字 13/20、500。选中项用 2px 正文色下划线，底部为细分隔线，不使用滚动容器、负外边距或选中底色。该样式仅用于能完整排下的短标签；普通筛选维持下方默认规则。
 
 少量互斥模式，如时段或视图，不承担多级导航。
 
@@ -117,7 +117,7 @@ type Methods = FocusMethods
 
 组圆角 6，内边距 2，单项高 32/36/40，触控44。底色 surfaceMuted，选中 surface raised，无阴影滑块或滑动动画。工作区模式切换使用中性正文色；公开页等其他上下文保留其既有品牌语义。工作区页面内的同类分段页签使用同一中性字色和表面层级，选中项不使用品牌蓝底、蓝色文字或加粗字重。
 
-手机浅色工作区采用 32px 白底细框、4px 内边距和 22px 中性浅灰选中底，标签 14px/20px、字重 500。触控高度至少 44px，上下预留 6px；长标签换行时整组等高增长。互斥值使用 PSegmentedControl；已有按钮组可通过 p-segment-buttons 复用外观，按钮保留 aria-pressed，文字用 span 承载选中底。
+手机工作区采用 32px 细框、4px 内边距和 22px 中性选中底，浅色用 surface、深色用 surfaceMuted，标签 13px/20px、字重 500。触控高度至少 44px，上下预留 6px；长标签换行时整组等高增长。互斥值使用 PSegmentedControl；已有按钮组可通过 p-segment-buttons 复用外观，按钮保留 aria-pressed，文字用 span 承载选中底。
 
 | 状态 | 规则 |
 | --- | --- |
@@ -289,7 +289,7 @@ type Methods = Record<string, never>
 
 桌面左范围/总数、右翻页和页容量，最小高44。手机上下页图标与“第N页”常显，其余按宽度换行，不压成微小数字。
 
-已知总数的列表可传入本地化的 `mobileSummary` 启用紧凑手机布局。小于 768px 时，左侧显示总条数，右侧为无框容量选择与前后翻页，当前页 / 总页数为只读文本。容器不超过 310px 时收起容量前缀，保留无障碍名称、范围播报和 44px 触控区。兼容入口 `Pagination` 用 `passion compact-mobile` 选择该模式。
+已知总数的列表可传入本地化的 `mobileSummary` 启用紧凑手机布局。小于 768px 时，左侧显示总条数，右侧为无框容量选择与前后翻页，当前页 / 总页数为只读文本。容器不超过 310px 时收起容量前缀，保留无障碍名称、范围播报和 44px 触控区。兼容入口 `Pagination` 在 `passion` 模式下默认启用，可用 `:compact-mobile="false"` 关闭。跳页和仅有总数下界的列表保留原行为。
 
 | 状态 | 规则 |
 | --- | --- |

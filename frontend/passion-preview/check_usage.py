@@ -134,10 +134,10 @@ def check(browser, args, width, theme):
         tabs = records.get_by_test_id('usage-record-tabs')
         tab_buttons = tabs.get_by_role('button')
         mobile_light = width < 768 and theme == 'light'
-        tab_styles = tabs.evaluate('''(el, mobileLight) => {
+        tab_styles = tabs.evaluate('''(el, mobile) => {
           const rootStyle = getComputedStyle(el.closest('.user-usage-workspace'));
           const groupStyle = getComputedStyle(el);
-          const target = mobileLight ? ' > span' : '';
+          const target = mobile ? ' > span' : '';
           const active = getComputedStyle(el.querySelector('.tab-active' + target));
           const inactive = getComputedStyle(el.querySelector('.tab:not(.tab-active)' + target));
           return {
@@ -145,19 +145,36 @@ def check(browser, args, width, theme):
             groupBorder: groupStyle.borderTopColor,
             activeBackground: active.backgroundColor,
             activeColor: active.color,
-            activeBorder: mobileLight ? active.borderTopWidth : active.borderTopColor,
+            activeBorder: mobile ? active.borderTopWidth : active.borderTopColor,
             inactiveBackground: inactive.backgroundColor,
             inactiveColor: inactive.color,
             activeWeight: active.fontWeight,
             activeFamily: active.fontFamily,
             pageFamily: rootStyle.fontFamily,
           };
-        }''', mobile_light)
+        }''', width < 768)
         expected_group = 'rgb(245, 245, 245)' if theme == 'light' else 'rgb(21, 21, 21)'
         expected_border = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
         expected_active = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
         expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
         expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
+        if width < 768:
+            expect(tabs).to_have_css('height', '32px')
+            expect(root.locator('.usage-range-bar .p-range')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
+            for element in (root.locator('.date-picker-trigger'), root.locator('.usage-chart-toggle'),
+                            records.locator('.p-filter-panel-toggle').first):
+                expect(element).to_have_css('background-clip', 'content-box')
+                expect(element).to_have_css('border-top-width', '0px')
+            expect(tabs.locator('.tab-active')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
+            expect(tabs.locator('.tab-active > span')).to_have_css('height', '22px')
+            expect(tabs.locator('.tab-active > span')).to_have_css('font-size', '13px')
+            if width < 360:
+                assert root.locator('.usage-chart-toggle').evaluate('''el => {
+                    const style = getComputedStyle(el);
+                    const face = getComputedStyle(el, '::before');
+                    return el.offsetWidth === 44 && face.width === face.height &&
+                      parseFloat(style.paddingLeft) >= parseFloat(face.left);
+                }'''), ('compact icon surface', width, theme)
         if mobile_light:
             expected_group = 'rgb(255, 255, 255)'
             expected_active = 'rgb(242, 242, 242)'
@@ -166,15 +183,11 @@ def check(browser, args, width, theme):
             expect(page.locator('.app-header-shell')).to_have_css('background-color', expected_group)
             expect(page.locator('.app-header-shell')).to_have_css('height', '56px')
             expect(records).to_have_css('background-color', expected_group)
-            expect(tabs).to_have_css('height', '32px')
-            expect(tabs.locator('.tab-active')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
-            expect(tabs.locator('.tab-active > span')).to_have_css('height', '22px')
-            expect(tabs.locator('.tab-active > span')).to_have_css('font-size', '14px')
             expect(root.locator('.date-picker-trigger')).to_have_css('border-color', 'rgb(232, 232, 232)')
             expect(root.locator('.usage-chart-toggle')).to_have_css('background-color', expected_text)
             assert root.locator('.usage-range-bar button').evaluate_all('''buttons => buttons.every(button => {
               const r = button.getBoundingClientRect();
-              return [r.top - 2, r.bottom + 2].every(y =>
+              return r.height >= 44 && [r.top + 1, r.bottom - 1].every(y =>
                 document.elementFromPoint(r.left + r.width / 2, y)?.closest('button') === button);
             })'''), ('Toolbar touch area', width)
         assert tab_styles == {
@@ -182,7 +195,7 @@ def check(browser, args, width, theme):
             'groupBorder': expected_border,
             'activeBackground': expected_active,
             'activeColor': expected_text,
-            'activeBorder': '0px' if mobile_light else expected_border,
+            'activeBorder': '0px' if width < 768 else expected_border,
             'inactiveBackground': 'rgba(0, 0, 0, 0)',
             'inactiveColor': expected_secondary,
             'activeWeight': '500',
@@ -245,6 +258,8 @@ def check(browser, args, width, theme):
             snapshot('filters-collapsed')
             filters.click()
         expect(filter_content).to_be_visible()
+        if width < 768:
+            expect(filters).to_have_css('background-clip', 'content-box')
         selects = records.locator('.usage-filter-grid [role="combobox"]')
         if width < 1024:
             rows = records.locator('.usage-log-filters > div').evaluate_all('''fields => {
@@ -268,7 +283,7 @@ def check(browser, args, width, theme):
         expect(focus_wrapper).to_have_css('border-color', expected_focus)
         focus_style = focus_wrapper.evaluate('''el => ({
           borderColor: getComputedStyle(el).borderColor,
-          boxShadow: getComputedStyle(el).boxShadow,
+          boxShadow: getComputedStyle(el, innerWidth < 768 ? '::before' : null).boxShadow,
         })''')
         expected_shadow_color = 'rgba(0, 0, 0, 0.48)' if theme == 'light' else 'rgba(255, 255, 255, 0.7)'
         assert focus_style['borderColor'] == expected_focus, (theme, focus_style)

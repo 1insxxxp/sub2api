@@ -100,9 +100,10 @@ async function review(result: ReviewResult) {
       <PSegmentedControl v-if="mode === 'review'" v-model="filter" :label="t('nav.invoiceReview')"
         :options="['pending', 'issued', 'rejected'].map(value => ({ value, label: t(`billing.${value}`) }))" />
       <template v-else-if="mode === 'apply'">
-        <span>{{ t('billing.selected', { count: chosen.length }) }} <strong v-if="chosen.length">{{ money(quote.baseAmount, quote.currency) }} {{ quote.currency }}</strong></span>
+        <span class="invoice-selection">{{ t('billing.selected', { count: chosen.length }) }} <strong v-if="chosen.length">{{ money(quote.baseAmount, quote.currency) }} {{ quote.currency }}</strong></span>
         <PButton variant="primary" :disabled="!chosen.length || loading" @click="error = ''; open = true">{{ t('billing.apply') }}</PButton>
       </template>
+      <span v-else class="invoice-count" role="status">{{ loading || failed ? '' : t('pagination.totalCount', { total: records.length }) }}</span>
       <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="load" />
     </div>
     <PSkeleton v-if="loading" :lines="4" height="44px" />
@@ -219,7 +220,11 @@ async function review(result: ReviewResult) {
 }
 .invoice-processing-alert :deep(.p-icon) { color: var(--p-color-brand); }
 .invoice-bar, .summary, .preview div, .chips { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.invoice-bar > :first-child { margin-right: auto; max-width: 100%; overflow-x: auto; }
+.invoice-bar > :first-child { margin-inline-end: auto; max-width: 100%; min-width: 0; }
+.invoice-bar > .p-segment { overflow-x: auto; }
+.invoice-count, .invoice-selection { font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.invoice-selection { flex: 1; }
+.invoice-selection strong { color: var(--p-color-text); }
 .chips { justify-content: flex-start; max-height: 112px; overflow-y: auto; }
 code { font-size: 12px; border: 1px solid var(--p-color-border-subtle); padding: 4px 8px; border-radius: 6px; }
 table { width: 100%; text-align: left; }
@@ -236,18 +241,28 @@ tr.chosen, tbody tr:hover { background: var(--p-color-surface-muted); }
 .invoice-records { display: grid; gap: 12px; }
 .invoice-record-identity { display: grid; min-width: 0; gap: 3px; }
 .invoice-record-identity > span { color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
-.invoice-record-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
+.invoice-record-summary { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
 .invoice-record-summary > div { display: grid; min-width: 0; gap: 4px; }
 .invoice-record-summary dt { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
 .invoice-record-summary dd { color: var(--p-color-text); font: var(--p-type-label); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .invoice-record-details { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
 .invoice-record-details p { flex-basis: 100%; color: var(--p-color-text); white-space: pre-wrap; }
 [role=alert] { color: var(--p-color-danger); }
+@media (max-width: 767px) {
+  .invoice-panel, .invoice-records { gap: var(--p-space-8); }
+  .invoice-selection strong { display: block; }
+  .invoice-bar { gap: var(--p-space-4); }
+  .invoice-record :deep(header) { align-items: flex-start; }
+  .invoice-record :deep(.p-record-footer) { border-block-start: 1px solid var(--p-color-border-subtle); padding-block-start: var(--p-space-8); }
+  .invoice-record-details { justify-content: space-between; flex: 1 1 auto; }
+  .invoice-record-summary { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-4); }
+  .invoice-record-summary > div { grid-template-columns: minmax(0, 1fr) fit-content(55%); align-items: baseline; gap: var(--p-space-8); }
+  .invoice-record-summary dd { text-align: end; }
+}
 @media (max-width: 580px) {
   .fields { grid-template-columns: minmax(0,1fr); }
   .invoice-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   td, th { padding: 10px 3px; font-size: 12px; }
   td :deep(.p-check) { min-height: 44px; }
-  .invoice-record-summary { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

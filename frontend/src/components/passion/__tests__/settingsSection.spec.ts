@@ -6,8 +6,13 @@ it('keeps a nested settings heading out of the workspace page title detection', 
   const header = mount(PPageHeader, { props: { title: 'Backup', embedded: true } })
   expect(header.get('h2').text()).toBe('Backup')
   expect(header.attributes('data-page-heading')).toBeUndefined()
+  expect(header.attributes('data-toolbar-heading')).toBeUndefined()
   await header.setProps({ embedded: false })
   expect(header.get('h1').text()).toBe('Backup')
+  expect(header.attributes('data-toolbar-heading')).toBeDefined()
+  expect(header.attributes('data-page-heading')).toBeUndefined()
+  await header.setProps({ description: 'Backup preferences' })
+  expect(header.attributes('data-toolbar-heading')).toBeUndefined()
   expect(header.attributes('data-page-heading')).toBeDefined()
 })
 

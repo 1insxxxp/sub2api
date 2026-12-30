@@ -128,9 +128,10 @@ function resize(size: number | null) {
     padding-inline: var(--p-space-4);
     font: var(--p-type-label);
     border-width: 0;
-    background: transparent;
+    background-color: transparent;
   }
-  .p-pager-compact .p-pager-size :deep(.p-select-trigger:is(:hover, :active, [aria-expanded='true'])) { background: var(--p-color-hover); }
+  .p-pager-compact .p-pager-size :deep(.p-select-trigger:is(:hover, :active, [aria-expanded='true'])) { background-color: var(--p-color-hover); }
+  .p-pager-compact .p-pager-size :deep(.p-select-trigger::before) { border-width: 0; }
   .p-pager-compact .p-pager-steps { gap: 0; margin-inline-start: 0; }
   .p-pager-compact .p-pager-steps :is([data-page], .p-pager-gap) { display: none; }
   .p-pager-compact .p-pager-steps .p-pager-readout {

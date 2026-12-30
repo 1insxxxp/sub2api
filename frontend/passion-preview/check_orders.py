@@ -24,6 +24,7 @@ def check(browser, args, width, theme):
     context = browser.new_context(viewport=dict(width=width, height=850), has_touch=width < 1024,
                                   locale='zh-CN', color_scheme=theme, reduced_motion='reduce', service_workers='block')
     errors, requests, mutations, pages = [], [], [], []
+    invoice_rows = {'/api/v1/invoices': [], '/api/v1/invoices/orders': []}
 
     def respond(route):
         request = route.request
@@ -46,7 +47,9 @@ def check(browser, args, width, theme):
         if request.method == 'POST' and url.path in (BASE + '1/cancel', BASE + '2/refund-request'):
             mutations.append((url.path, request.post_data_json if request.post_data else None))
             return route.fulfill(json=dict(code=0, data={}))
-        if request.method == 'GET' and url.path in ('/api/v1/subscriptions/active', '/api/v1/invoices', '/api/v1/invoices/orders'):
+        if request.method == 'GET' and url.path in invoice_rows:
+            return route.fulfill(json=dict(code=0, data=invoice_rows[url.path]))
+        if request.method == 'GET' and url.path == '/api/v1/subscriptions/active':
             return route.fulfill(json=dict(code=0, data=[]))
         if request.method != 'GET':
             errors.append(f'Unexpected request {request.method} {url.path}')
@@ -73,6 +76,20 @@ def check(browser, args, width, theme):
     expect(root.locator('.order-amount').first).to_contain_text('$2.00')
     if width < 640:
         strip = root.locator('.orders-switch')
+        expect(root).to_have_css('row-gap', '8px')
+        expect(root.locator('.order-results')).to_have_css('border-top-width', '0px')
+        assert root.locator('.p-toolbar .p-controls').evaluate('''row => {
+          const controls = [...row.querySelectorAll('button')];
+          const y = controls[0].getBoundingClientRect().top;
+          return controls.length === 3 && controls.every(el => {
+            const box = el.getBoundingClientRect();
+            const face = getComputedStyle(el, '::before');
+            return box.height >= 44 && box.width >= 44 && Math.abs(box.top - y) <= 1 &&
+              (!el.classList.contains('p-icon-button') || face.width === face.height) &&
+              getComputedStyle(el).backgroundClip === 'content-box' &&
+              parseFloat(face.top) >= 4 && parseFloat(face.bottom) >= 4;
+          });
+        }'''), ('compact toolbar', width, theme)
         assert strip.evaluate('''el => el.clientWidth >= el.parentElement.clientWidth - 1
           && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
           && [...el.children].every(item => item.offsetHeight >= 44 && item.scrollWidth <= item.clientWidth + 1)
@@ -82,6 +99,37 @@ def check(browser, args, width, theme):
                 strip.locator('label').nth(index).click()
             expect(strip.locator('input').nth(index)).to_be_checked()
             expect(root.locator('.invoice-panel .p-empty')).to_be_visible()
+            bar = root.locator('.invoice-bar')
+            refresh = bar.get_by_role('button', name='刷新', exact=True)
+            assert abs(refresh.bounding_box()['x'] + refresh.bounding_box()['width'] -
+                       bar.bounding_box()['x'] - bar.bounding_box()['width']) < 2, (width, index)
+            if args.screenshots:
+                page.screenshot(path=args.screenshots / f'invoice-{index}-{width}-{theme}.png')
+            row = dict(id=123456, currency='CNY', created_at=ROWS[1]['created_at'])
+            if index == 1:
+                row.update(paid_amount=120, credited_amount=600, bonus_amount=0)
+            else:
+                row.update(title='测试电子发票', taxpayer_id='91330100ABCDEFGHJK', status='pending',
+                           recipient_email='accounting-team@example.invalid', order_ids=[123456],
+                           invoice_amount=127.2, fee_amount=7.2, balance_deduction=36)
+            invoice_rows['/api/v1' + endpoint].append(row)
+            refresh.click()
+            if index == 1:
+                root.locator('.invoice-panel tbody label').first.click()
+                expect(bar.locator('.invoice-selection')).to_contain_text('120.00')
+                expect(bar.locator('button').first).to_be_enabled()
+            else:
+                expect(bar.locator('.invoice-count')).to_contain_text('1')
+                amounts = root.locator('.invoice-record-summary dd')
+                expect(amounts).to_have_text(['¥127.20 CNY', '¥7.20 CNY', '$36.00'])
+                assert amounts.evaluate_all('''nodes => nodes.every(el => {
+                  const box = el.getBoundingClientRect();
+                  return Math.abs(box.right - nodes[0].getBoundingClientRect().right) < 1 &&
+                    box.left >= el.previousElementSibling.getBoundingClientRect().right;
+                })'''), ('invoice alignment', width, theme)
+            assert root.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (width, index, theme)
+            if args.screenshots:
+                page.screenshot(path=args.screenshots / f'invoice-{index}-filled-{width}-{theme}.png')
         strip.locator('label').first.click()
         expect(root.locator('.order-amount')).to_have_count(4)
     expect(root.locator('.order-amount').first).to_contain_text('2%')
@@ -120,6 +168,10 @@ def check(browser, args, width, theme):
     forward = pager.locator('.p-pager-steps button').last
     if width < 768:
         assert forward.bounding_box()['height'] >= 44
+        expect(pager.locator('.p-pager-readout')).to_be_visible()
+        expect(pager.locator('.p-pager-summary')).to_be_visible()
+        if args.screenshots:
+            pager.screenshot(path=args.screenshots / f'pager-{width}-{theme}.png')
         forward.tap()
     else:
         forward.press('Enter')

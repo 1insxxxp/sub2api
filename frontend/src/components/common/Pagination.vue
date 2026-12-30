@@ -175,6 +175,7 @@ interface Emits {
 
 const props = withDefaults(defineProps<Props>(), {
   totalIsLowerBound: false,
+  compactMobile: true,
   pageSizeOptions: () => getConfiguredTablePageSizeOptions(),
   showPageSizeSelector: true,
   showJump: false

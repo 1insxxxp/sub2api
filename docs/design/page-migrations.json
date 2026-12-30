@@ -2554,6 +2554,7 @@
       ],
       "regions": [
         "订单筛选、实付与到账金额、手机记录",
+        "手机分区导航及右对齐刷新、紧凑分页、开票选择和记录金额对齐",
         "多选充值订单合并申请普通发票，填写抬头和纳税人识别号并预览余额扣款",
         "管理员审核开票申请、更新发票状态与备注",
         "状态标记、重试、取消与退款确认"
@@ -3122,6 +3123,7 @@
       ],
       "regions": [
         "余额、实际及标准消费、请求与 Token 读数",
+        "窄屏双列指标与行分隔，今日和累计 Token 明细逐行对齐，图表工具按容器换行",
         "平台用量与三档配额",
         "趋势、全量模型明细、日历、最近记录与快捷入口"
       ],
@@ -5313,6 +5315,7 @@
       ],
       "regions": [
         "账户侧栏所列页面统一加载 Passion 用户工作区表面、颜色和间距规则",
+        "浅深主题共用手机控件尺寸、44px 触控高度、分段选择、记录卡和紧凑分页",
         "桌面与 H5 共用控件、记录、统计卡片、菜单及减少动态效果约定",
         "管理员与账户路由共用导航网格、顶栏、页面标题分隔线、内容边距和滚动条"
       ],
@@ -5332,6 +5335,9 @@
         "frontend/src/views/user/__tests__/ProfileView.spec.ts",
         "frontend/src/components/layout/__tests__/workspaceShell.spec.ts",
         "frontend/passion-preview/check_admin.py",
+        "frontend/passion-preview/check_dashboard.py",
+        "frontend/passion-preview/check_admin_dashboard.py",
+        "frontend/passion-preview/check_keys.py",
         "frontend/passion-preview/check_usage.py",
         "frontend/passion-preview/check_plaza.py",
         "frontend/passion-preview/check_purchase.py",

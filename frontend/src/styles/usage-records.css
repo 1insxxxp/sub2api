@@ -19,7 +19,7 @@
 .user-usage-workspace .usage-analytics-empty .p-empty { padding: 0; color: var(--p-color-text-secondary); }
 .user-usage-workspace .usage-analytics-empty .p-empty > .p-icon { --p-icon: 20px; }
 .user-usage-workspace .passion-usage-stats { padding-block: 20px 16px; }
-.user-usage-workspace .usage-chart-toggle[aria-expanded='true'] { background: var(--p-color-active); }
+.user-usage-workspace .usage-chart-toggle[aria-expanded='true'] { background-color: var(--p-color-active); }
 .user-usage-workspace .usage-distribution .usage-chart-ring {
   position: relative;
   width: 132px;
@@ -320,19 +320,19 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
     min-width: var(--p-size-touch-target);
     min-height: var(--p-size-touch-target);
     border-width: 0;
-    background: transparent;
+    background-color: transparent;
   }
   .user-usage-workspace .usage-records-section :is(.p-icon-button, .usage-export):enabled {
     color: var(--p-color-text-secondary);
   }
   .user-usage-workspace .usage-records-section :is(.p-icon-button, .usage-export):enabled:is(:focus-visible, :active, [aria-expanded='true']) {
     color: var(--p-color-text);
-    background: var(--p-color-active);
+    background-color: var(--p-color-active);
   }
   @media (hover: hover) {
     .user-usage-workspace .usage-records-section :is(.p-icon-button, .usage-export):enabled:hover {
       color: var(--p-color-text);
-      background: var(--p-color-hover);
+      background-color: var(--p-color-hover);
     }
   }
   /* Let the hit area use the card's existing gutters without shrinking it. */
@@ -373,7 +373,12 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
     padding-block: var(--p-space-12);
   }
   .user-usage-workspace .workspace-stats .passion-usage-stats .p-stat dd:first-of-type { font-size: 1.125rem; }
-  .user-usage-workspace .usage-export { width: var(--p-size-touch-target); padding-inline: 0; }
+  .user-usage-workspace .usage-export {
+    --p-mobile-inline-inset: var(--p-mobile-inset);
+    width: var(--p-size-touch-target);
+    padding-inline: var(--p-space-8);
+  }
+  .user-usage-workspace .usage-records-section .usage-export::before { border: 0; }
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-toggle { gap: 4px; padding-inline: 8px; }
   .user-usage-workspace .usage-column-menu { width: min(240px, calc(100vw - 88px)); }
   .user-usage-workspace .usage-results-panel { gap: 8px; }
@@ -383,10 +388,11 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-toggle > .p-icon:first-child { display: none; }
   .user-usage-workspace .usage-range-bar > :first-child { flex: 1 1 0; }
   .user-usage-workspace .usage-chart-toggle {
+    --p-mobile-inline-inset: var(--p-mobile-inset);
     flex: 0 0 var(--p-size-touch-target);
     width: var(--p-size-touch-target);
     justify-content: center;
-    padding-inline: 0;
+    padding-inline: var(--p-space-8);
   }
   .user-usage-workspace .usage-chart-toggle-label,
   .user-usage-workspace .usage-chart-toggle-chevron { display: none; }
@@ -400,22 +406,18 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
   }
   .user-usage-workspace[data-theme='light'] .usage-range-bar .p-range { flex: 1 1 0; }
   html.workspace-console-theme .passion-workspace-shell .user-usage-workspace[data-theme='light'] .usage-range-bar :is(.p-range > button, .usage-chart-toggle) {
-    min-height: 38px;
-    font-size: 14px;
-  }
-  .user-usage-workspace[data-theme='light'] .usage-range-bar :is(.p-range > button, .usage-chart-toggle)::after {
-    content: '';
-    position: absolute;
-    inset: -4px 0;
+    min-height: var(--p-size-touch-target);
+    font: var(--p-type-label);
   }
   .user-usage-workspace[data-theme='light'] .usage-chart-toggle {
     flex: none;
     justify-content: center;
-    background: var(--p-color-primary);
+    background-color: var(--p-color-primary);
     color: var(--p-color-on-primary);
   }
+  .user-usage-workspace[data-theme='light'] .usage-chart-toggle::before { border: 0; }
   .user-usage-workspace[data-theme='light'] .usage-chart-toggle:is(:active, [aria-expanded='true']) {
-    background: var(--p-color-primary-hover);
+    background-color: var(--p-color-primary-hover);
   }
   .user-usage-workspace[data-theme='light'] .usage-chart-toggle .p-icon { color: inherit; }
   .user-usage-workspace[data-theme='light'] .workspace-stats .passion-usage-stats {

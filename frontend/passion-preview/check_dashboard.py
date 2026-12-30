@@ -97,6 +97,23 @@ def check_page(browser, args, width, mode):
     expect(root).to_have_attribute('data-palette', palette)
     expect(root).to_have_attribute('data-theme', mode)
     assert dashboard.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), f'Overflow {width} {mode}'
+    if width < 768:
+        grids = dashboard.locator('.dashboard-stat-grid')
+        expect(grids).to_have_count(2)
+        assert grids.evaluate_all('''grids => grids.every(grid => {
+          const cells = [...grid.children];
+          const boxes = cells.map(cell => cell.getBoundingClientRect());
+          const values = cells.map(cell => cell.querySelector('.p-stat dd'));
+          return cells.length === 4 && boxes[0].top === boxes[1].top && boxes[2].top === boxes[3].top &&
+            boxes[0].left === boxes[2].left && boxes[1].left === boxes[3].left &&
+            boxes[2].top - boxes[0].bottom >= 12 &&
+            values.every(el => parseFloat(getComputedStyle(el).fontSize) <= 20 && el.scrollWidth <= el.clientWidth + 1);
+        })'''), ('stat grid geometry', width, mode)
+        assert dashboard.locator('.token-details').evaluate_all('''lists => {
+          const rows = lists.map(list => [...list.children].map(el => el.getBoundingClientRect()));
+          return rows.length === 2 && rows.every(items => items.length === 3 && items.every((box, i) =>
+            Math.abs(box.top - rows[0][i].top) < 1 && (!i || box.top >= items[i - 1].bottom)));
+        }'''), ('token rows', width, mode)
     expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     shell_geometry = page.evaluate('''() => {
       const header = document.querySelector('.app-header-shell').getBoundingClientRect();

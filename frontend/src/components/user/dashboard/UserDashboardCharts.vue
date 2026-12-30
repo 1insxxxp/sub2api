@@ -114,8 +114,14 @@ li span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .model-table tbody th { min-width: 100px; max-width: 240px; overflow-wrap: anywhere; white-space: normal; background: transparent; color: var(--p-color-text); }
 @container charts (max-width: 960px) { .chart-grid { grid-template-columns: minmax(0, 1fr); } }
 @container charts (max-width: 479px) {
-  .chart-controls > :first-child { flex: 1 1 calc(100% - 56px); }
-  .chart-controls :deep(.date-picker-trigger), .chart-controls .p-segment { width: 100%; }
+  .chart-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-block-end: var(--p-space-12);
+  }
+  .chart-controls > :first-child, .chart-controls :deep(.date-picker-trigger) { width: 100%; }
+  .chart-controls .p-segment { grid-column: 1 / -1; width: 100%; }
+  .chart-grid { gap: var(--p-space-20); }
   .model-breakdown { grid-template-columns: 88px minmax(0, 1fr); gap: var(--p-space-12); }
   .model-chart { height: 88px; }
 }

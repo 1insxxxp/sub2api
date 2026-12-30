@@ -386,7 +386,6 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :
   .status-content-embedded,
   .mcp-page,
   .batch-workspace,
-  .user-orders,
   .user-usage-workspace,
   .custom-page-layout
 ) {
@@ -401,7 +400,7 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is
   .selection-bar,
   .usage-period-toolbar,
   .status-toolbar-shell,
-  .order-results,
+  .order-results:has(.table-wrapper),
   .mcp-connection,
   .mcp-grants,
   .jobs-table,
@@ -508,7 +507,6 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is
     .status-content-embedded,
     .mcp-page,
     .batch-workspace,
-    .user-orders,
     .user-usage-workspace,
     .custom-page-layout
   ) {

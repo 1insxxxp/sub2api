@@ -9,16 +9,21 @@
         <PStat :label="t('dashboard.todayCost')" :value="'$' + formatCost(stats.today_actual_cost ?? 0)"
           :unit="t('dashboard.actual')" />
         <p>{{ t('dashboard.standard') }} ${{ formatCost(stats.today_cost ?? 0) }}</p>
-        <p>{{ t('common.total') }} <span :title="t('dashboard.actual')">${{ formatCost(stats.total_actual_cost ?? 0) }}</span> / <span :title="t('dashboard.standard')">${{ formatCost(stats.total_cost ?? 0) }}</span></p>
+        <p class="cost-total">
+          {{ t('common.total') }}
+          <span :title="t('dashboard.actual')"><span class="cost-label">{{ t('dashboard.actual') }}</span> ${{ formatCost(stats.total_actual_cost ?? 0) }}</span>
+          <span class="cost-divider"> / </span>
+          <span :title="t('dashboard.standard')"><span class="cost-label">{{ t('dashboard.standard') }}</span> ${{ formatCost(stats.total_cost ?? 0) }}</span>
+        </p>
       </div>
     </div>
     <div class="dashboard-stat-grid secondary">
       <div v-for="period in periods" :key="period">
         <PStat :label="t(period === 'today' ? 'dashboard.todayTokens' : 'dashboard.totalTokens')" :value="formatTokens(stats[`${period}_tokens`] ?? 0)" />
         <div class="token-details">
-          <span>{{ t('dashboard.input') }} {{ formatTokens(stats[`${period}_input_tokens`] ?? 0) }}</span>
-          <span>{{ t('dashboard.output') }} {{ formatTokens(stats[`${period}_output_tokens`] ?? 0) }}</span>
-          <span>{{ t('dashboard.cache') }} {{ formatTokens((stats[`${period}_cache_creation_tokens`] ?? 0) + (stats[`${period}_cache_read_tokens`] ?? 0)) }}</span>
+          <span>{{ t('dashboard.input') }} <span>{{ formatTokens(stats[`${period}_input_tokens`] ?? 0) }}</span></span>
+          <span>{{ t('dashboard.output') }} <span>{{ formatTokens(stats[`${period}_output_tokens`] ?? 0) }}</span></span>
+          <span>{{ t('dashboard.cache') }} <span>{{ formatTokens((stats[`${period}_cache_creation_tokens`] ?? 0) + (stats[`${period}_cache_read_tokens`] ?? 0)) }}</span></span>
         </div>
       </div>
       <PStat :label="t('dashboard.performance')" :value="formatTokens(stats.rpm ?? 0)" unit="RPM" :trend="formatTokens(stats.tpm ?? 0) + ' TPM'" />
@@ -246,6 +251,7 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
 .secondary { padding-top: var(--p-space-16); }
 .secondary :deep(.p-stat dd:first-of-type) { font: var(--p-type-page); }
 .cost-stat :deep(dd:first-of-type) { color: var(--p-color-brand); }
+.cost-label { display: none; }
 .cost-stat p, .token-details, .dashboard-stat-grid :deep(.p-help), summary span, .quota { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 .token-details { display: flex; flex-wrap: wrap; column-gap: var(--p-space-8); }
 summary { padding-block: var(--p-space-12); font: var(--p-type-section); cursor: pointer; }
@@ -261,9 +267,40 @@ dt { color: var(--p-color-text-secondary); }
 .quota progress { display: block; margin-block: var(--p-space-4); }
 .disabled { color: var(--p-color-danger); }
 @container stats (max-width: 767px) {
-  .dashboard-stat-grid, .dashboard-stat-grid.simple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-stat-grid, .dashboard-stat-grid.simple {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--p-space-24);
+  }
+  .dashboard-stat-grid > * { position: relative; }
+  .dashboard-stat-grid > :nth-child(n + 3)::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--p-space-12)) 0 auto;
+    border-block-start: 1px solid var(--p-color-border-subtle);
+  }
   .dashboard-stat-grid > :nth-child(odd) { padding-inline: 0 var(--p-space-12); border-inline-start: 0; }
   .dashboard-stat-grid > :nth-child(even) { padding-inline: var(--p-space-12) 0; }
-  .dashboard-stat-grid :deep(.p-stat dd:first-of-type) { font: var(--p-type-page); }
+  .dashboard-stat-grid.simple > :last-child { grid-column: 1 / -1; padding: 0; }
+  .dashboard-stat-grid :deep(.p-stat dt) { font: var(--p-type-caption); }
+  .dashboard-stat-grid :deep(.p-stat dd:first-of-type) {
+    margin-block: var(--p-space-2);
+    font: var(--p-type-metric);
+    font-size: 1.125rem;
+    line-height: 1.35;
+  }
+  .dashboard-stat-grid :deep(.p-stat small) { font: var(--p-type-caption); }
+  .cost-total > span { display: inline-block; max-width: 100%; }
+  .token-details { display: grid; gap: var(--p-space-2); }
+  .token-details > span { display: flex; justify-content: space-between; gap: var(--p-space-4); }
+  .token-details > span > span { text-align: end; font-variant-numeric: tabular-nums; }
+  summary { font: var(--p-type-label); min-height: var(--p-size-touch-target); }
+  article { padding: var(--p-space-12); }
+  .platform-grid { gap: var(--p-space-8); }
+}
+@container stats (max-width: 420px) {
+  .cost-total { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--p-space-4); }
+  .cost-total > span { grid-column: 2; }
+  .cost-total .cost-divider { display: none; }
+  .cost-label { display: inline; }
 }
 </style>
