@@ -1,9 +1,10 @@
 <script setup lang="ts">
-defineProps<{ title: string; description?: string; embedded?: boolean }>()
+defineProps<{ title: string; description?: string; embedded?: boolean; keepMobileIntro?: boolean }>()
 </script>
 
 <template>
   <header class="p-page-header"
+    :data-mobile-intro="!embedded && description && !$slots.actions && !keepMobileIntro ? '' : undefined"
     :data-page-heading="!embedded && (description || $slots.actions) ? '' : undefined"
     :data-toolbar-heading="!embedded && !description && !$slots.actions ? '' : undefined">
     <div class="p-page-header-copy">

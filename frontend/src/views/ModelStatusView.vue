@@ -5,6 +5,7 @@
       <div
         class="status-heading p-page-header"
         :class="{ 'sr-only': captureMode }"
+        :data-mobile-intro="authStore.isAuthenticated && !standalone && !captureMode ? '' : undefined"
         :data-page-heading="authStore.isAuthenticated && !captureMode ? '' : undefined"
       >
         <h1 class="p-page-title">{{ t('modelStatus.title') }}</h1>

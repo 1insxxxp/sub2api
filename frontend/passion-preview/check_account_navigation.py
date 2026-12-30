@@ -34,8 +34,8 @@ ROUTES = {
 def exercise_panel(page, sidebar, width, theme, args):
     trigger = sidebar.locator('[data-test="sidebar-account-trigger"]')
     menu = sidebar.locator('#sidebar-account-dialog')
-    opener = menu.locator('[aria-controls="sidebar-items-dialog"]')
-    panel = sidebar.locator('#sidebar-items-dialog')
+    opener = menu.locator('[aria-controls="sidebar-navigation-settings"]')
+    panel = sidebar.locator('#sidebar-navigation-settings')
     rows = panel.locator('li[data-path]')
 
     def order():
@@ -53,9 +53,7 @@ def exercise_panel(page, sidebar, width, theme, args):
         expect(menu).to_be_in_viewport(ratio=0.99)
         before = menu.bounding_box()
         opener.click()
-        # PDrawer places initial focus on the labelled heading so the dialog
-        # has an announced, non-actionable starting point for keyboard users.
-        expect(panel.locator('h2')).to_be_focused()
+        expect(panel.locator('.sidebar-account-subpanel-back')).to_be_focused()
         expect(panel).to_have_role('dialog')
         expect(panel).to_be_in_viewport(ratio=0.99)
         assert panel.evaluate('el => el.scrollWidth <= el.clientWidth && [...el.querySelectorAll("ul")].every(list => list.scrollWidth <= list.clientWidth)')
@@ -64,7 +62,11 @@ def exercise_panel(page, sidebar, width, theme, args):
             assert all(abs(after[k] - before[k]) <= 1 for k in before), (before, after)
             assert panel.bounding_box()['x'] >= before['x'] + before['width'] + 6
         else:
-            expect(menu).to_be_hidden()
+            # The mobile subpanel covers its parent, which stays mounted for focus return.
+            assert panel.evaluate('''el => {
+              const box = el.getBoundingClientRect();
+              return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+            }''')
         assert panel.locator('.item-section').count() > 0
         expect(panel.locator('.item-grip')).to_have_count(0)
 
@@ -217,7 +219,7 @@ def check(browser, args, width, theme):
             }''', f'/{path}')
             page.wait_for_timeout(180)
             link.evaluate('(element) => element.click()')
-        elif touch:
+        elif touch or path == 'redeem':
             page.goto(f'http://127.0.0.1:{args.port}/{path}')
         else:
             section_menu = sidebar.locator('[data-test="section-menu-toggle"][aria-expanded="true"]')
@@ -227,14 +229,20 @@ def check(browser, args, width, theme):
         expect(main.locator(ready).first).to_be_attached(timeout=10000)
         expect(main).not_to_have_attribute('inert', '')
         expect(page.locator('html.workspace-console-theme:not(.admin-console-theme)')).to_have_attribute('data-theme', theme)
-        expect(sidebar.locator('.sidebar-link-active')).to_have_attribute('href', '/' + path)
+        # The legacy redeem route now selects the redeem section of purchase.
+        active_path = 'purchase' if path == 'redeem' else path
+        expect(sidebar.locator('.sidebar-link-active')).to_have_attribute('href', '/' + active_path)
         page.wait_for_function('window.scrollY <= 1', timeout=5000)
         page.evaluate('document.fonts.ready')
+        if width < 640 and path in ('keys', 'model-status', 'dashboard', 'orders', 'settings', 'redeem'):
+            expect(page.locator('.app-header-page-title h1')).to_be_visible()
+            expect(main.locator('h1:visible')).to_have_count(0)
         if path == 'keys':
             expect(main).not_to_contain_text("t('keys.")
             expect(main).not_to_contain_text('keys.status.undefined')
-            expect(main.locator('[data-page-heading]')).to_be_visible()
-            assert main.locator('[data-page-heading]').evaluate('''element => {
+            first_row = main.locator('.keys-toolbar' if width < 640 else '[data-page-heading]')
+            expect(first_row).to_be_visible()
+            assert first_row.evaluate('''element => {
               const content = element.closest('.app-shell-content');
               return element.getBoundingClientRect().top <= content.getBoundingClientRect().top
                 + parseFloat(getComputedStyle(content).paddingTop) + 2;
@@ -246,7 +254,7 @@ def check(browser, args, width, theme):
             expect(today_button).to_be_enabled()
             expect(today_button).to_have_class(re.compile(r'.*is-checked.*'))
             expect(today_button).to_have_attribute('aria-label', re.compile(r'.+'))
-            expect(main.locator('.checkin-selected-reward strong')).to_contain_text('$1.75')
+            expect(today_button.locator('[data-test="checkin-day-reward"]')).to_contain_text('$1.75')
             expect(main.locator('.checkin-stats')).to_contain_text('18')
             support = page.locator('.floating-support .support-toolbar')
             expect(support).to_be_visible()

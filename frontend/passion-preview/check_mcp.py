@@ -82,7 +82,7 @@ def check(browser, args, width, theme):
     page.on('pageerror', lambda error: errors.append(error.stack or str(error)))
     page.goto(f'http://127.0.0.1:{args.port}/settings/mcp')
     root = page.locator('main.user-page-shell .mcp-page')
-    expect(root.locator('[data-page-heading] h1')).to_be_visible()
+    expect(page.locator('.app-header-page-title h1' if width < 640 else 'main [data-page-heading] h1')).to_be_visible()
     expect(root.locator('#mcp-endpoint')).to_have_value(RESOURCE)
     expect(root.locator('[data-grant-id="grant-active"]')).to_contain_text('Desktop assistant')
     expect(root.locator('[data-grant-id="grant-revoked"]')).to_contain_text('Retired integration')

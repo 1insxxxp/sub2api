@@ -46,7 +46,7 @@ def check(browser, args, width, theme):
         if request.method == 'POST' and url.path in (BASE + '1/cancel', BASE + '2/refund-request'):
             mutations.append((url.path, request.post_data_json if request.post_data else None))
             return route.fulfill(json=dict(code=0, data={}))
-        if request.method == 'GET' and url.path == '/api/v1/subscriptions/active':
+        if request.method == 'GET' and url.path in ('/api/v1/subscriptions/active', '/api/v1/invoices', '/api/v1/invoices/orders'):
             return route.fulfill(json=dict(code=0, data=[]))
         if request.method != 'GET':
             errors.append(f'Unexpected request {request.method} {url.path}')
@@ -71,6 +71,19 @@ def check(browser, args, width, theme):
     expect(root.locator('.order-amount').first).to_contain_text('¥76.25')
     expect(root.locator('.order-amount').first).to_contain_text('$12.00')
     expect(root.locator('.order-amount').first).to_contain_text('$2.00')
+    if width < 640:
+        strip = root.locator('.orders-switch')
+        assert strip.evaluate('''el => el.clientWidth >= el.parentElement.clientWidth - 1
+          && el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
+          && [...el.children].every(item => item.offsetHeight >= 44 && item.scrollWidth <= item.clientWidth + 1)
+        '''), width
+        for index, endpoint in [(1, '/invoices/orders'), (2, '/invoices')]:
+            with page.expect_response(lambda response: urlsplit(response.url).path == '/api/v1' + endpoint):
+                strip.locator('label').nth(index).click()
+            expect(strip.locator('input').nth(index)).to_be_checked()
+            expect(root.locator('.invoice-panel .p-empty')).to_be_visible()
+        strip.locator('label').first.click()
+        expect(root.locator('.order-amount')).to_have_count(4)
     expect(root.locator('.order-amount').first).to_contain_text('2%')
     expect(root.locator('.order-card')).to_have_count(4 if width < 1280 else 0)
     expect(page.locator('.floating-support .support-toolbar')).to_be_visible()

@@ -128,6 +128,11 @@ def check(browser, args, width, theme, variant='standard'):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width, theme, 'toolbar caused horizontal overflow')
     expect(root).to_have_attribute('data-theme', theme)
     expect(root).to_have_attribute('data-palette', palette)
+    if width < 640:
+        expect(root.locator('.profile-avatar-frame:visible')).to_have_count(1)
+        assert root.locator('.user-settings-nav').evaluate('''nav =>
+          nav.scrollWidth <= nav.clientWidth + 1 && [...nav.children].every(link => link.offsetHeight >= 44)
+        '''), width
     root.get_by_test_id('profile-avatar-delete').click()
     toast = page.locator('.toast-stack .p-toast').filter(has_text='当前没有可删除的头像')
     expect(toast).to_be_visible()
@@ -178,7 +183,7 @@ def check(browser, args, width, theme, variant='standard'):
     expected_provider = {
         'background': 'rgb(21, 21, 21)' if theme == 'dark' else 'rgb(245, 245, 245)',
         'border': 'rgb(38, 38, 38)' if theme == 'dark' else 'rgb(235, 235, 235)',
-        'color': 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(91, 96, 107)',
+        'color': 'rgb(164, 164, 164)' if theme == 'dark' else ('rgb(76, 76, 76)' if width < 768 else 'rgb(91, 96, 107)'),
         'width': '32px',
         'height': '32px',
     }
@@ -201,6 +206,18 @@ def check(browser, args, width, theme, variant='standard'):
         expect(page).to_have_url(f'http://127.0.0.1:{args.port}/settings{section_hash}')
     page.goto(f'http://127.0.0.1:{args.port}/settings')
     expect(root.locator('.user-settings-layout')).to_be_visible()
+
+    if width < 640:
+        expect(root.get_by_test_id('profile-avatar-save')).to_be_hidden()
+        root.get_by_test_id('profile-avatar-file-input').set_input_files({
+            'name': 'preview.gif', 'mimeType': 'image/gif',
+            'buffer': bytes.fromhex('47494638396101000100800000000000ffffff2c00000000010001000002024401003b'),
+        })
+        expect(root.get_by_test_id('profile-avatar-preview')).to_be_visible()
+        expect(root.get_by_test_id('profile-avatar-save')).to_be_enabled()
+        assert root.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+        page.reload()
+        expect(root.locator('.user-settings-layout')).to_be_visible()
 
     def overflow_check():
         bounds = root.evaluate('''el => {

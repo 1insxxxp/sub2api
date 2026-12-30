@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "designVersion": "1.2.0",
-  "updated": "2026-12-28",
+  "updated": "2026-12-30",
   "pages": [
     {
       "id": "main:/:pathMatch(.*)*",
@@ -2134,7 +2134,8 @@
         "frontend/src/views/__tests__/modelStatusSearch.spec.ts",
         "frontend/src/components/layout/__tests__/PublicLogo.spec.ts",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
-        "frontend/passion-preview/check_model_status.py"
+        "frontend/passion-preview/check_model_status.py",
+        "frontend/passion-preview/check_account_navigation.py"
       ]
     },
     {
@@ -2562,7 +2563,8 @@
         "backend/internal/service/invoice_test.go",
         "frontend/src/views/user/__tests__/UserOrdersLayout.spec.ts",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
-        "frontend/passion-preview/check_orders.py"
+        "frontend/passion-preview/check_orders.py",
+        "frontend/passion-preview/check_account_navigation.py"
       ]
     },
     {
@@ -3568,7 +3570,8 @@
         "frontend/src/views/user/__tests__/KeysViewLayout.spec.ts",
         "frontend/src/components/keys/__tests__/BulkEditKeysModal.spec.ts",
         "frontend/src/components/common/__tests__/DataTable.spec.ts",
-        "frontend/passion-preview/check_keys.py"
+        "frontend/passion-preview/check_keys.py",
+        "frontend/passion-preview/check_account_navigation.py"
       ]
     },
     {
