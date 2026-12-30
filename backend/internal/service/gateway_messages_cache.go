@@ -18,24 +18,37 @@ import (
 // 变成中间某条，cache_control 还挂着就导致"前缀签名变化"，破坏缓存命中。
 // 统一由代理重新打断点（addMessageCacheBreakpoints）才能在多轮间稳定。
 func stripMessageCacheControl(body []byte) []byte {
-	if len(body) == 0 {
-		return body
-	}
-	messages := parseRawJSONView(body).Get("messages")
-	if !messages.IsArray() {
-		return body
-	}
 	var edits []jsonSpanEdit
-	msgIdx := 0
-	messages.ForEach(func(_, msg gjson.Result) bool {
-		msgIdx++
-		visitAnthropicContentBlocks(msg.Get("content"), fmt.Sprintf("messages.%d.content", msgIdx), func(blockPath string, block gjson.Result) bool {
-			if !block.Get("cache_control").Exists() {
+	parseRawJSONView(body).Get("messages").ForEach(func(_, msg gjson.Result) bool {
+		content := msg.Get("content")
+		if !content.IsArray() {
+			return true
+		}
+		content.ForEach(func(_, block gjson.Result) bool {
+			if !block.IsObject() {
 				return true
 			}
-			path := blockPath + ".cache_control"
-			if next, err := sjson.DeleteBytes(body, path); err == nil {
-				body = next
+			// Edit a tool result and its children as one span so parent edits cannot overlap child edits.
+			cleaned := block.Raw
+			if block.Get("type").String() == "tool_result" {
+				visitAnthropicContentBlocks(block.Get("content"), "content", func(path string, child gjson.Result) bool {
+					if child.Get("cache_control").Exists() {
+						if next, err := sjson.Delete(cleaned, path+".cache_control"); err == nil {
+							cleaned = next
+						}
+					}
+					return true
+				})
+			}
+			if block.Get("cache_control").Exists() {
+				if next, err := sjson.Delete(cleaned, "cache_control"); err == nil {
+					cleaned = next
+				}
+			}
+			if cleaned != block.Raw {
+				if edit, ok := newJSONSpanEdit(block, cleaned); ok {
+					edits = append(edits, edit)
+				}
 			}
 			return true
 		})

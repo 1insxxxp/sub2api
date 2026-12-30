@@ -417,8 +417,11 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	}
 	rejectedFieldRetryState := openAIResponsesRejectedFieldRetryStateForRequest(c, responsesBody)
 	var (
-		resp           *http.Response
-		cancelUpstream = func() {}
+		resp              *http.Response
+		respBody          []byte
+		upstreamMsg       string
+		completeErrorBody bool
+		cancelUpstream    = func() {}
 	)
 	defer func() {
 		cancelUpstream()
@@ -457,14 +460,15 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 			return nil, s.handleOpenAIUpstreamTransportError(ctx, c, account, doErr, false)
 		}
 		if attemptResp.StatusCode == http.StatusBadRequest {
-			errBody, _, _ := s.readOpenAIUpstreamErrorWithCompleteness(attemptResp)
+			errBody, msg, complete := s.readOpenAIUpstreamErrorWithCompleteness(attemptResp)
+			respBody, upstreamMsg, completeErrorBody = errBody, msg, complete
 			retryBody, reason, changed, retryErr := normalizeOpenAIResponsesRejectedFieldRetryBody(attemptResp.StatusCode, responsesBody, errBody)
 			if retryErr != nil {
 				attemptCancel()
 				_ = attemptResp.Body.Close()
 				return nil, fmt.Errorf("normalize chat completions rejected Responses field retry body: %w", retryErr)
 			}
-			if changed && rejectedFieldRetryState.Allow(retryBody) {
+			if complete && changed && rejectedFieldRetryState.Allow(retryBody) {
 				attemptCancel()
 				_ = attemptResp.Body.Close()
 				responsesBody = retryBody
@@ -479,7 +483,9 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 
 	// 8. Handle error response with failover
 	if resp.StatusCode >= 400 {
-		respBody, upstreamMsg, completeErrorBody := s.readOpenAIUpstreamErrorWithCompleteness(resp)
+		if resp.StatusCode != http.StatusBadRequest {
+			respBody, upstreamMsg, completeErrorBody = s.readOpenAIUpstreamErrorWithCompleteness(resp)
+		}
 		if shouldFallbackOpenAIAccountToGeminiNative(account, upstreamModel, resp.StatusCode, respBody, isResponsesShape) {
 			return s.forwardOpenAIAccountGeminiNativeFallback(ctx, c, account, body, upstreamModel, clientStream)
 		}

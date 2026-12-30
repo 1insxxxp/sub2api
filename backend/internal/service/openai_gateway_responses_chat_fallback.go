@@ -123,6 +123,20 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	if err != nil {
 		return nil, fmt.Errorf("marshal chat completions fallback request: %w", err)
 	}
+	if IsCNProvider(account.Platform) {
+		if normalized, changed := NormalizeGLMOpenAIReasoningEffort(chatBody, upstreamModel); changed {
+			chatBody = normalized
+		}
+		capped, _, policyErr := applyFinalOpenAIReasoningEffortCeiling(ctx, account, chatBody, upstreamModel)
+		if policyErr != nil {
+			if IsReasoningEffortPolicyDenied(policyErr) {
+				MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
+				writeOpenAIResponsesFallbackError(c, http.StatusForbidden, "permission_error", policyErr.Error())
+			}
+			return nil, policyErr
+		}
+		chatBody = capped
+	}
 	if !IsImageGenerationIntent(openAIResponsesEndpoint, upstreamModel, body) {
 		if injectedBody, applied, injectErr := ApplyAccountModelSystemPrompt(chatBody, account, upstreamModel, ModelSystemPromptOpenAIChat); injectErr != nil {
 			return nil, fmt.Errorf("inject account model system prompt: %w", injectErr)

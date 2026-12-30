@@ -202,16 +202,9 @@ func TestGatewayMessagesStreamEOFFailover(t *testing.T) {
 						require.Equal(t, int64(9801), usageRepo.logs[0].AccountID)
 						require.Equal(t, 2, usageRepo.logs[0].InputTokens)
 					} else {
-						if passthrough {
-							// Passthrough preserves its EOF Flush, which has already
-							// committed HTTP 200 even when no data was received.
-							// Exhaustion must therefore end the stream with an error.
-							require.Equal(t, http.StatusOK, recorder.Code)
-							require.Contains(t, response, "event: error\n")
-							require.Contains(t, response, `"type":"upstream_error"`)
-						} else {
-							require.Equal(t, http.StatusBadGateway, recorder.Code)
-						}
+						// Empty attempts no longer flush headers before a response is available.
+						require.Equal(t, http.StatusBadGateway, recorder.Code)
+						require.NotContains(t, response, "event: error\n")
 						require.Empty(t, usageRepo.logs, "empty failed attempts must not create billable usage")
 					}
 				}

@@ -1803,7 +1803,7 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	_, outcomeCollector := EnsureResponseOutcomeCollector(ctx, c, http.StatusOK, resp.StatusCode)
 
 	if stream {
-		streamRes, err := s.handleNativeStreamingResponseWithContext(requestContext, c, resp, startTime, originalModel, isOAuth, account, requestID, firstOutputGuard, firstOutputPolicy)
+		streamRes, err := s.handleNativeStreamingResponseWithContext(requestContext, c, resp, startTime, originalModel, isOAuth, account, requestID, firstOutputGuard, firstOutputPolicy, observeGrounding)
 		if streamRes == nil {
 			return nil, err
 		}
@@ -1821,6 +1821,9 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 			var best geminiResponseSignal
 			collected, usageObj, stats, err := collectGeminiSSEObserved(s.cfg, resp.Body, isOAuth, func(rawBytes []byte) {
 				ObserveGeminiUpstreamAttemptUsage(c, rawBytes)
+				if observeGrounding != nil {
+					observeGrounding(rawBytes)
+				}
 				if sig, ok := detectGeminiResponseSignal(rawBytes); ok && sig.Kind > best.Kind {
 					best = sig
 				}
@@ -3449,15 +3452,19 @@ func (s *GeminiMessagesCompatService) handleNativeNonStreamingResponse(c *gin.Co
 }
 
 //nolint:unused // retained as the direct unit-test seam; production calls use the context-aware variant.
-func (s *GeminiMessagesCompatService) handleNativeStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, isOAuth bool, account *Account, upstreamRequestID string, _ ...func([]byte)) (*geminiNativeStreamResult, error) {
+func (s *GeminiMessagesCompatService) handleNativeStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, isOAuth bool, account *Account, upstreamRequestID string, groundingObservers ...func([]byte)) (*geminiNativeStreamResult, error) {
 	ctx := context.Background()
 	if c != nil && c.Request != nil {
 		ctx = c.Request.Context()
 	}
-	return s.handleNativeStreamingResponseWithContext(ctx, c, resp, startTime, "", isOAuth, account, upstreamRequestID, modelFirstOutputGuardFromContext(ctx), ModelFirstOutputTimeoutPolicy{})
+	return s.handleNativeStreamingResponseWithContext(ctx, c, resp, startTime, "", isOAuth, account, upstreamRequestID, modelFirstOutputGuardFromContext(ctx), ModelFirstOutputTimeoutPolicy{}, groundingObservers...)
 }
 
-func (s *GeminiMessagesCompatService) handleNativeStreamingResponseWithContext(ctx context.Context, c *gin.Context, resp *http.Response, startTime time.Time, originalModel string, isOAuth bool, account *Account, upstreamRequestID string, firstOutputGuard *modelFirstOutputGuard, firstOutputPolicy ModelFirstOutputTimeoutPolicy) (result *geminiNativeStreamResult, err error) {
+func (s *GeminiMessagesCompatService) handleNativeStreamingResponseWithContext(ctx context.Context, c *gin.Context, resp *http.Response, startTime time.Time, originalModel string, isOAuth bool, account *Account, upstreamRequestID string, firstOutputGuard *modelFirstOutputGuard, firstOutputPolicy ModelFirstOutputTimeoutPolicy, groundingObservers ...func([]byte)) (result *geminiNativeStreamResult, err error) {
+	var observeGrounding func([]byte)
+	if len(groundingObservers) > 0 {
+		observeGrounding = groundingObservers[0]
+	}
 	_, outcomeCollector := EnsureResponseOutcomeCollector(ctx, c, resp.StatusCode, resp.StatusCode)
 	timing := geminiStreamPhaseTiming{start: startTime}
 	defer func() {
@@ -3608,6 +3615,9 @@ func (s *GeminiMessagesCompatService) handleNativeStreamingResponseWithContext(c
 						usage = u
 					}
 					ObserveGeminiUpstreamAttemptUsage(c, rawBytes)
+					if observeGrounding != nil {
+						observeGrounding(rawBytes)
+					}
 					outcomeCollector.ObserveGeminiSSEData(string(rawBytes))
 					observer.ObserveGemini(rawBytes)
 					observeGeminiImageOutputs(c, rawBytes)
@@ -3695,6 +3705,9 @@ func (s *GeminiMessagesCompatService) handleNativeStreamingResponseWithContext(c
 		for _, item := range items {
 			raw, _ := unwrapGeminiResponse([]byte(item.Raw))
 			ObserveGeminiUpstreamAttemptUsage(c, raw)
+			if observeGrounding != nil {
+				observeGrounding(raw)
+			}
 			outcomeCollector.ObserveGeminiSSEData(string(raw))
 			observer.ObserveGemini(raw)
 			observeGeminiImageOutputs(c, raw)
@@ -3757,8 +3770,9 @@ func geminiNativePayloadHasSemanticContent(raw []byte) bool {
 // candidates are absent/zero, bounded semantic output onto the native wire.
 // It is separate from the real attempt: estimates never become billing evidence.
 type geminiNativeOutputUsage struct {
-	output   GeminiUpstreamAttempt
-	metadata map[string]json.RawMessage
+	usesAlternateFields bool
+	output              GeminiUpstreamAttempt
+	metadata            map[string]json.RawMessage
 }
 
 func (a *geminiNativeOutputUsage) observe(raw []byte) {
@@ -3772,6 +3786,9 @@ func (a *geminiNativeOutputUsage) observe(raw []byte) {
 	}
 	metadata := root.Get("usageMetadata")
 	if !metadata.IsObject() {
+		if root.Get("usage_metadata").IsObject() {
+			a.usesAlternateFields = true
+		}
 		return
 	}
 	metadata.ForEach(func(key, value gjson.Result) bool {
@@ -3813,6 +3830,10 @@ func (a *geminiNativeOutputUsage) withUsage(raw []byte) []byte {
 }
 
 func (a *geminiNativeOutputUsage) project(raw []byte) []byte {
+	// Do not mix camelCase estimates into a provider stream using snake_case counters.
+	if a.usesAlternateFields {
+		return raw
+	}
 	raw = a.withUsage(raw)
 	if count := a.metadata["candidatesTokenCount"]; gjson.ParseBytes(count).Int() > 0 {
 		return raw
@@ -4082,6 +4103,9 @@ type geminiUsageAccumulator struct {
 }
 
 func (a *geminiUsageAccumulator) Observe(data []byte) *ClaudeUsage {
+	if !gjson.ValidBytes(data) {
+		return nil
+	}
 	usage := gjson.GetBytes(data, "usageMetadata")
 	if usage.Type == gjson.Null {
 		usage = gjson.GetBytes(data, "usage_metadata")
@@ -4091,15 +4115,15 @@ func (a *geminiUsageAccumulator) Observe(data []byte) *ClaudeUsage {
 	}
 	observed := false
 	for _, field := range []struct {
-		name  string
-		value *int
+		name, alternate string
+		value           *int
 	}{
-		{"promptTokenCount", &a.prompt},
-		{"candidatesTokenCount", &a.candidates},
-		{"cachedContentTokenCount", &a.cached},
-		{"thoughtsTokenCount", &a.thoughts},
+		{"promptTokenCount", "prompt_token_count", &a.prompt},
+		{"candidatesTokenCount", "candidates_token_count", &a.candidates},
+		{"cachedContentTokenCount", "cached_content_token_count", &a.cached},
+		{"thoughtsTokenCount", "thoughts_token_count", &a.thoughts},
 	} {
-		count := usage.Get(field.name)
+		count := geminiUsageField(usage, field.name, field.alternate)
 		if count.Type == gjson.Number && count.Int() >= 0 {
 			*field.value = int(count.Int())
 			observed = true
@@ -4110,10 +4134,10 @@ func (a *geminiUsageAccumulator) Observe(data []byte) *ClaudeUsage {
 	}
 
 	// 从 candidatesTokensDetails 提取 IMAGE 模态 token 数
-	candidateDetails := usage.Get("candidatesTokensDetails")
+	candidateDetails := geminiUsageField(usage, "candidatesTokensDetails", "candidates_tokens_details")
 	if candidateDetails.IsArray() {
 		candidateDetails.ForEach(func(_, detail gjson.Result) bool {
-			if count := detail.Get("tokenCount"); detail.Get("modality").String() == "IMAGE" && count.Type == gjson.Number && count.Int() >= 0 {
+			if count := geminiUsageField(detail, "tokenCount", "token_count"); strings.EqualFold(strings.TrimSpace(detail.Get("modality").String()), "IMAGE") && count.Type == gjson.Number && count.Int() >= 0 {
 				a.image = int(count.Int())
 				observed = true
 				return false

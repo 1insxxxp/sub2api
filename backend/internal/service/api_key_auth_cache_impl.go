@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 33 // v33: include group minimum cumulative recharge in auth snapshots
+const apiKeyAuthSnapshotVersion = 34 // include group 8K pricing
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int

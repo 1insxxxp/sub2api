@@ -38,9 +38,12 @@ func (s *GeminiMessagesCompatService) ForwardAsChatCompletions(
 
 	startTime := time.Now()
 
-	var ccReq struct {
-		apicompat.ChatCompletionsRequest
-		Seed *int64 `json:"seed"`
+	var ccReq apicompat.ChatCompletionsRequest
+	var seed *int64
+	if raw := gjson.GetBytes(body, "seed"); raw.Exists() {
+		if err := json.Unmarshal([]byte(raw.Raw), &seed); err != nil {
+			return nil, s.writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", "Invalid seed")
+		}
 	}
 	if err := json.Unmarshal(body, &ccReq); err != nil {
 		return nil, s.writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", "Failed to parse request body")
@@ -59,7 +62,7 @@ func (s *GeminiMessagesCompatService) ForwardAsChatCompletions(
 	// 历史推理内容不回传给 Gemini：Gemini 的思考连续性由 thoughtSignature 承载。
 	dropChatHistoryReasoning(ccReq.Messages)
 
-	responsesReq, err := apicompat.ChatCompletionsToResponsesWithMinOutputTokens(&ccReq.ChatCompletionsRequest, 0)
+	responsesReq, err := apicompat.ChatCompletionsToResponsesForGeminiWithMinOutputTokens(&ccReq, 0)
 	if err != nil {
 		if writeChatInputAudioValidationError(c, err) {
 			return nil, err
@@ -82,7 +85,7 @@ func (s *GeminiMessagesCompatService) ForwardAsChatCompletions(
 		protocol:       geminiOpenAIProtocolChatCompletions,
 		responseFormat: ccReq.ResponseFormat,
 		includeUsage:   includeUsage,
-		seed:           ccReq.Seed,
+		seed:           seed,
 	})
 }
 
@@ -1451,6 +1454,10 @@ func (s *GeminiMessagesCompatService) writeGeminiOpenAIMappedError(
 }
 
 func (s *GeminiMessagesCompatService) writeChatCompletionsError(c *gin.Context, status int, errType, message string) error {
+	if gatewaySSEStarted(c) {
+		writeGatewayCCError(c, status, errType, message)
+		return fmt.Errorf("%s", message)
+	}
 	writeGeminiErrorJSON(c, status, "", gin.H{
 		"error": gin.H{
 			"type":    errType,

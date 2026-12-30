@@ -1044,7 +1044,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, section: 'models', hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon, section: 'models', hideInSimpleMode: true },
     { path: '/model-ranking', label: t('nav.modelRanking'), icon: ModelRankingIcon, section: 'models', hideInSimpleMode: true },
-    { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, section: 'models', hideInSimpleMode: true, featureFlag: flagAvailableChannels },
+    { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, section: 'models', featureFlag: flagAvailableChannels },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, section: 'models', featureFlag: flagChannelMonitor },
     { path: '/model-status', label: t('nav.modelStatus'), icon: ModelStatusIcon, section: 'models' },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, section: 'billing', hideInSimpleMode: true, featureFlag: flagSubscription },

@@ -28,12 +28,7 @@ func TestAntigravityOutputLimitPreservesClientIntentOnWire(t *testing.T) {
 				}{{}, {limit: 0, present: true}, {limit: -1, present: true}, {limit: 8, present: true}, {limit: 8192, present: true}, {limit: 64001, present: true}, {limit: 131072, present: true}} {
 					limit := tc.limit
 					t.Run(protocol+"/"+model+"/stream="+boolString(stream)+"/present="+boolString(tc.present)+"/limit="+strconv.Itoa(limit), func(t *testing.T) {
-						var captured []byte
-						upstream := &queuedHTTPUpstreamStub{responses: []*http.Response{antigravityCompatSuccessResponse()}, onCall: func(req *http.Request, _ *queuedHTTPUpstreamStub) {
-							var err error
-							captured, err = io.ReadAll(req.Body)
-							require.NoError(t, err)
-						}}
+						upstream := &queuedHTTPUpstreamStub{responses: []*http.Response{antigravityCompatSuccessResponse()}}
 						svc := newAntigravityCompatService(config.GatewayConfig{MaxLineSize: defaultMaxLineSize}, upstream)
 						account := newAntigravityCompatAccount(AccountTypeOAuth)
 						request := map[string]any{"model": model, "stream": stream, "messages": []map[string]string{{"role": "user", "content": "hello"}}}
@@ -69,7 +64,7 @@ func TestAntigravityOutputLimitPreservesClientIntentOnWire(t *testing.T) {
 						require.Equal(t, http.StatusOK, recorder.Code)
 						require.Contains(t, recorder.Body.String(), "ok")
 						require.Len(t, upstream.requestBodies, 1, "changing an output limit must not cause an extra generation")
-						wireLimit := gjson.GetBytes(captured, "request.generationConfig.maxOutputTokens")
+						wireLimit := gjson.GetBytes(upstream.requestBodies[0], "request.generationConfig.maxOutputTokens")
 						if tc.present {
 							require.True(t, wireLimit.Exists(), "an explicit output limit must remain present, including zero")
 							require.Equal(t, int64(limit), wireLimit.Int())

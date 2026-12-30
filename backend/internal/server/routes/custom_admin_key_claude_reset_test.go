@@ -39,7 +39,7 @@ func TestScopedAdminClaudeResetRoutes(t *testing.T) {
 			accounts := adminhandler.NewAccountHandler(admin, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 			router := gin.New()
 			pass := func(c *gin.Context) { c.Next() }
-			RegisterAdminRoutes(router.Group("/api/v1"), &handler.Handlers{Admin: &handler.AdminHandlers{Account: accounts}}, auth, middleware.AuditLogMiddleware(pass), middleware.StepUpAuthMiddleware(pass), nil, nil)
+			RegisterAdminRoutes(router.Group("/api/v1"), &handler.Handlers{Admin: &handler.AdminHandlers{Account: accounts}}, auth, middleware.AdminWorkbenchAuthMiddleware(pass), middleware.AuditLogMiddleware(pass), middleware.StepUpAuthMiddleware(pass), nil, nil)
 			request := httptest.NewRequest(tc.method, "/api/v1/admin"+tc.path, nil)
 			request.Header.Set("x-api-key", key)
 			request.Header.Set("Idempotency-Key", "must-not-redeem")

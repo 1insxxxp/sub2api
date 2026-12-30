@@ -7,6 +7,7 @@ import { defineStore } from 'pinia'
 import { ref, computed, readonly, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
+import { getStoredUserID } from '@/api/tokenRefresh'
 import type {
   User,
   LoginRequest,
@@ -24,6 +25,10 @@ const SUPPORT_BUBBLE_DISMISSED_KEY = 'onsite-support:dismissed-for-login'
 const AUTO_REFRESH_INTERVAL = 60 * 1000 // 60 seconds for user data refresh
 const VISIBLE_BALANCE_INTERVAL = 15_000
 const TOKEN_REFRESH_BUFFER = 120 * 1000 // 120 seconds before expiry to refresh token
+
+function sessionChanged(error: unknown) {
+  return (error as { code?: string } | null)?.code === 'AUTH_SESSION_CHANGED'
+}
 
 function sessionChangedError() {
   return Object.assign(new Error('Authentication session changed while refreshing.'), {
@@ -455,7 +460,7 @@ export const useAuthStore = defineStore('auth', () => {
       clearPendingAuthSession()
       return userData
     } catch (error) {
-      if (session === sessionVersion) {
+      if (session === sessionVersion && !sessionChanged(error) && localStorage.getItem(AUTH_TOKEN_KEY) === newToken) {
         clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       }
       throw error
@@ -510,12 +515,17 @@ export const useAuthStore = defineStore('auth', () => {
     if (options.reuseInFlight && pendingUserRefresh?.session === session && pendingUserRefresh.version === userRefreshVersion) {
       return pendingUserRefresh.promise
     }
+    const savedToken = localStorage.getItem(AUTH_TOKEN_KEY)
     const requestVersion = ++userRefreshVersion
     const request = (async () => {
       try {
         const response = await authAPI.getCurrentUser()
-        if (session !== sessionVersion) {
-          throw new Error('Authentication session changed')
+        const currentToken = localStorage.getItem(AUTH_TOKEN_KEY)
+        if (
+          session !== sessionVersion ||
+          (savedToken !== currentToken && (!currentToken || getStoredUserID() !== response.data.id))
+        ) {
+          throw sessionChangedError()
         }
         if (requestVersion < appliedUserRefreshVersion && user.value) {
           return user.value
@@ -533,7 +543,13 @@ export const useAuthStore = defineStore('auth', () => {
         return userData
       } catch (error) {
         // If refresh fails with 401, clear auth state
-        if (session === sessionVersion && requestVersion === userRefreshVersion && (error as { status?: number }).status === 401) {
+        if (
+          session === sessionVersion &&
+          !sessionChanged(error) &&
+          savedToken === localStorage.getItem(AUTH_TOKEN_KEY) &&
+          requestVersion === userRefreshVersion &&
+          (error as { status?: number }).status === 401
+        ) {
           clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
         }
         throw error

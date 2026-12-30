@@ -93,7 +93,6 @@ const STATUS_REFRESH_FAST_ATTEMPTS = 15
 
 let statusRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let unmounted = false
-let disposed = false
 let fulfillmentRefreshStarted = false
 const refreshAttempts = ref(0)
 const recoveryDeadlineMs = ref(0)
@@ -294,7 +293,7 @@ async function resolveOrderFromOutTradeNo(outTradeNo: string): Promise<ResolvedO
     const result = await paymentAPI.verifyOrder(outTradeNo)
     return result.data
   } catch (_err: unknown) {
-    if (disposed) return null
+    if (unmounted) return null
     try {
       const result = await paymentAPI.verifyOrderPublic(outTradeNo)
       return result.data
@@ -387,7 +386,7 @@ onMounted(async () => {
 
   if (resumeToken) {
     const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
-    if (disposed) return
+    if (unmounted) return
     if (resolvedOrder) {
       setResolvedOrder(resolvedOrder)
       if (!orderId) {
@@ -409,17 +408,17 @@ onMounted(async () => {
   if (!order.value && orderId && (!resumeToken || routeOrderId > 0)) {
     try {
       const result = await paymentStore.pollOrderStatus(orderId)
-      if (disposed) return
+      if (unmounted) return
       setResolvedOrder(result)
     } catch (_err: unknown) {
-      if (disposed) return
+      if (unmounted) return
       // Order lookup failed, will try legacy fallback below when possible.
     }
   }
 
   if (!order.value && shouldUsePublicOutTradeNo && (!resumeToken || resumeTokenLookupFailed)) {
     const legacyOrder = await resolveOrderFromOutTradeNo(outTradeNo)
-    if (disposed) return
+    if (unmounted) return
     if (legacyOrder) {
       setResolvedOrder(legacyOrder)
       if (!orderId) {
@@ -441,7 +440,7 @@ onMounted(async () => {
     const currentStatus = normalizeOrderStatus(order.value?.status)
     if (currentStatus === 'EXPIRED' && resumeToken) {
       const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
-      if (disposed) return null
+      if (unmounted) return null
       if (resolvedOrder) {
         return resolvedOrder
       }
@@ -452,7 +451,7 @@ onMounted(async () => {
         const polledOrder = await paymentStore.pollOrderStatus(orderId)
         if (polledOrder) return polledOrder
       } catch (_err: unknown) {
-        if (disposed) return null
+        if (unmounted) return null
         // Fall through to legacy public verification when order polling is unavailable.
       }
     }
@@ -479,7 +478,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   unmounted = true
-	disposed = true
   clearStatusRefreshTimer()
 })
 </script>

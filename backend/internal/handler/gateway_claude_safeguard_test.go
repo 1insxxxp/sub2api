@@ -137,7 +137,8 @@ func TestOpenAIGatewayHandler_RecordCyberPolicyAndOpenAISafetyCapturePrompt(t *t
 		require.Equal(t, service.ContentModerationActionCyberPolicy, log.Action)
 		require.Contains(t, log.InputExcerpt, "https://target.example.com/admin?token=[已脱敏]")
 		require.NotContains(t, log.InputExcerpt, "tok_secret_123")
-		require.Contains(t, log.Error, "https://openai.com/form/cyber")
+		require.Contains(t, log.Error, "[upstream-url]")
+		require.NotContains(t, log.Error, "https://openai.com/form/cyber")
 	})
 
 	t.Run("openai_safety_records_ordinary_model_safety_rejection", func(t *testing.T) {

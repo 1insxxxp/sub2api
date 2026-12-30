@@ -436,6 +436,25 @@ describe('useAuthStore', () => {
   // --- refreshUser ---
 
   describe('refreshUser', () => {
+    it.each(['success', 'unauthorized'])('keeps another tab session after a stale OAuth profile response: %s', async (outcome) => {
+      const store = useAuthStore()
+      const pending = delayProfile()
+      const oldLogin = store.setToken('old-callback')
+      localStorage.setItem('auth_token', 'new-tab')
+      localStorage.setItem('auth_user', JSON.stringify(fakeAdminUser))
+
+      if (outcome === 'success') {
+        pending.resolve({ data: fakeUser })
+        await expect(oldLogin).rejects.toMatchObject({ code: 'AUTH_SESSION_CHANGED' })
+      } else {
+        pending.reject({ status: 401 })
+        await expect(oldLogin).rejects.toMatchObject({ status: 401 })
+      }
+      expect(localStorage.getItem('auth_token')).toBe('new-tab')
+      expect(JSON.parse(localStorage.getItem('auth_user')!)).toEqual(fakeAdminUser)
+      expect(store.user).toBeNull()
+    })
+
     it('keeps explicit refreshes independent and shares the newest pending request', async () => {
       mockLogin.mockResolvedValue(fakeAuthResponse)
       const store = useAuthStore()

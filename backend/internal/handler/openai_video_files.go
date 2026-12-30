@@ -135,7 +135,9 @@ func (h *OpenAIGatewayHandler) prepareResponsesVideoRead(
 		if releaseFileLease != nil {
 			releaseFileLease()
 		}
-		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", "video_read requires an OpenAI OAuth or video_read-enabled API key model")
+		const message = "video_read is not supported for this model or group"
+		markLocalGatewayError(c, http.StatusBadRequest, "invalid_request", message)
+		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", message)
 		return true, nil, true
 	}
 	releaseAll := sync.OnceFunc(func() {

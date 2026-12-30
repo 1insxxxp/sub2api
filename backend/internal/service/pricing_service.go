@@ -1533,7 +1533,9 @@ func normalizeGeminiPricingAlias(model string) string {
 		return "gemini-3.1-flash-image"
 	case "gemini-3-pro-image-2k", "gemini-3-pro-image-4k":
 		return "gemini-3-pro-image"
-	case "gemini-3-pro-high", "gemini-3-pro-low", "gemini-pro-agent":
+	case domain.AntigravityGemini31ProAgentModel:
+		return "gemini-3.1-pro-preview"
+	case "gemini-3-pro-high", "gemini-3-pro-low":
 		return "gemini-3-pro-preview"
 	}
 

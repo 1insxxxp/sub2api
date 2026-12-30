@@ -298,6 +298,10 @@ func (w *publicGatewayWriter) writeError(body []byte) error {
 		code = gjson.GetBytes(body, "code").String()
 	}
 	errType := gjson.GetBytes(body, "error.type").String()
+	// Only expose fixed capability messages, never an upstream response body.
+	if w.Status() == http.StatusUnprocessableEntity && errType == "invalid_request_error" && diagnostic == service.OpenAIVideoReadToolUnsupportedMessage {
+		return w.writeClassifiedError(service.PublicGatewayError{Status: http.StatusUnprocessableEntity, Code: "video_read_unsupported", Message: service.OpenAIVideoReadToolUnsupportedMessage})
+	}
 	if diagnostic == "" {
 		diagnostic = string(body)
 	}

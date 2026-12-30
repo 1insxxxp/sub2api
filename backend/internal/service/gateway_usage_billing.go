@@ -1652,7 +1652,9 @@ func (s *GatewayService) calculateRecordUsageCost(
 		if !imageCountBillingApplies(apiKey, result.ImageEndpoint) {
 			if resolved := s.resolveChannelPricing(ctx, billingModel, apiKey); resolved != nil && resolved.Mode == BillingModeToken {
 				// Explicit group/channel pricing is final; do not apply the upstream factor.
-				return s.calculateTokenCost(ctx, result, apiKey, billingModel, multiplier, pricingAt, recordOpts)
+				cost := s.calculateTokenCost(ctx, result, apiKey, billingModel, multiplier, pricingAt, recordOpts)
+				applyIndependentImageTokenRate(apiKey, cost, multiplier, imageMultiplier)
+				return cost
 			}
 		}
 		return s.calculateImageCost(ctx, result, apiKey, billingModel, imageMultiplier)
@@ -1746,7 +1748,11 @@ func (s *GatewayService) calculateRecordUsageCostChecked(
 		if apiKey != nil {
 			groupID = apiKey.GroupID
 		}
-		if err := s.ensureModelPricingAvailable(ctx, groupID, billingModel, result.UpstreamModel, result.Model); err != nil {
+		group := pricingAdmissionGroupFromContext(ctx, groupID)
+		if group == nil && apiKey != nil && apiKey.Group != nil && groupID != nil && apiKey.Group.ID == *groupID {
+			group = apiKey.Group
+		}
+		if err := ensureModelPricingAvailableWithServices(ctx, s.resolver, s.billingService, groupID, group, billingModel, result.UpstreamModel, result.Model); err != nil {
 			return nil, err
 		}
 	}
@@ -2174,8 +2180,8 @@ func (s *GatewayService) buildRecordUsageLog(
 		usageLog.UpstreamOutputTokens = 0 // The upstream stream only reported a provisional zero.
 	}
 
-	if result.ImageCount > 0 && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
-		usageLog.RateMultiplier = imageMultiplier
+	if result.ImageCount > 0 {
+		usageLog.RateMultiplier = imageUsageRateMultiplier(apiKey, cost, multiplier, imageMultiplier)
 	}
 	if cost != nil {
 		usageLog.InputCost = cost.InputCost

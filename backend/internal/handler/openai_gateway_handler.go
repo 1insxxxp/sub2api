@@ -89,6 +89,23 @@ func shouldReportOpenAIWSProxyAccountFailure(err error) bool {
 		!errors.Is(err, service.ErrResponsesWSBridgeHistoryLimit) && !service.IsOpenAIWSSessionPreemptedError(err)
 }
 
+const defaultOpenAIFirstOutputTimeoutMaxSwitches = 1
+
+func openAIFirstOutputFailoverExhausted(cfg *config.Config, failoverErr *service.UpstreamFailoverError, switchCount *int) bool {
+	if failoverErr == nil || (failoverErr.Reason != service.GatewayFailureReason("first_output_timeout") && !failoverErr.SafeToFailoverAfterWrite) || switchCount == nil {
+		return false
+	}
+	maxSwitches := defaultOpenAIFirstOutputTimeoutMaxSwitches
+	if cfg != nil && cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches > 0 {
+		maxSwitches = cfg.Gateway.OpenAIFirstOutputTimeoutMaxSwitches
+	}
+	if *switchCount >= maxSwitches {
+		return true
+	}
+	*switchCount = *switchCount + 1
+	return false
+}
+
 // shouldStopAccountSwitching keeps ordinary upstream failures bounded while
 // allowing a first-output timeout to walk the entire eligible account pool.
 // A timeout is an internal account-attempt signal; it should only become a
@@ -784,6 +801,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 
 	maxAccountSwitches := h.maxAccountSwitches
 	switchCount := 0
+	videoCompatSkipCount := 0
+	const maxVideoCompatSkips = 64
+	firstOutputTimeoutSwitchCount := 0
 	firstOutputTimeoutPoolTraversal := false
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
@@ -1342,8 +1362,24 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					}
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					failedAccountIDs[account.ID] = struct{}{}
-					lastFailoverErr = failoverErr
-					if shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
+					if lastFailoverErr == nil ||
+						lastFailoverErr.Stage == service.GatewayFailureStageRequestCompatibility ||
+						failoverErr.Stage != service.GatewayFailureStageRequestCompatibility {
+						lastFailoverErr = failoverErr
+					}
+					if failoverErr.Reason == service.OpenAIVideoReadToolUnsupportedReason {
+						videoCompatSkipCount++
+						if videoCompatSkipCount > maxVideoCompatSkips {
+							h.handleFailoverExhausted(c, lastFailoverErr, streamStarted)
+							return
+						}
+						reqLog.Debug("openai.account_skipped_video_tool_unsupported",
+							zap.Int64("account_id", account.ID),
+							zap.Int("compat_skip_count", videoCompatSkipCount),
+						)
+						continue
+					}
+					if openAIFirstOutputFailoverExhausted(h.cfg, failoverErr, &firstOutputTimeoutSwitchCount) || shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -1737,6 +1773,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 
 	maxAccountSwitches := h.maxAccountSwitches
 	switchCount := 0
+	firstOutputTimeoutSwitchCount := 0
 	firstOutputTimeoutPoolTraversal := false
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
@@ -1786,6 +1823,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			if len(failedAccountIDs) == 0 {
 				if err != nil {
 					cls := classifyOpenAICompatibleNoAccountErrorFromGin(c, h.gatewayService, apiKey, routingModel, reqModel)
+					cls = customizeCompositeNoAccountResponse(c, apiKey, err, cls)
 					if !cls.ModelNotFound {
 						markOpsRoutingCapacityLimitedIfNoAvailable(c, err)
 					}
@@ -1807,6 +1845,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		}
 		if selection == nil || selection.Account == nil {
 			cls := classifyOpenAICompatibleNoAccountErrorFromGin(c, h.gatewayService, apiKey, routingModel, reqModel)
+			cls = customizeCompositeNoAccountResponse(c, apiKey, nil, cls)
 			if !cls.ModelNotFound {
 				markOpsRoutingCapacityLimited(c)
 			}
@@ -1903,6 +1942,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			if isPoolAttemptMsg {
 				forwardCtx = attemptPolicyMsg.AttemptCtx
 			}
+			forwardCtx = compositePoolReasoningEffortContext(forwardCtx, c, apiKey, account, body, true)
 			return h.gatewayService.ForwardAsAnthropic(forwardCtx, c, account, forwardBody, promptCacheKey, attemptForwardModel)
 		}()
 		var cyberBlockBodyMsg []byte
@@ -2043,7 +2083,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 					h.gatewayService.RecordOpenAIAccountSwitch()
 					failedAccountIDs[account.ID] = struct{}{}
 					lastFailoverErr = failoverErr
-					if shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
+					if openAIFirstOutputFailoverExhausted(h.cfg, failoverErr, &firstOutputTimeoutSwitchCount) || shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
 						h.handleAnthropicFailoverExhausted(c, failoverErr, streamStarted)
 						return
 					}
@@ -3547,6 +3587,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	ctx = service.WithOpenAIGuardianParentAffinity(ctx, c, firstMessage, reqModel)
 	maxAccountSwitches := h.maxAccountSwitches
 	switchCount := 0
+	firstOutputTimeoutSwitchCount := 0
 	firstOutputTimeoutPoolTraversal := false
 	profitVetoCount := 0
 	failedAccountIDs := make(map[int64]struct{})
@@ -3606,7 +3647,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		h.gatewayService.RecordOpenAIAccountSwitch()
 		failedAccountIDs[account.ID] = struct{}{}
 		lastFailoverErr = failoverErr
-		if shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
+		if openAIFirstOutputFailoverExhausted(h.cfg, failoverErr, &firstOutputTimeoutSwitchCount) || shouldStopAccountSwitching(switchCount, maxAccountSwitches, firstOutputTimeoutPoolTraversal, failoverErr) {
 			closeOpenAIWSFailoverExhausted(c, wsConn, failoverErr)
 			return false
 		}

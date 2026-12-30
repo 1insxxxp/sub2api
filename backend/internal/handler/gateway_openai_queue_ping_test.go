@@ -342,7 +342,7 @@ func TestGatewayMessagesErrorAfterQueuePing(t *testing.T) {
 		wantMessage string
 	}{
 		{"no available accounts", nil, "", "adaptive", "api_error", "No available accounts: "},
-		{"unsupported settings", []*service.Account{account}, "", "disabled", "invalid_request_error", "claude-opus-5-5 requires adaptive thinking; omit thinking or use thinking.type=adaptive and output_config.effort"},
+		{"unsupported settings", []*service.Account{account}, "", "disabled", "invalid_request_error", "claude-opus-5-6 requires adaptive thinking; omit thinking or use thinking.type=adaptive and output_config.effort"},
 		{"blocked beta", []*service.Account{account}, "blocked-beta", "adaptive", "invalid_request_error", "\x1b[31mask <admin> & retry"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -361,7 +361,7 @@ func TestGatewayMessagesErrorAfterQueuePing(t *testing.T) {
 				cfg:                cfg,
 			}
 			c, _ := gin.CreateTestContext(rec)
-			body := `{"model":"claude-opus-5-5","max_tokens":64,"stream":true,"thinking":{"type":"` + tc.thinking + `"},"messages":[{"role":"user","content":"hi"}]}`
+			body := `{"model":"claude-opus-5-6","max_tokens":64,"stream":true,"thinking":{"type":"` + tc.thinking + `"},"messages":[{"role":"user","content":"hi"}]}`
 			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(body))
 			c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), ctxkey.Group, group))
 			c.Request.Header.Set("anthropic-beta", tc.beta)

@@ -273,6 +273,8 @@ func (s *AntigravityGatewayService) handleGeminiStreamingResponseWithContext(ctx
 			return
 		}
 		errorEventSent = true
+		MarkOpsStreamError(c, "upstream_error", "Upstream request failed", http.StatusBadGateway)
+		MarkResponseCommitted(c)
 		_, _ = fmt.Fprintf(c.Writer, "event: error\ndata: {\"error\":\"%s\"}\n\n", reason)
 		flusher.Flush()
 	}
@@ -1233,6 +1235,8 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 			return
 		}
 		errorEventSent = true
+		MarkOpsStreamError(c, "upstream_error", "Upstream request failed", http.StatusBadGateway)
+		MarkResponseCommitted(c)
 		_, _ = fmt.Fprintf(c.Writer, "event: error\ndata: {\"error\":\"%s\"}\n\n", reason)
 		flusher.Flush()
 	}

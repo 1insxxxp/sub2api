@@ -57,6 +57,20 @@ func TestModelFirstOutputKeepalive_PreservesAccountingAcrossAccounts(t *testing.
 	require.Equal(t, 2, strings.Count(rec.Body.String(), ": keepalive"))
 }
 
+func TestModelFirstOutputKeepalive_DelegatedStreamCountsOnlyContent(t *testing.T) {
+	c, _ := newModelKeepaliveTestContext("/v1/chat/completions")
+	n, err := c.Writer.WriteString(":\n\n")
+	require.NoError(t, err)
+	recordOpenAIStreamKeepaliveBytes(c, n)
+	stop := startModelFirstOutputKeepalive(c, time.Hour)
+	defer stop()
+	require.True(t, modelFirstOutputKeepaliveForTest(t, c).beat())
+	require.Equal(t, -1, ModelFirstOutputKeepaliveAdjustedWrittenSize(c))
+	n, err = c.Writer.WriteString("data: content\n\n")
+	require.NoError(t, err)
+	require.Equal(t, n, ModelFirstOutputKeepaliveAdjustedWrittenSize(c))
+}
+
 func TestModelFirstOutputKeepalive_FastFailureKeepsHTTPStatus(t *testing.T) {
 	c, rec := newModelKeepaliveTestContext("/v1/messages")
 	stop := startModelFirstOutputKeepalive(c, time.Hour)

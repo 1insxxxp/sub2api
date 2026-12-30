@@ -430,7 +430,11 @@ func TestCompositePoolCNGLMFinalCeiling(t *testing.T) {
 							raisesEffort := endpoint == "messages" || protocol != service.APIProtocolAnthropic
 							if model == "glm-4.6" || (overLimit == "deny" && raisesEffort) {
 								require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
-								require.Contains(t, gjson.GetBytes(rec.Body.Bytes(), "error.message").String(), (&service.ReasoningEffortOverLimitError{Requested: " MeDiUm ", Max: "medium"}).Error())
+								wantMessage := (&service.ReasoningEffortOverLimitError{Requested: " MeDiUm ", Max: "medium"}).Error()
+								if entry == "generic" && protocol == service.APIProtocolAnthropic {
+									wantMessage = "Requested reasoning effort is not allowed for this group"
+								}
+								require.Contains(t, gjson.GetBytes(rec.Body.Bytes(), "error.message").String(), wantMessage)
 								require.Empty(t, calls)
 							} else {
 								require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())

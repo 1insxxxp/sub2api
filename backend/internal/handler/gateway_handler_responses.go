@@ -79,7 +79,9 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		if _, matched, _ := openaivideo.Reference(body); matched &&
 			(h.openAIGatewayService.IsCodexVideoReadBridgeEnabled(c.Request.Context(), nil, apiKey) ||
 				h.openAIGatewayService.IsCodexVideoReadBridgeEnabledForAPIKey(c.Request.Context(), apiKey)) {
-			h.responsesErrorResponse(c, http.StatusBadRequest, "invalid_request_error", "video_read requires an OpenAI OAuth or video_read-enabled API key group")
+			const message = "video_read is not supported for this model or group"
+			markLocalGatewayError(c, http.StatusBadRequest, "invalid_request", message)
+			h.responsesErrorResponse(c, http.StatusBadRequest, "invalid_request_error", message)
 			return
 		}
 	}
@@ -696,7 +698,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 					h.handleResponsesFailoverExhausted(c, failoverErr, true)
 					return
 				}
-				if service.ModelFirstOutputKeepaliveAdjustedWrittenSize(c) != writerSizeBeforeForward {
+				if c.Writer.Written() {
 					streamStarted = true
 				}
 				action := fs.HandleFailoverError(requestCtx, h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)

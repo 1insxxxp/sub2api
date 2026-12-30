@@ -96,7 +96,7 @@ func TestAnthropicStreamFirstTokenSkipsUpstreamPing(t *testing.T) {
 			name: "messages to responses",
 			run: func(c *gin.Context, resp *http.Response, start time.Time) (*int, error) {
 				svc := &GatewayService{cfg: newConfig(0)}
-				result, err := svc.handleResponsesStreamingResponse(resp, c, model, model, nil, start, apicompat.ResponsesClientToolMapping{})
+				result, err := svc.handleResponsesStreamingResponse(resp, c, model, model, "", nil, start, apicompat.ResponsesClientToolMapping{})
 				if err != nil {
 					return nil, err
 				}

@@ -14,6 +14,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 type antigravityCompatProtocol uint8
@@ -77,7 +78,7 @@ func (s *AntigravityGatewayService) ForwardAsChatCompletions(
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadRequest, "invalid_request_error", "model is required")
 	}
 
-	responsesRequest, err := apicompat.ChatCompletionsToResponsesWithMinOutputTokens(&request, 0)
+	responsesRequest, err := apicompat.ChatCompletionsToResponsesForGeminiWithMinOutputTokens(&request, 0)
 	if err != nil {
 		if writeChatInputAudioValidationError(c, err) {
 			return nil, err
@@ -361,6 +362,12 @@ func (s *AntigravityGatewayService) buildAntigravityCompatGeminiBody(
 		}
 		if cleaned, cleanErr := cleanGeminiRequest(body); cleanErr == nil {
 			body = cleaned
+		}
+		if claudeRequest != nil && claudeRequest.MaxTokensPresent {
+			body, err = sjson.SetBytes(body, "generationConfig.maxOutputTokens", claudeRequest.MaxTokens)
+			if err != nil {
+				return nil, err
+			}
 		}
 		return s.wrapV1InternalRequest(projectID, mappedModel, body)
 	}

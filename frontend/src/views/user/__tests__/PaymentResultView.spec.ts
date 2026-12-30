@@ -393,13 +393,14 @@ describe('PaymentResultView', () => {
     }
     const wrapper = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
     await flushPromises()
-    expect(wrapper.text()).toContain('payment.result.success')
+    expect(wrapper.text()).toContain('payment.result.processing')
     await vi.advanceTimersByTimeAsync(2000)
     expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(2)
     expect(refreshUser).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(8000)
     expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(3)
     expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('payment.result.success')
     expect(fetchActiveSubscriptions).not.toHaveBeenCalled()
   })
 
@@ -417,14 +418,15 @@ describe('PaymentResultView', () => {
     expect(wrapper.text()).toContain('payment.result.success')
   })
 
-  it('bounds polling for an order that stays in RECHARGING', async () => {
+  it('slows polling for an order that stays in RECHARGING', async () => {
     vi.useFakeTimers()
     routeState.query = { order_id: '42' }
     pollOrderStatus.mockResolvedValue(orderFactory('RECHARGING'))
     mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
     await flushPromises()
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(pollOrderStatus).toHaveBeenCalledTimes(16)
+    // Initial read, 15 two-second intervals, then 3 ten-second intervals.
+    expect(pollOrderStatus).toHaveBeenCalledTimes(19)
     expect(refreshUser).not.toHaveBeenCalled()
   })
 
