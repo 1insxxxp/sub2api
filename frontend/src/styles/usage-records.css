@@ -137,7 +137,7 @@ html.workspace-console-theme.passion-ui .user-usage-workspace .workspace-records
   background: var(--p-color-hover);
   color: var(--p-color-text);
 }
-html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-workspace .usage-record-tabs-segmented > .tab.tab-active {
+html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-usage-workspace) .usage-record-tabs-segmented > .tab.tab-active {
   border-color: var(--p-color-border-subtle);
   background: var(--p-color-active);
   box-shadow: none;
@@ -371,4 +371,76 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
   }
   .user-usage-workspace .usage-chart-toggle-label,
   .user-usage-workspace .usage-chart-toggle-chevron { display: none; }
+}
+
+@media (max-width: 767px) {
+  .user-usage-workspace[data-theme='light'] .usage-range-bar {
+    flex-wrap: nowrap;
+    padding-block: 0 var(--p-space-12);
+    border: 0;
+  }
+  .user-usage-workspace[data-theme='light'] .usage-range-bar .p-range { flex: 1 1 0; }
+  html.workspace-console-theme .passion-workspace-shell .user-usage-workspace[data-theme='light'] .usage-range-bar :is(.p-range > button, .usage-chart-toggle) {
+    min-height: 38px;
+    font-size: 14px;
+  }
+  .user-usage-workspace[data-theme='light'] .usage-range-bar :is(.p-range > button, .usage-chart-toggle)::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .user-usage-workspace[data-theme='light'] .usage-chart-toggle {
+    flex: none;
+    justify-content: center;
+    background: var(--p-color-primary);
+    color: var(--p-color-on-primary);
+  }
+  .user-usage-workspace[data-theme='light'] .usage-chart-toggle:is(:active, [aria-expanded='true']) {
+    background: var(--p-color-primary-hover);
+  }
+  .user-usage-workspace[data-theme='light'] .usage-chart-toggle .p-icon { color: inherit; }
+  .user-usage-workspace[data-theme='light'] .workspace-stats .passion-usage-stats {
+    padding: var(--p-space-16);
+    gap: var(--p-space-8) var(--p-space-16);
+    border: 0;
+  }
+  .user-usage-workspace[data-theme='light'] .workspace-stats :is(.usage-summary-detail, .usage-cache-detail, .p-stat dd + dd) {
+    margin-top: var(--p-space-2);
+    font-weight: 400;
+  }
+  .user-usage-workspace[data-theme='light'] .usage-analytics-content { margin-top: var(--p-space-12); }
+  .user-usage-workspace[data-theme='light'] .usage-records-section {
+    gap: 0;
+    padding-block-start: var(--p-space-16);
+  }
+  .user-usage-workspace[data-theme='light'] .usage-record-filter-panel {
+    padding: 0 var(--p-space-16) var(--p-space-8);
+  }
+  .user-usage-workspace[data-theme='light'] .usage-record-filter-panel .p-filter-panel-leading { padding-block-end: var(--p-space-6); }
+  .user-usage-workspace[data-theme='light'] .usage-record-filter-panel .p-filter-panel-header { row-gap: var(--p-space-6); }
+  .user-usage-workspace[data-theme='light'] .usage-record-filter-panel .p-filter-panel-toggle { padding-inline: var(--p-space-8); }
+  .user-usage-workspace[data-theme='light'] :is(.usage-empty-response-intro, .usage-record-pagination, .p-error-state) {
+    padding-inline: var(--p-space-16);
+  }
+  .user-usage-workspace[data-theme='light'] .usage-record-pagination { padding-block-end: var(--p-space-8); }
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-usage-workspace[data-theme='light'] .usage-records-surface {
+    border: 0;
+    border-top: 1px solid var(--p-color-border-subtle);
+    border-radius: 0 0 var(--p-radius-control) var(--p-radius-control);
+  }
+  .user-usage-workspace[data-theme='light'] .usage-results-panel .p-empty {
+    min-height: 144px;
+    align-content: center;
+    padding-block: var(--p-space-24);
+    color: var(--p-color-text-secondary);
+  }
+  .user-usage-workspace[data-theme='light'] .usage-results-panel .p-empty strong {
+    max-width: 260px;
+    font: 400 14px/20px var(--p-font-sans);
+    text-wrap: balance;
+  }
+}
+
+@media (max-width: 359px) {
+  .user-usage-workspace[data-theme='light'] .usage-record-filter-panel { padding-inline: var(--p-space-8); }
 }

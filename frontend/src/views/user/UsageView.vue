@@ -23,7 +23,7 @@
           </PButton>
         </div>
 
-        <UsageStatsCards v-if="usageStats" passion always-expanded data-testid="usage-stats-grid" class="workspace-stats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
+        <UsageStatsCards v-if="usageStats" passion always-expanded data-testid="usage-stats-grid" class="workspace-stats workspace-panel" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
         <PSpinner v-else-if="endpointStatsLoading" :label="t('common.loading')" />
         <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
 
@@ -89,18 +89,18 @@
         </div>
       </section>
 
-      <section class="usage-records-section" :aria-label="activeResultsLabel" data-testid="usage-records-section">
+      <section class="usage-records-section workspace-panel" :aria-label="activeResultsLabel" data-testid="usage-records-section">
       <PFilterPanel layout="bar" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
         <template #leading>
-          <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented" role="group" :aria-label="t('nav.usage')">
+          <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented p-segment-buttons" role="group" :aria-label="t('nav.usage')">
             <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
-              {{ t('usage.tabs.usage') }}
+              <span>{{ t('usage.tabs.usage') }}</span>
             </button>
             <button v-if="errorViewEnabled" type="button" class="tab" :aria-pressed="activeTab === 'errors'" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
-              {{ t('usage.tabs.errors') }}
+              <span>{{ t('usage.tabs.errors') }}</span>
             </button>
             <button data-testid="empty-response-tab" type="button" class="tab" :aria-pressed="activeTab === 'emptyResponses'" :class="{ 'tab-active': activeTab === 'emptyResponses' }" @click="switchToEmptyResponses">
-              {{ t('usage.tabs.emptyResponses') }}
+              <span>{{ t('usage.tabs.emptyResponses') }}</span>
             </button>
           </div>
           <span class="usage-results-count" aria-live="polite">

@@ -110,8 +110,10 @@ def check(browser, args, width, theme):
     expect(records_tab).to_have_attribute('aria-selected', 'true')
     expect(panel.locator('[data-testid=invitees-mobile]' if width < 768 else '[data-testid=invitees-desktop]')).to_be_visible()
     canvas = 'rgb(250, 250, 250)' if theme == 'light' else 'rgb(0, 0, 0)'
-    for selector in ('.sidebar', '.app-header-shell', '.passion-workspace-shell'):
+    for selector in ('.sidebar', '.passion-workspace-shell'):
         expect(page.locator(selector)).to_have_css('background-color', canvas)
+    header_color = 'rgb(255, 255, 255)' if width < 768 and theme == 'light' else canvas
+    expect(page.locator('.app-header-shell')).to_have_css('background-color', header_color)
     if width >= 768 and theme == 'light':
         table = panel.locator('[data-testid=invitees-desktop]')
         expect(table).to_have_css('background-color', 'rgb(255, 255, 255)')

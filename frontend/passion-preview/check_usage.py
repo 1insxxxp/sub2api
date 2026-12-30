@@ -133,35 +133,56 @@ def check(browser, args, width, theme):
         records = root.locator('.usage-records-section')
         tabs = records.get_by_test_id('usage-record-tabs')
         tab_buttons = tabs.get_by_role('button')
-        tab_styles = tabs.evaluate('''el => {
+        mobile_light = width < 768 and theme == 'light'
+        tab_styles = tabs.evaluate('''(el, mobileLight) => {
           const rootStyle = getComputedStyle(el.closest('.user-usage-workspace'));
           const groupStyle = getComputedStyle(el);
-          const active = getComputedStyle(el.querySelector('.tab-active'));
-          const inactive = getComputedStyle(el.querySelector('.tab:not(.tab-active)'));
+          const target = mobileLight ? ' > span' : '';
+          const active = getComputedStyle(el.querySelector('.tab-active' + target));
+          const inactive = getComputedStyle(el.querySelector('.tab:not(.tab-active)' + target));
           return {
             groupSurface: groupStyle.backgroundColor,
             groupBorder: groupStyle.borderTopColor,
             activeBackground: active.backgroundColor,
             activeColor: active.color,
-            activeBorder: active.borderTopColor,
+            activeBorder: mobileLight ? active.borderTopWidth : active.borderTopColor,
             inactiveBackground: inactive.backgroundColor,
             inactiveColor: inactive.color,
             activeWeight: active.fontWeight,
             activeFamily: active.fontFamily,
             pageFamily: rootStyle.fontFamily,
           };
-        }''')
+        }''', mobile_light)
         expected_group = 'rgb(245, 245, 245)' if theme == 'light' else 'rgb(21, 21, 21)'
         expected_border = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
         expected_active = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
         expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
         expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
+        if mobile_light:
+            expected_group = 'rgb(255, 255, 255)'
+            expected_active = 'rgb(242, 242, 242)'
+            expected_text = 'rgb(23, 23, 23)'
+            expected_secondary = 'rgb(76, 76, 76)'
+            expect(page.locator('.app-header-shell')).to_have_css('background-color', expected_group)
+            expect(page.locator('.app-header-shell')).to_have_css('height', '56px')
+            expect(records).to_have_css('background-color', expected_group)
+            expect(tabs).to_have_css('height', '32px')
+            expect(tabs.locator('.tab-active')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
+            expect(tabs.locator('.tab-active > span')).to_have_css('height', '22px')
+            expect(tabs.locator('.tab-active > span')).to_have_css('font-size', '14px')
+            expect(root.locator('.date-picker-trigger')).to_have_css('border-color', 'rgb(232, 232, 232)')
+            expect(root.locator('.usage-chart-toggle')).to_have_css('background-color', expected_text)
+            assert root.locator('.usage-range-bar button').evaluate_all('''buttons => buttons.every(button => {
+              const r = button.getBoundingClientRect();
+              return [r.top - 2, r.bottom + 2].every(y =>
+                document.elementFromPoint(r.left + r.width / 2, y)?.closest('button') === button);
+            })'''), ('Toolbar touch area', width)
         assert tab_styles == {
             'groupSurface': expected_group,
             'groupBorder': expected_border,
             'activeBackground': expected_active,
             'activeColor': expected_text,
-            'activeBorder': expected_border,
+            'activeBorder': '0px' if mobile_light else expected_border,
             'inactiveBackground': 'rgba(0, 0, 0, 0)',
             'inactiveColor': expected_secondary,
             'activeWeight': '500',
@@ -177,7 +198,8 @@ def check(browser, args, width, theme):
             centers = [box['y'] + box['height'] / 2 for box in (item.bounding_box() for item in buttons)]
             assert max(centers) - min(centers) <= 1, ('Misaligned record toolbar', width, theme, centers)
             if width < 768:
-                assert tabs.bounding_box()['width'] >= records.bounding_box()['width'] - 2, (width, theme)
+                inset = (9 if width < 360 else 17) if mobile_light else 0
+                assert abs(tabs.bounding_box()['width'] + 2 * inset - records.bounding_box()['width']) <= 1, (width, theme)
                 assert tabs.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), ('Clipped tab', width, theme)
                 assert tab_buttons.evaluate_all('''buttons => buttons.every(button =>
                   button.offsetHeight >= 44 && button.scrollWidth <= button.clientWidth + 1)'''), (width, theme)
@@ -265,7 +287,7 @@ def check(browser, args, width, theme):
             filters.click()
             expect(filter_content).to_be_hidden()
         surface_box = records.locator('.usage-records-surface').bounding_box()
-        assert abs(surface_box['width'] - records.bounding_box()['width']) <= 1, (width, theme, surface_box)
+        assert abs(surface_box['width'] + (2 if mobile_light else 0) - records.bounding_box()['width']) <= 1, (width, theme, surface_box)
         first_record_limit = 640 if width == 1024 else 580
         assert surface_box['y'] < first_record_limit, ('First record too low', width, theme, surface_box)
         if width in (320, 390):
@@ -507,6 +529,10 @@ def check(browser, args, width, theme):
         expect(records.locator('.usage-record-pagination')).to_have_count(0)
         snapshot('empty')
         empty_height = records.locator('.admin-table-empty').bounding_box()['height']
+        if mobile_light:
+            expect(empty.locator('.p-icon')).to_have_css('width', '32px')
+            expect(empty.locator('strong')).to_have_css('color', expected_secondary)
+            assert empty_height >= 144, (width, theme, empty_height)
         assert empty_height < 150, (width, theme, empty_height, empty.evaluate('''el => {
           const nodes = [];
           for (let node = el; node && !node.matches('.usage-records-surface'); node = node.parentElement) {

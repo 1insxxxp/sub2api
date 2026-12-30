@@ -47,7 +47,8 @@ def check_sidebar(page, args, surface, width, mode, palette):
     assert root.evaluate('el => getComputedStyle(el).fontSize') == '16px'
     sidebar = page.locator('#app-sidebar')
     expect(sidebar.locator('.sidebar-logo .gateway-mark path')).to_have_count(1)
-    assert page.locator('.app-header-shell').bounding_box()['height'] == sidebar.locator('.sidebar-header').bounding_box()['height'] == 52
+    header_height = 56 if width < 768 and mode == 'light' else 52
+    assert page.locator('.app-header-shell').bounding_box()['height'] == sidebar.locator('.sidebar-header').bounding_box()['height'] == header_height
     menu = page.locator('[data-test="header-sidebar-toggle"]')
     expect(menu).to_be_visible()
     if width < 1024:

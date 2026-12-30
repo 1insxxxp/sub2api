@@ -71,7 +71,7 @@ def check_header_actions(page, width, mode):
         }'''))
     assert hover and all(style == hover[0] for style in hover), f'Header hover mismatch at {width}/{mode}: {hover}'
     assert hover[0][0] != 'rgba(0, 0, 0, 0)' and hover[0][2:] == ['rgba(0, 0, 0, 0)', '6px', 'none'], hover
-    assert page.locator('.app-header-shell').bounding_box()['height'] == 52
+    assert page.locator('.app-header-shell').bounding_box()['height'] == (56 if width < 768 and mode == 'light' else 52)
     expect(page.locator('.app-header-actions .announcement-unread-dot')).to_be_visible()
     if width < 1024:
         bell.tap()
@@ -228,8 +228,10 @@ def check_page(browser, args, width, mode):
     toolbar = workspace.locator('.accounts-toolbar')
     query = toolbar.get_by_role('searchbox')
     canvas = 'rgb(250, 250, 250)' if mode == 'light' else 'rgb(0, 0, 0)'
-    for selector in ('.sidebar', '.app-header-shell', '.passion-workspace-shell'):
+    for selector in ('.sidebar', '.passion-workspace-shell'):
         expect(page.locator(selector)).to_have_css('background-color', canvas)
+    header_color = 'rgb(255, 255, 255)' if width < 768 and mode == 'light' else canvas
+    expect(page.locator('.app-header-shell')).to_have_css('background-color', header_color)
     if mode == 'light':
         expect(toolbar.locator('.p-input').first).to_have_css('background-color', 'rgb(255, 255, 255)')
     for focused in (False, True):
