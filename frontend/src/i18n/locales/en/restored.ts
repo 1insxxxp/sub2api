@@ -104,7 +104,6 @@ export default {
     consumptionRewardLocked: 'Meet the check-in requirements to claim the base reward for your spend tier.',
     consumptionRebateSummary: 'Plus {rate}% of yesterday\'s spend, capped at {cap} per day; this rebate: {amount}.',
     rewardRulesTitle: 'Reward rules',
-    rewardRulesBasis: 'Base rewards use actual spend from the previous Beijing-time calendar day.',
     rewardRuleUnderTenCents: '< $0.10',
     rewardRuleUnavailable: '—',
     rewardRuleTenCentsToFive: '$0.10–$5',

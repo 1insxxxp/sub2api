@@ -15,36 +15,38 @@
 
       <template v-else-if="status">
         <section class="checkin-overview" aria-labelledby="checkin-overview-title">
-          <div class="checkin-overview-copy" aria-live="polite">
-            <h2 id="checkin-overview-title">
-              <PIcon :name="status.checked_in ? 'checkCircle' : 'gift'" />
-              {{ status.checked_in ? t('checkin.creditedToday') : basePreview ? t('checkin.todayBaseReward') : t('checkin.todayReward') }}
-            </h2>
-            <strong v-if="rewardText" class="checkin-amount" data-test="checkin-overview-reward">{{ rewardText }}</strong>
-            <strong v-else class="checkin-state">{{ canCheckin ? t('checkin.todayReady') : t('checkin.unavailable') }}</strong>
+          <div class="checkin-today">
+            <div class="checkin-overview-copy" aria-live="polite">
+              <span class="checkin-reward-icon"><PIcon :name="status.checked_in ? 'checkCircle' : 'gift'" /></span>
+              <h2 id="checkin-overview-title">
+                {{ status.checked_in ? t('checkin.creditedToday') : basePreview ? t('checkin.todayBaseReward') : t('checkin.todayReward') }}
+              </h2>
+              <strong v-if="rewardText" class="checkin-amount" data-test="checkin-overview-reward">{{ rewardText }}</strong>
+              <strong v-else class="checkin-state">{{ canCheckin ? t('checkin.todayReady') : t('checkin.unavailable') }}</strong>
+            </div>
+            <div class="checkin-overview-meta">
+              <p v-if="status.enabled && !status.blacklisted && status.streak_enabled !== false && status.next_streak_rule?.lottery_attempts" class="checkin-next-streak">
+                <PIcon name="sparkles" size="small" />
+                {{ t('checkin.nextStreakLottery', { day: status.next_streak_rule.day, count: status.next_streak_rule.lottery_attempts }) }}
+              </p>
+            </div>
+            <PButton v-if="canCheckin" data-test="checkin-submit" variant="primary" size="comfortable"
+              :loading="submitting" class="checkin-submit-button" @click="handleCheckin">
+              <template #leading><PIcon name="calendar" /></template>
+              {{ t('checkin.action') }}
+            </PButton>
+            <span v-else-if="status.checked_in" class="checkin-complete"><PIcon name="check" />{{ t('checkin.checked') }}</span>
           </div>
-          <div class="checkin-overview-meta">
-            <p v-if="status.enabled && !status.blacklisted && status.streak_enabled !== false && status.next_streak_rule?.lottery_attempts" class="checkin-next-streak">
-              <PIcon name="sparkles" size="small" />
-              {{ t('checkin.nextStreakLottery', { day: status.next_streak_rule.day, count: status.next_streak_rule.lottery_attempts }) }}
-            </p>
+          <div class="checkin-stats" role="group" :aria-label="t('checkin.summaryLabel')">
+            <PStat :label="t('checkin.totalRewardAmount')" :value="status.lifetime_reward_amount ?? 0" :format-value="formatUsd" animated="updates" />
+            <PStat :label="t('checkin.streakCount')" :value="status.current_streak" :unit="t('checkin.dayUnit')" animated="updates" />
+            <PStat :label="t('checkin.totalDays')" :value="status.lifetime_checkin_days" :unit="t('checkin.dayUnit')" animated="updates" />
+            <PStat :label="t('checkin.monthRewardTotal')" :value="monthRewardTotal" :format-value="formatUsd" animated="updates" />
           </div>
-          <PButton v-if="canCheckin" data-test="checkin-submit" variant="primary" size="comfortable"
-            :loading="submitting" class="checkin-submit-button" @click="handleCheckin">
-            <template #leading><PIcon name="calendar" /></template>
-            {{ t('checkin.action') }}
-          </PButton>
-          <span v-else-if="status.checked_in" class="checkin-complete"><PIcon name="check" />{{ t('checkin.checked') }}</span>
         </section>
 
         <div class="checkin-workspace">
           <section class="checkin-calendar-panel" :aria-label="t('checkin.calendarLabel')">
-            <div class="checkin-stats" role="group" :aria-label="t('checkin.summaryLabel')">
-              <PStat :label="t('checkin.totalRewardAmount')" :value="status.lifetime_reward_amount ?? 0" :format-value="formatUsd" animated="updates" />
-              <PStat :label="t('checkin.streakCount')" :value="status.current_streak" :unit="t('checkin.dayUnit')" animated="updates" />
-              <PStat :label="t('checkin.totalDays')" :value="status.lifetime_checkin_days" :unit="t('checkin.dayUnit')" animated="updates" />
-              <PStat :label="t('checkin.monthRewardTotal')" :value="monthRewardTotal" :format-value="formatUsd" animated="updates" />
-            </div>
             <header class="checkin-calendar-header">
               <h2 aria-live="polite">{{ monthLabel }}</h2>
               <div class="checkin-month-controls" role="group" :aria-label="t('checkin.calendarLabel')">
@@ -68,19 +70,18 @@
                 <span v-if="checkedDates.has(cell.date)" class="checkin-day-check"><PIcon name="check" size="small" /></span>
                 <span v-if="cell.date === todayKey" class="checkin-day-today-dot" aria-hidden="true" />
               </button>
+              <span v-for="blank in trailingBlankCount" :key="`end-${blank}`" class="checkin-calendar-blank" aria-hidden="true" />
             </div>
             <div class="checkin-calendar-legend">
               <span><PIcon name="check" size="small" />{{ t('checkin.calendarLegendChecked') }}</span>
               <span><i aria-hidden="true" />{{ t('checkin.calendarLegendToday') }}</span>
             </div>
-
           </section>
 
           <aside class="checkin-detail-panel" :aria-label="consumptionBased ? t('checkin.rewardRulesTitle') : t('checkin.eligibilityTitle')"
             :data-test="consumptionBased ? 'consumption-reward-rules' : undefined">
             <section v-if="consumptionBased" class="checkin-reward-rules">
               <h2><PIcon name="gift" />{{ t('checkin.rewardRulesTitle') }}</h2>
-              <p>{{ t('checkin.rewardRulesBasis') }}</p>
               <table class="checkin-rule-tiers">
                 <thead><tr><th scope="col">{{ t('checkin.previousDayUsage') }}</th><th scope="col">{{ t('checkin.tierReward') }}</th></tr></thead>
                 <tbody>
@@ -223,6 +224,8 @@ const monthDays = computed(() => {
   })
 })
 
+const trailingBlankCount = computed(() => (7 - (leadingBlankCount.value + monthDays.value.length) % 7) % 7)
+
 const eligibilityCriteria = computed(() => {
   const current = status.value
   if (!current || current.whitelist_exempt) return []
@@ -346,7 +349,8 @@ onMounted(() => void loadStatus())
 
 <style scoped>
 .checkin-page {
-  --rule: 1px solid var(--p-color-border-subtle);
+  --divider: color-mix(in srgb, var(--p-color-text) 5%, var(--p-color-border-subtle));
+  --rule: 1px solid var(--divider);
   --muted: var(--p-color-text-secondary);
   --inset: var(--p-space-24);
   container-type: inline-size;
@@ -357,22 +361,45 @@ onMounted(() => void loadStatus())
 .checkin-loading,
 .checkin-load-error { display: grid; gap: var(--p-space-16); padding-block: var(--p-space-24); }
 .checkin-load-error { min-height: 14rem; place-content: center; justify-items: center; color: var(--muted); }
-.checkin-overview {
-  display: grid;
-  grid-template-columns: minmax(13rem, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--p-space-24);
-  padding-block: var(--p-space-8) var(--p-space-24);
-  border-bottom: var(--rule);
+.checkin-overview,
+.checkin-calendar-grid,
+.checkin-rule-tiers {
+  border: var(--rule);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  box-shadow: var(--workspace-panel-shadow, none);
 }
-.checkin-overview h2,
+.checkin-today {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--p-space-16);
+  padding: var(--p-space-16) var(--inset);
+}
+.checkin-overview-copy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--p-space-2) var(--p-space-12);
+}
+.checkin-reward-icon {
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--p-radius-surface);
+  color: var(--p-color-brand);
+  background: var(--p-color-brand-soft);
+}
+.checkin-reward-icon :deep(svg) { width: 1.25rem; height: 1.25rem; }
 .checkin-detail-panel h2,
 .checkin-complete,
 .checkin-next-streak,
 .checkin-calendar-legend span { display: flex; align-items: center; gap: var(--p-space-6); }
 .checkin-overview h2 { font: var(--p-type-label); color: var(--muted); }
 .checkin-amount,
-.checkin-state { display: block; margin-top: var(--p-space-6); font: var(--p-type-page); }
+.checkin-state { font: var(--p-type-page); }
 .checkin-amount { font-size: 1.875rem; line-height: 1.2; white-space: nowrap; }
 .checkin-overview-meta {
   display: grid;
@@ -382,7 +409,6 @@ onMounted(() => void loadStatus())
   font-weight: 400;
 }
 .checkin-next-streak :deep(svg),
-.checkin-overview h2 :deep(svg),
 .checkin-complete { color: var(--p-color-brand); }
 .checkin-complete { font: var(--p-type-label); white-space: nowrap; }
 .checkin-submit-button { min-width: 8rem; }
@@ -394,19 +420,29 @@ onMounted(() => void loadStatus())
   margin-top: var(--p-space-24);
 }
 .checkin-calendar-panel { min-width: 0; padding-right: var(--inset); }
-.checkin-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: var(--p-space-20); border-bottom: var(--rule); }
+.checkin-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: var(--p-space-16) var(--inset);
+  border-top: var(--rule);
+  border-radius: 0 0 var(--p-radius-surface) var(--p-radius-surface);
+  background: linear-gradient(120deg, var(--p-color-surface), var(--p-color-canvas));
+}
 .checkin-stats :deep(.p-stat) { display: flex; flex-direction: column; justify-content: space-between; }
 .checkin-stats :deep(.p-stat + .p-stat) { padding-left: var(--inset); border-left: var(--rule); }
 .checkin-stats :deep(.p-stat small) { color: var(--muted); }
 .checkin-calendar-header,
 .checkin-rule-progress-label { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-8); }
-.checkin-calendar-header { margin-block: var(--p-space-16) var(--p-space-8); }
+.checkin-calendar-header { margin-bottom: var(--p-space-12); }
+.checkin-calendar-header h2,
+.checkin-detail-panel h2 { font: var(--p-type-section); }
 .checkin-month-controls { display: flex; align-items: center; gap: var(--p-space-4); flex: none; }
 .checkin-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-top: var(--rule);
-  border-left: var(--rule);
+  gap: 1px;
+  background: var(--divider);
+  overflow: hidden;
 }
 .checkin-weekday,
 .checkin-calendar-blank,
@@ -414,20 +450,25 @@ onMounted(() => void loadStatus())
   display: grid;
   min-width: 0;
   place-items: center;
-  border-right: var(--rule);
-  border-bottom: var(--rule);
+  background: var(--p-color-surface);
 }
-.checkin-weekday { min-height: 2.25rem; padding-block: var(--p-space-6); color: var(--muted); font: var(--p-type-caption); }
-.checkin-calendar-blank { min-height: var(--p-space-48); }
+.checkin-weekday {
+  min-height: 2rem;
+  color: var(--muted);
+  background: var(--p-color-surface-muted);
+  font: var(--p-type-caption);
+  font-weight: 500;
+}
+.checkin-calendar-blank { background: var(--p-color-canvas); }
 .checkin-calendar-day {
   position: relative;
   min-height: 3.75rem;
-  border-radius: var(--p-radius-control);
+  border-radius: 0;
   align-content: center;
   gap: 2px;
   padding: var(--p-space-4);
   font-weight: 500;
-  transition: background-color var(--p-motion-control), border-color var(--p-motion-control);
+  transition: background-color var(--p-motion-control);
 }
 .checkin-day-number { line-height: 1.1; }
 .checkin-day-reward {
@@ -438,15 +479,17 @@ onMounted(() => void loadStatus())
   white-space: nowrap;
 }
 .checkin-calendar-day.is-selected .checkin-day-reward { color: var(--p-color-text); }
-.checkin-calendar-day:disabled { color: var(--p-color-text-disabled); cursor: default; opacity: .72; }
-.checkin-calendar-day.is-checked { background: color-mix(in srgb, var(--p-color-brand) 8%, transparent); color: var(--p-color-brand); }
+.checkin-calendar-day:disabled { color: var(--p-color-text-disabled); cursor: default; }
+.checkin-calendar-day:focus-visible { outline-offset: -3px; }
+.checkin-calendar-day.is-checked { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
 .checkin-calendar-day.is-today { box-shadow: inset 0 0 0 1px var(--p-color-brand); color: var(--p-color-brand); }
-.checkin-calendar-day.is-selected { background: var(--p-color-active); color: var(--p-color-text); box-shadow: inset 0 0 0 1px var(--p-color-border-control); }
-.checkin-day-check { position: absolute; bottom: 3px; right: 4px; display: flex; }
+.checkin-calendar-day.is-selected { background: var(--p-color-active); color: var(--p-color-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-color-text) 32%, var(--divider)); }
+.checkin-day-check { position: absolute; top: 3px; right: 4px; display: flex; }
 .checkin-day-check :deep(svg) { width: 13px; height: 13px; stroke-width: 2.25; }
 .checkin-day-today-dot,
 .checkin-calendar-legend i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.checkin-day-today-dot { position: absolute; bottom: 5px; }
+.checkin-day-today-dot { position: absolute; bottom: 5px; color: var(--p-color-brand); }
+.is-checked .checkin-day-today-dot { inset: 5px auto auto 5px; }
 .checkin-calendar-legend {
   display: flex;
   flex-wrap: wrap;
@@ -461,18 +504,19 @@ onMounted(() => void loadStatus())
 .checkin-detail-panel p { margin-top: var(--p-space-6); color: var(--muted); font: var(--p-type-label); font-weight: 400; }
 .checkin-rule-tiers {
   width: 100%;
-  margin-top: var(--p-space-16);
+  margin-top: var(--p-space-12);
+  overflow: hidden;
   border-collapse: separate;
   border-spacing: 0;
   font: var(--p-type-label);
 }
-.checkin-rule-tiers :is(th, td) { padding: 10px var(--p-space-8); font-weight: 400; text-align: left; }
+.checkin-rule-tiers :is(th, td) { padding: 10px var(--p-space-12); font-weight: 400; text-align: left; }
 .checkin-rule-tiers :last-child:is(th, td) { text-align: right; }
-.checkin-rule-tiers thead th { color: var(--muted); font: var(--p-type-caption); border-bottom: var(--rule); }
+.checkin-rule-tiers thead th { background: var(--p-color-surface-muted); color: var(--muted); font: var(--p-type-caption); }
+.checkin-rule-tiers tbody :is(th, td) { border-top: 1px solid var(--p-color-border-subtle); }
 .checkin-rule-tiers td { font-weight: 500; }
 .checkin-rule-tiers [aria-current] > * { color: var(--p-color-text); background: var(--p-color-active); font-weight: 600; }
-.checkin-rule-tiers [aria-current] th { border-radius: var(--p-radius-control) 0 0 var(--p-radius-control); }
-.checkin-rule-tiers [aria-current] td { border-radius: 0 var(--p-radius-control) var(--p-radius-control) 0; }
+.checkin-rule-tiers [aria-current] :deep(svg) { color: var(--p-color-brand); }
 .checkin-rule-tiers :deep(svg) { display: inline; margin-left: 2px; vertical-align: -3px; }
 .checkin-rebate { display: flex; align-items: baseline; gap: var(--p-space-12); padding-block: var(--p-space-16); font: var(--p-type-label); }
 .checkin-rebate strong { flex: none; font-weight: 600; }
@@ -483,45 +527,51 @@ onMounted(() => void loadStatus())
 .checkin-rule-progress-item,
 .checkin-daily-criterion { display: grid; gap: var(--p-space-8); }
 .checkin-rule-progress-label { font: var(--p-type-label); }
+.checkin-eligibility { padding-inline-end: var(--p-space-24); }
+.checkin-reward-rules h2 { min-height: var(--p-space-32); }
 .checkin-rule-progress-label strong { text-align: right; font-weight: 500; }
 .checkin-eligibility :deep(progress) { --p-color-surface-muted: var(--p-color-border-subtle); height: 6px; }
 
 @media (hover: hover) {
-  .checkin-calendar-day:enabled:not(.is-selected):hover { background: var(--p-color-active); border-color: var(--p-color-border-control); }
+  .checkin-calendar-day:enabled:not(.is-selected):hover { background: var(--p-color-hover); }
 }
 @container (max-width: 52rem) {
-  .checkin-workspace { --inset: var(--p-space-16); grid-template-columns: minmax(0, 1fr) minmax(18rem, 42%); }
-  .checkin-overview { gap: var(--p-space-16); grid-template-columns: auto minmax(0, 1fr) auto; }
+  .checkin-workspace, .checkin-overview { --inset: var(--p-space-16); }
+  .checkin-workspace { grid-template-columns: minmax(0, 1fr) minmax(18rem, 42%); }
   .checkin-amount { font-size: 1.5rem; }
-  .checkin-submit-button { min-width: 6rem; }
-  .checkin-calendar-grid { gap: 0; }
-  .checkin-day-check { right: 2px; bottom: 2px; }
+  .checkin-submit-button { min-width: 6rem; min-height: var(--p-size-touch-target); }
+  .checkin-day-check { right: 2px; top: 2px; }
 }
 @container (max-width: 43rem) {
   .checkin-workspace { grid-template-columns: minmax(0, 1fr); margin-top: var(--p-space-16); gap: var(--p-space-20); }
   .checkin-calendar-panel { padding-right: 0; }
-  .checkin-detail-panel { padding: var(--p-space-20) 0 0; border-top: var(--rule); border-left: 0; }
-  .checkin-overview { grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-12); padding-block: 0 var(--p-space-16); }
+  .checkin-detail-panel { padding: 0; border-left: 0; }
+  .checkin-eligibility { padding-inline-end: var(--p-space-12); }
+  .checkin-reward-rules h2 { min-height: 0; }
+  .checkin-today { grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-12); padding-block: var(--p-space-12); }
   .checkin-overview-meta { grid-area: 2 / 1 / auto / -1; }
   .checkin-overview-meta:empty { display: none; }
-  .checkin-stats { padding-bottom: var(--p-space-16); }
-  .checkin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-12); }
+  .checkin-state, .checkin-amount { font-size: 1.25rem; line-height: 1.25; }
+  .checkin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-12); padding-block: var(--p-space-12); }
   .checkin-stats :deep(.p-stat:nth-child(odd)) { padding-left: 0; border-left: 0; }
-  .checkin-stats :deep(.p-stat dd:first-of-type) { font-size: 1.25rem; }
+  .checkin-stats :deep(.p-stat dd:first-of-type) { font-size: 1.125rem; }
   .checkin-stats :deep(.p-stat dt), .checkin-stats :deep(.p-stat small) { font: var(--p-type-caption); }
-  .checkin-calendar-header { margin-block: var(--p-space-12) var(--p-space-4); }
-  .checkin-calendar-blank,
-  .checkin-calendar-day { min-height: var(--p-size-touch-target); }
-  .checkin-day-check :deep(svg) { width: 11px; height: 11px; }
+  .checkin-calendar-header { margin-bottom: var(--p-space-8); }
+  .checkin-calendar-day { min-height: var(--p-size-touch-target); padding-inline: 0; }
+  .checkin-day-check :deep(svg) { width: 10px; height: 10px; }
   .checkin-calendar-legend { margin-top: var(--p-space-12); }
+  .checkin-rule-tiers :is(th, td) { padding-block: var(--p-space-8); }
 }
 @container (max-width: 23rem) {
-  .checkin-workspace { --inset: var(--p-space-8); }
-  .checkin-amount, .checkin-state { font-size: 1.25rem; }
+  .checkin-overview { --inset: var(--p-space-12); }
+  .checkin-overview-copy { column-gap: var(--p-space-8); }
+  .checkin-amount { font-size: 1rem; }
+  .checkin-reward-icon { width: 2rem; height: 2rem; }
   .checkin-submit-button { min-width: 0; padding-inline: var(--p-space-12); }
   .checkin-month-controls { gap: var(--p-space-2); }
   .checkin-calendar-header h2 { font-size: .875rem; }
-  .checkin-rule-tiers :is(th, td) { padding-inline: var(--p-space-4); font-size: .75rem; }
+  .checkin-day-reward { font-size: .625rem; }
+  .checkin-rule-tiers :is(th, td) { padding-inline: var(--p-space-8); font-size: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .checkin-calendar-day { transition: none; }

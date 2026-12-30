@@ -103,7 +103,6 @@ export default {
     consumptionRewardLocked: '达到签到资格后可领取对应消费档位的基础奖励。',
     consumptionRebateSummary: '另返昨日消费的 {rate}%，单日最多 {cap}；本次返利 {amount}。',
     rewardRulesTitle: '奖励规则',
-    rewardRulesBasis: '按北京时间前一自然日的实际消费计算基础奖励。',
     rewardRuleUnderTenCents: '< $0.10',
     rewardRuleUnavailable: '—',
     rewardRuleTenCentsToFive: '$0.10–$5',
