@@ -1009,6 +1009,14 @@ function customMenuSection(item: Pick<CustomMenuItem, 'label' | 'section'>): Sid
   return modelPlazaLabels.has(label) ? 'models' : 'account'
 }
 
+// 简易模式不显示管理员的个人区，两种布局仍使用相同的渠道入口和开关。
+function channelNavItems(): NavItem[] {
+  return [
+    { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, featureFlag: flagAvailableChannels },
+    { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
+  ]
+}
+
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含仪表盘（用户端），false 时不含（管理员的个人区已经有独立仪表盘入口）。
 //
@@ -1171,6 +1179,9 @@ const customMenuItemsForAdmin = computed(() => {
 
 // Admin navigation items
 const adminNavItems = computed((): NavItem[] => {
+  const monitor: NavItem = {
+    path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: SignalIcon, featureFlag: flagChannelMonitor
+  }
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: AdminDashboardIcon },
     { path: '/admin/workbench', label: t('nav.adminWorkbench'), icon: AdminWorkbenchIcon },
@@ -1244,10 +1255,12 @@ const adminNavItems = computed((): NavItem[] => {
 
   const visible = applyFeatureFlags(baseItems)
 
-  // 简单模式下，在系统设置前插入 API密钥
+  // 简易模式保留监控配置，不展开渠道定价、订阅等完整管理菜单。
   if (authStore.isSimpleMode) {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
+    if (flagChannelMonitor()) filtered.push(monitor)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
+    filtered.push(...applyFeatureFlags(channelNavItems()))
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: AdminSettingsIcon })
     for (const cm of customMenuItemsForAdmin.value) {

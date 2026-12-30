@@ -25,6 +25,12 @@ const AUTO_REFRESH_INTERVAL = 60 * 1000 // 60 seconds for user data refresh
 const VISIBLE_BALANCE_INTERVAL = 15_000
 const TOKEN_REFRESH_BUFFER = 120 * 1000 // 120 seconds before expiry to refresh token
 
+function sessionChangedError() {
+  return Object.assign(new Error('Authentication session changed while refreshing.'), {
+    code: 'AUTH_SESSION_CHANGED'
+  })
+}
+
 type PendingAuthTokenField = 'pending_auth_token' | 'pending_oauth_token'
 
 interface PendingAuthSessionSummary {
@@ -437,6 +443,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       const userData = await refreshUser()
+      if (session !== sessionVersion) throw sessionChangedError()
       startAutoRefresh()
 
       // Start proactive token refresh if we have refresh token and expiry info

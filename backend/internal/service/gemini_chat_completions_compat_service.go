@@ -57,16 +57,13 @@ func (s *GeminiMessagesCompatService) ForwardAsChatCompletions(
 	includeUsage := ccReq.StreamOptions == nil || ccReq.StreamOptions.IncludeUsage
 
 	// 历史推理内容不回传给 Gemini：Gemini 的思考连续性由 thoughtSignature 承载。
-	for i := range ccReq.Messages {
-		ccReq.Messages[i].ReasoningContent = ""
-		ccReq.Messages[i].Reasoning = ""
-		if ccReq.Messages[i].Role == "assistant" {
-			ccReq.Messages[i].Content = dropChatReasoningContentParts(ccReq.Messages[i].Content)
-		}
-	}
+	dropChatHistoryReasoning(ccReq.Messages)
 
 	responsesReq, err := apicompat.ChatCompletionsToResponsesWithMinOutputTokens(&ccReq.ChatCompletionsRequest, 0)
 	if err != nil {
+		if writeChatInputAudioValidationError(c, err) {
+			return nil, err
+		}
 		return nil, s.writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 	}
 
@@ -684,18 +681,83 @@ func (s *GeminiMessagesCompatService) handleEmptyGeminiOpenAIResponse(c *gin.Con
 	}
 }
 
-func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFromGemini(
-	ctx context.Context,
-	c *gin.Context,
-	resp *http.Response,
-	startTime time.Time,
-	originalModel string,
-	account *Account,
-	isOAuth bool,
-	includeUsage bool,
-	firstOutputGuard *modelFirstOutputGuard,
-	firstOutputPolicy ModelFirstOutputTimeoutPolicy,
-) (*geminiStreamResult, error) {
+func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFromGemini(args ...any) (*geminiStreamResult, error) {
+	var (
+		ctx               context.Context
+		c                 *gin.Context
+		resp              *http.Response
+		startTime         time.Time
+		originalModel     string
+		account           *Account
+		isOAuth           bool
+		includeUsage      bool
+		firstOutputGuard  *modelFirstOutputGuard
+		firstOutputPolicy ModelFirstOutputTimeoutPolicy
+	)
+	switch len(args) {
+	case 6:
+		var ok bool
+		c, ok = args[0].(*gin.Context)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream context")
+		}
+		resp, ok = args[1].(*http.Response)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream response")
+		}
+		startTime, ok = args[2].(time.Time)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream start time")
+		}
+		originalModel, ok = args[3].(string)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream model")
+		}
+		isOAuth, ok = args[4].(bool)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream OAuth flag")
+		}
+		includeUsage, ok = args[5].(bool)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream usage flag")
+		}
+		ctx = c.Request.Context()
+	case 10:
+		var ok bool
+		ctx, ok = args[0].(context.Context)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream context")
+		}
+		c, ok = args[1].(*gin.Context)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream Gin context")
+		}
+		resp, ok = args[2].(*http.Response)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream response")
+		}
+		startTime, ok = args[3].(time.Time)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream start time")
+		}
+		originalModel, ok = args[4].(string)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream model")
+		}
+		account, _ = args[5].(*Account)
+		isOAuth, ok = args[6].(bool)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream OAuth flag")
+		}
+		includeUsage, ok = args[7].(bool)
+		if !ok {
+			return nil, errors.New("invalid Gemini chat stream usage flag")
+		}
+		firstOutputGuard, _ = args[8].(*modelFirstOutputGuard)
+		firstOutputPolicy, _ = args[9].(ModelFirstOutputTimeoutPolicy)
+	default:
+		return nil, fmt.Errorf("invalid Gemini chat stream argument count: %d", len(args))
+	}
 	return s.handleOpenAIStreamingResponseFromGemini(ctx, c, resp, startTime, originalModel, account, isOAuth, geminiOpenAIForwardOptions{
 		protocol:     geminiOpenAIProtocolChatCompletions,
 		includeUsage: includeUsage,

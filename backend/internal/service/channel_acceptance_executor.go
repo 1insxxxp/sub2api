@@ -283,7 +283,7 @@ func (e *AccountAcceptanceExecutor) executeAcceptanceTurn(ctx context.Context, s
 				return unsupported("仅 TypeSafe 支持 System One")
 			}
 			var response *SystemOneForwardResult
-			response, err = s.ForwardSystemOne(ctx, c, a, body)
+			response, err = s.ForwardSystemOne(ctx, c, a, body, sample.Snapshot.Model)
 			if response != nil {
 				fr = &response.ForwardResult
 				c.Data(response.StatusCode, response.ContentType, response.Body)

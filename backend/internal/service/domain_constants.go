@@ -308,6 +308,7 @@ const (
 	SettingKeyPromoCodeEnabled                     = "promo_code_enabled"                         // 是否启用优惠码功能
 	SettingKeyPasswordResetEnabled                 = "password_reset_enabled"                     // 是否启用忘记密码功能（需要先开启邮件验证）
 	SettingKeyFrontendURL                          = "frontend_url"                               // 前端基础URL，用于生成邮件中的重置密码链接
+	SettingKeyFrontendURLAllowlist                 = "frontend_url_allowlist"                     // 允许生成密码重置链接的前端基础URL白名单（JSON 数组）
 	SettingKeyInvitationCodeEnabled                = "invitation_code_enabled"                    // 是否启用邀请码注册
 	SettingKeyAuthIPBlacklistEnabled               = "auth_ip_blacklist_enabled"                  // 是否启用认证入口全局 IP 黑名单
 	SettingKeyAuthIPBlacklistRules                 = "auth_ip_blacklist_rules"                    // 认证入口全局 IP 黑名单（JSON 数组，支持 IP/CIDR）

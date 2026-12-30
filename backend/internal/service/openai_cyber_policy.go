@@ -19,9 +19,12 @@ const opsCyberPolicyKey = "ops_cyber_policy"
 // 既不计费、也不 failover、不重复写响应。
 var errOpenAICyberPolicyForwarded = errors.New("openai cyber_policy forwarded to client")
 
-// CyberPolicyMark 记录一次 cyber_policy 硬阻断的上游证据。
+// CyberPolicyMark 记录一次 cyber_policy（或同口径处置的 claude_safeguard）硬阻断/安全拒答的上游证据。
 type CyberPolicyMark struct {
 	Code           string // 固定 "cyber_policy"
+	Action         string
+	Category       string
+	Provider       string
 	Message        string // 上游 error.message
 	Body           string // 上游 response.failed / 400 body（已截断并脱敏）
 	UpstreamStatus int    // 上游 HTTP 状态（流式=200，非流式=400）
@@ -29,7 +32,51 @@ type CyberPolicyMark struct {
 	UpstreamOutTok int    // 上游已报 output tokens（如有）
 }
 
-// MarkOpsCyberPolicy 记录 cyber 标记；首个写入生效，后续忽略（同一 turn 只记一次）。
+// EffectiveAction 返回风控日志使用的 action（缺省回退 "cyber_policy"）。
+func (m *CyberPolicyMark) EffectiveAction() string {
+	if m != nil {
+		if a := strings.TrimSpace(m.Action); a != "" {
+			return a
+		}
+	}
+	return ContentModerationActionCyberPolicy
+}
+
+// EffectiveCategory 返回风控日志使用的 highest_category（缺省回退 EffectiveAction）。
+func (m *CyberPolicyMark) EffectiveCategory() string {
+	if m != nil {
+		if c := strings.TrimSpace(m.Category); c != "" {
+			return c
+		}
+	}
+	return m.EffectiveAction()
+}
+
+// EffectiveProvider 返回风控日志使用的 provider（优先 mark.Provider，其次 fallback，最后按 action 回退）。
+func (m *CyberPolicyMark) EffectiveProvider(fallback string) string {
+	if m != nil {
+		if p := strings.TrimSpace(m.Provider); p != "" {
+			return p
+		}
+	}
+	if fb := strings.TrimSpace(fallback); fb != "" {
+		return fb
+	}
+	if m != nil && m.EffectiveAction() == ContentModerationActionClaudeSafeguard {
+		return PlatformAnthropic
+	}
+	return PlatformOpenAI
+}
+
+// EffectiveOpsErrorType 返回 ops_error_logs 使用的 error_type。
+func (m *CyberPolicyMark) EffectiveOpsErrorType() string {
+	if m.EffectiveAction() == ContentModerationActionClaudeSafeguard {
+		return ContentModerationActionClaudeSafeguard
+	}
+	return "cyber_policy"
+}
+
+// MarkOpsCyberPolicy 记录 cyber/safeguard 标记；首个写入生效，后续忽略（同一 turn 只记一次）。
 // WS 多轮场景由 handler 在每个 turn 结束后调用 ClearOpsCyberPolicy 重置。
 func MarkOpsCyberPolicy(c *gin.Context, mark CyberPolicyMark) {
 	if c == nil {
@@ -42,6 +89,20 @@ func MarkOpsCyberPolicy(c *gin.Context, mark CyberPolicyMark) {
 	mark.Message = sanitizeUpstreamErrorMessage(strings.TrimSpace(mark.Message))
 	mark.Body = strings.TrimSpace(string(sanitizeUpstreamErrorBody([]byte(mark.Body))))
 	c.Set(opsCyberPolicyKey, &mark)
+}
+
+// UpdateOpsCyberPolicyUsage 在流式结束合并出完整 usage 后回填已标记事件的 token 数。
+func UpdateOpsCyberPolicyUsage(c *gin.Context, inTok, outTok int) {
+	mark := GetOpsCyberPolicy(c)
+	if mark == nil {
+		return
+	}
+	if inTok > mark.UpstreamInTok {
+		mark.UpstreamInTok = inTok
+	}
+	if outTok > mark.UpstreamOutTok {
+		mark.UpstreamOutTok = outTok
+	}
 }
 
 // GetOpsCyberPolicy 返回 cyber 标记，未命中（或已被 Clear）返回 nil。
