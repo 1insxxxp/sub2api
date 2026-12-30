@@ -620,6 +620,30 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
 }
 
 @media (max-width: 767px) {
+  /* Nested Passion roots, including portalled panels, redeclare their own palette. */
+  html.workspace-console-theme.passion-ui[data-theme='light'],
+  html.workspace-console-theme.passion-ui[data-theme='light'] .passion-ui:not([data-theme='dark']) {
+    --p-color-text: #171717;
+    --p-color-text-secondary: #4c4c4c;
+    --p-color-border-control: #e8e8e8;
+    --p-color-active: #f2f2f2;
+    --p-size-header: 56px;
+    --workspace-panel-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  }
+
+  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-shell {
+    --workspace-chrome-surface: var(--p-color-surface);
+    --workspace-chrome-rule: #e4e4e4;
+    border-bottom-color: var(--workspace-chrome-rule);
+  }
+
+  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-toolbar :is(.p-icon-button, .app-header-icon-button) {
+    color: var(--p-color-text);
+  }
+
+  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-actions { gap: 0; }
+  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-balance-pill { background: var(--p-color-surface); }
+
   html.workspace-console-theme.passion-ui .app-shell-main:has(.app-shell-content [data-page-heading]) .app-header-page-title { display: none; }
   html.workspace-console-theme.passion-ui .app-shell-main:not(:has(.app-shell-content [data-page-heading])) .app-header-page-title {
     display: flex;

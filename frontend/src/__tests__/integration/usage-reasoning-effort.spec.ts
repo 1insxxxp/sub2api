@@ -353,7 +353,7 @@ describe('usage reasoning effort page display', () => {
     })
     await flushPromises()
     await adminWrapper.get('[data-testid="usage-column-settings"]').trigger('click')
-    await adminWrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
+    await adminWrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').setValue(true)
     await flushPromises()
 
     const adminCell = reasoningCellText(adminWrapper)

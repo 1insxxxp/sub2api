@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastReviewed": "2026-12-28",
+  "lastReviewed": "2026-12-30",
   "policy": {
     "source": "Vercel public pages and Geist materials",
     "adopt": ["layout relationships", "component states", "spacing", "responsive behavior", "motion timing"],
@@ -8,6 +8,17 @@
     "requiredUpdates": ["reference ledger", "design specification", "component catalog", "page migration evidence", "verification record"]
   },
   "entries": [
+    {
+      "id": "vercel-mobile-light-workspace",
+      "source": "https://vercel.com/passion-f6d0",
+      "observed": ["User-provided 440px mobile reference: white header and work surfaces on a #fafafa canvas", "32px outlined segmented track with a #f2f2f2 inset selection", "Small outlined icon above the empty message"],
+      "passionRule": "Share neutral mobile light tokens across authenticated workspace roots. Preserve 44px touch targets, native selection semantics, usage fields and dark and desktop mode behavior.",
+      "patterns": ["MobileLightWorkspace"],
+      "components": ["PAppShell", "PSegmentedControl", "PEmptyState", "PFilterPanel", "PButton"],
+      "implementation": ["frontend/src/styles/workspace-shell.css", "frontend/src/styles/workspace-components.css", "frontend/src/styles/usage-records.css", "frontend/src/views/user/UsageView.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/themes.md", "docs/design/specs/navigation.md", "docs/design/specs/feedback.md", "frontend/passion-preview/check_usage.py", "frontend/passion-preview/check_admin.py", "frontend/passion-preview/check_keys.py", "frontend/passion-preview/check_affiliate_user.py"]
+    },
     {
       "id": "vercel-bedrock-credentials",
       "source": "https://vercel.com/passion-f6d0/~/settings/general",
