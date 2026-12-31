@@ -199,6 +199,7 @@
               <button
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 @click="openGroupSelector(row)"
+                :aria-expanded="groupSelectorKeyId === row.id"
                 data-test="group-selector-trigger"
                 class="keys-group-selector"
                 :title="t('keys.clickToChangeGroup')"
@@ -215,7 +216,7 @@
                   :peak-start="row.group.peak_start"
                   :peak-end="row.group.peak_end"
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
-                  :wrap-name="true"
+                  neutral
                 />
                 <GroupBadge
                   v-else-if="row.custom_group"
@@ -223,7 +224,7 @@
                   platform="composite"
                   :show-rate="false"
                   :title="row.custom_group.name"
-                  class="keys-custom-group-badge min-w-0 max-w-full"
+                  neutral
                 />
                 <span v-else class="keys-muted">{{ t('keys.noGroup') }}</span>
                 <span class="keys-group-hint">{{ t('keys.selectGroup') }}</span>
@@ -2415,19 +2416,27 @@ onUnmounted(() => {
 .keys-key-value .is-copied { color: var(--p-color-success); }
 .keys-group-selector {
   display: flex;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: var(--p-target);
+  min-height: max(var(--p-target), var(--p-size-control-default));
   align-items: center;
   gap: var(--p-space-8);
-  padding: var(--p-space-4) var(--p-space-8);
+  padding: var(--p-space-6) var(--p-space-8);
+  border: 1px solid var(--p-color-border-subtle);
   border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+  background-image: linear-gradient(135deg, rgb(255 255 255 / 4%), transparent 65%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 5%);
   cursor: pointer;
-  transition: background-color var(--p-motion-control) var(--p-motion-easing);
+  transition: background-color var(--p-motion-control), border-color var(--p-motion-control);
 }
-.keys-group-selector:hover { background: var(--p-color-hover); }
+.keys-group-selector:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background-color: var(--p-color-hover);
+  border-color: var(--p-color-button-border);
+}
 .keys-group-hint { display: none; }
-.keys-group-chevron { flex: none; width: 14px; height: 14px; color: var(--p-color-text-secondary); opacity: .7; }
+.keys-group-chevron { flex: none; margin-inline-start: auto; width: 14px; height: 14px; color: var(--p-color-text-secondary); }
 .keys-muted, .keys-usage-label, .keys-rate-label, .keys-rate-reset { color: var(--p-color-text-secondary); }
 .keys-muted, .keys-expiry { font: var(--p-type-label); }
 .keys-expiry[data-tone="danger"] { color: var(--p-color-danger); }
@@ -2485,15 +2494,13 @@ onUnmounted(() => {
   .keys-workspace { height: max(34rem, calc(100dvh - 64px - var(--app-content-padding-total-y, 4rem))); }
   .keys-name { min-width: 6rem; max-width: 10rem; }
   .keys-name > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .keys-group-selector { max-width: 12rem; flex-wrap: nowrap; }
-  .keys-group-selector :deep(.group-badge-wrap) { min-width: 0; }
+  .keys-group-selector { width: clamp(13rem, 16vw, 18rem); }
   .keys-row-actions :deep(.p-button-content > span) { display: none; }
 }
 @media (min-width: 1280px) and (max-width: 1399px) {
   .keys-table :deep(.table-wrapper :is(th,td)) { padding-inline: var(--p-space-4); }
   .keys-table :deep(.table-wrapper .sticky-col-right) { right: auto; }
   .keys-name { min-width: 5rem; max-width: 8rem; }
-  .keys-group-selector { max-width: 10rem; }
 }
 @media (max-width: 1279px) {
   .keys-workspace { height: auto; min-height: 0; }

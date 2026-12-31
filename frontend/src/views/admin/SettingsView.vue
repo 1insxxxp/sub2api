@@ -10892,6 +10892,7 @@ const userSidebarOrderLabelKeys: Record<string, string> = {
   "/dashboard": "nav.dashboard",
   "/model-plaza": "nav.modelPlaza",
   "/keys": "nav.apiKeys",
+  "/checkin": "nav.dailyCheckin",
   "/images": "nav.imageStudio",
   "/batch-image": "nav.batchImage",
   "/usage": "nav.usage",

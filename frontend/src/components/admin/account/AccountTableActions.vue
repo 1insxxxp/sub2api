@@ -40,7 +40,6 @@ const { t } = useI18n()
 
 .account-refresh-action {
   width: var(--p-size-control-default);
-  padding: 0;
 }
 
 .account-create-action {

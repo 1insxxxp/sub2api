@@ -35,6 +35,21 @@ function declarations(rule: Rule): Record<string, string> {
 }
 
 describe('AccountsView compiled mobile styles', () => {
+  it('keeps account names on one line with ellipsis', () => {
+    const values: Record<string, string> = {}
+    stylesheet.walkRules(rule => {
+      if (rule.selector === '.account-name[data-v-accounts-test]') {
+        Object.assign(values, declarations(rule))
+      }
+    })
+    expect(values).toMatchObject({
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis',
+      'white-space': 'nowrap'
+    })
+    expect(values['-webkit-line-clamp']).toBeUndefined()
+  })
+
   it('keeps mobile card styles scoped to accounts instead of styling the theme root', () => {
     expect(result.errors).toEqual([])
     const globalRules: string[] = []
@@ -55,6 +70,10 @@ describe('AccountsView compiled mobile styles', () => {
   })
 
   it('keeps account actions content-sized and lets them wrap on narrow screens', () => {
+    expect(declarations(mobileRule('.account-table-actions .p-icon-button'))).toMatchObject({
+      width: 'var(--p-size-touch-target)',
+      'min-width': 'var(--p-size-touch-target)'
+    })
     expect(declarations(mobileRule('.account-table-actions'))).toMatchObject({
       display: 'flex',
       'flex-wrap': 'wrap',

@@ -110,43 +110,8 @@ const Cell = ({ field }: { field: string }) => {
   margin-inline-end: calc(-1 * var(--p-space-12));
 }
 .key-card-group :deep(.keys-group-selector) {
-  width: 100%;
-  margin: 0;
   min-height: var(--p-size-touch-target);
-  padding: 0.25rem 0;
-  flex-wrap: nowrap;
-  text-align: left;
-}
-.key-card-group :deep(.keys-group-selector > :first-child) { min-width: 0; }
-.key-card-group :deep(.group-badge-wrap) {
-  display: grid;
-  flex: 1;
-  grid-template-columns: 1rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.375rem 0.5rem;
-  padding: 0;
-  background: transparent;
-  line-height: 1.25rem;
-}
-.key-card-group :deep([data-test="group-badge-name"] + span:not(.group-badge-peak)) {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--p-color-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-.key-card-group :deep(.group-badge-peak) { grid-column: 2 / -1; justify-self: start; }
-.key-card-group :deep(.keys-group-selector > .keys-group-hint) { display: none; }
-.key-card-group :deep(.keys-group-selector > svg) {
-  flex-shrink: 0;
-  margin-left: auto;
-}
-.key-card-group :deep([data-test="group-badge-name"]) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  color: var(--p-color-text);
+  padding-inline: var(--p-space-12);
 }
 
 .key-card-usage {

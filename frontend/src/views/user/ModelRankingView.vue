@@ -404,7 +404,8 @@ onMounted(() => {
 .model-ranking-page :deep(.model-ranking-header > .p-actions) { width: auto; margin-inline-start: auto; justify-content: flex-end; }
 .model-ranking-tabs { display: grid; gap: var(--p-space-12); }
 .model-ranking-tabs :deep(.p-tab-panel) { padding-top: 0; }
-.model-ranking-tabs :deep(.p-tab-list) { gap: var(--p-space-24); }
+.model-ranking-tabs :deep(.p-tab-list) { gap: var(--p-space-24); border-block-end-color: var(--p-color-border-subtle); }
+.model-ranking-tabs :deep(.p-tab[aria-selected="false"]) { border-block-end-color: transparent; }
 .model-ranking-tabs :deep(.p-tab) { font: var(--p-type-label); font-weight: 500; }
 .model-ranking-loading { display: grid; gap: var(--p-space-24); padding-block: var(--p-space-16); }
 .model-ranking-empty {

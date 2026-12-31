@@ -12,6 +12,7 @@ export const DEFAULT_USER_SIDEBAR_ORDER = [
   '/dashboard',
   '/model-plaza',
   '/keys',
+  '/checkin',
   '/images',
   '/batch-image',
   '/usage',
@@ -43,7 +44,12 @@ export function orderSidebarItems<T extends SidebarOrderItem>(
   const ordered: T[] = []
   const seen = new Set<string>()
 
-  for (const path of configuredOrder) {
+  // Saved orders from before check-in was configurable only contain the image entry.
+  const imageIndex = configuredOrder.indexOf('/images')
+  const order = imageIndex !== -1 && !configuredOrder.includes('/checkin')
+    ? [...configuredOrder.slice(0, imageIndex), '/checkin', ...configuredOrder.slice(imageIndex)]
+    : configuredOrder
+  for (const path of order) {
     if (seen.has(path)) continue
     const item = byPath.get(path)
     if (!item) continue

@@ -16,11 +16,11 @@
       </div>
       <div v-if="!captureMode" ref="toolbar" class="status-toolbar-shell workspace-toolbar">
         <div class="status-filters">
-          <PSearchInput v-model="modelSearch" size="comfortable" :label="t('modelStatus.searchPlaceholder')"
+          <PSearchInput v-model="modelSearch" :size="mobile ? 'default' : 'comfortable'" :label="t('modelStatus.searchPlaceholder')"
             :placeholder="t(mobile ? 'modelStatus.searchShort' : 'modelStatus.searchPlaceholder')" :clear-label="t('modelStatus.clearSearch')"
             inputmode="search" data-testid="model-search" />
           <Select v-if="mobile" v-model="groupFilter" class="group-filter" :class="{ selected: groupFilter }"
-            :options="groupOptions" :aria-label="t('modelStatus.group')" mobile-sheet passion>
+            :options="groupOptions" :aria-label="t('modelStatus.group')" mobile-sheet passion icon-only>
             <template #selected><PIcon name="filter" /></template>
           </Select>
           <PSelect v-else :model-value="groupFilter" :options="groupOptions" :label="t('modelStatus.group')"
@@ -29,7 +29,7 @@
           <span class="refresh-countdown" data-testid="refresh-countdown" role="timer">
             {{ loading ? t('modelStatus.refreshing') : t('modelStatus.autoRefreshIn', { seconds: refreshCountdown }) }}
           </span>
-          <PIconButton class="refresh-button" data-testid="refresh" icon="refresh" size="comfortable" variant="secondary"
+          <PIconButton class="refresh-button" data-testid="refresh" icon="refresh" :size="mobile ? 'default' : 'comfortable'" variant="secondary"
             :label="t('common.refresh')" :loading="loading" @click="refreshAll" />
         </div>
         <div v-if="mobile && report" class="group-context">
@@ -856,25 +856,7 @@ onBeforeUnmount(() => {
   .status-group { margin-block: var(--p-space-24); }
   .status-filters :deep(.p-query) { max-width: none; }
   .status-filters .model-count { display: none; }
-  .group-filter { flex: 0 0 var(--p-size-touch-target); }
-  .group-filter :deep(.select-trigger) {
-    width: var(--p-size-touch-target);
-    height: var(--p-size-touch-target);
-    justify-content: center;
-    padding: 0;
-    border: 1px solid var(--p-color-border-control);
-    border-radius: var(--p-radius-control);
-    background: var(--public-control, var(--p-color-surface));
-    color: inherit;
-    box-shadow: none;
-  }
-  .group-filter :deep(.select-trigger:is(:focus, :focus-visible)) {
-    border-color: var(--p-color-input-focus);
-    outline: none;
-    box-shadow: none;
-  }
-  .group-filter.selected :deep(.select-trigger) { color: var(--p-color-text); background: var(--p-color-active); border-color: var(--p-color-border-control); }
-  .group-filter :deep(.select-value) { flex: none; }
-  .group-filter :deep(.select-icon) { display: none; }
+  .group-filter { flex: none; display: flex; background: transparent; }
+  .group-filter.selected :deep(.p-icon-button) { background-color: var(--p-color-active); }
 }
 </style>

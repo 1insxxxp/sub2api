@@ -36,6 +36,16 @@ describe('orderSidebarItems', () => {
     expect(orderSidebarItems(items, [])).toEqual(items)
     expect(orderSidebarItems(items, null)).toEqual(items)
   })
+
+  it('inserts check-in before images in legacy orders without re-enabling hidden entries', () => {
+    const checkin = { path: '/checkin' }
+    const images = { path: '/images' }
+    const legacy = ['/keys', '/images', '/images']
+    expect(orderSidebarItems([checkin, images, items[1]], legacy)).toEqual([items[1], checkin, images])
+    expect(orderSidebarItems([images], legacy)).toEqual([images])
+    expect(orderSidebarItems([checkin], legacy)).toEqual([checkin])
+    expect(orderSidebarItems([checkin, images], ['/images', '/checkin'])).toEqual([images, checkin])
+  })
 })
 
 describe('resolveUserSidebarOrder', () => {
@@ -44,6 +54,11 @@ describe('resolveUserSidebarOrder', () => {
       '/dashboard',
       '/model-plaza',
     ])
+  })
+
+  it('places daily check-in before AI Images in the default order', () => {
+    const order = resolveUserSidebarOrder()
+    expect(order[order.indexOf('/images') - 1]).toBe('/checkin')
   })
 
   it('uses the settings route as the account navigation entry', () => {

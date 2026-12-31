@@ -1,17 +1,18 @@
 <template>
   <span
     :class="[
-      'inline-flex max-w-full flex-nowrap items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
+      'max-w-full items-center whitespace-nowrap text-xs font-medium',
       wrapName ? 'group-badge-wrap' : '',
-      badgeClass
+      neutral ? 'group-badge-neutral' : ['inline-flex flex-nowrap gap-1.5 rounded-md px-2 py-0.5 transition-colors', badgeClass]
     ]"
   >
     <!-- Platform logo -->
-    <PlatformIcon v-if="platform" :platform="platform" size="sm" />
+    <PlatformIcon v-if="platform" :platform="platform" size="sm" :class="neutral && platformTextClass(platform)" />
     <!-- Group name -->
     <span
       data-test="group-badge-name"
-      class="min-w-0"
+      :title="neutral ? name : undefined"
+      class="group-badge-name min-w-0"
       :class="[
         multilineName ? 'whitespace-normal [overflow-wrap:anywhere]' : 'truncate whitespace-nowrap',
         multilineName === 'mobile' && 'sm:truncate'
@@ -20,8 +21,8 @@
       {{ name }}
     </span>
     <!-- Right side label -->
-    <span v-if="isCategoryDefault" class="shrink-0 whitespace-nowrap text-[10px] font-medium opacity-70">{{ t('categoryDefaults.badge') }}</span>
-    <span v-else-if="showLabel" :class="[labelClass, 'shrink-0 whitespace-nowrap']">
+    <span v-if="isCategoryDefault" :class="neutral ? 'group-badge-meta' : 'shrink-0 whitespace-nowrap text-[10px] font-medium opacity-70'">{{ t('categoryDefaults.badge') }}</span>
+    <span v-else-if="showLabel" :class="neutral ? 'group-badge-meta' : [labelClass, 'shrink-0 whitespace-nowrap']">
       <template v-if="hasCustomRate">
         <!-- 原倍率删除线 + 专属倍率高亮 -->
         <span class="line-through opacity-50 mr-0.5">{{ formatVisibleRateMultiplier(rateMultiplier) }}x</span>
@@ -31,7 +32,7 @@
         {{ labelText }}
       </template>
     </span>
-    <span v-if="hasPeakRate" class="group-badge-peak shrink-0 whitespace-nowrap" :class="peakRateClass" :title="peakRateTitle">
+    <span v-if="hasPeakRate" class="group-badge-peak shrink-0 whitespace-nowrap" :class="neutral ? 'group-badge-meta' : peakRateClass" :title="peakRateTitle">
       {{ peakRateText }}
     </span>
   </span>
@@ -44,11 +45,12 @@ import type { SubscriptionType, GroupPlatform } from '@/types'
 import { formatVisibleRateMultiplier } from '@/utils/formatters'
 import { useAppStore } from '@/stores/app'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-import { platformGroupBadgeClass } from '@/utils/platformColors'
+import { platformGroupBadgeClass, platformTextClass } from '@/utils/platformColors'
 import PlatformIcon from './PlatformIcon.vue'
 
 interface Props {
   name: string
+  neutral?: boolean
   platform?: GroupPlatform
   subscriptionType?: SubscriptionType
   rateMultiplier?: number
@@ -204,3 +206,27 @@ const peakRateClass = computed(() => {
 
 const badgeClass = computed(() => platformGroupBadgeClass(props.platform, isSubscription.value))
 </script>
+
+<style scoped>
+.group-badge-neutral {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  min-width: 0;
+  flex: 1;
+  gap: var(--p-space-4) var(--p-space-8);
+  text-align: start;
+  font: var(--p-type-label);
+  color: var(--p-color-text);
+}
+.group-badge-neutral .group-badge-name { grid-column: 2; }
+.group-badge-meta {
+  font: var(--p-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--p-color-text-secondary);
+}
+.group-badge-neutral .group-badge-peak {
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+</style>

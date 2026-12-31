@@ -294,6 +294,11 @@ describe('ModelStatusView', () => {
     expect(wrapper.find('[data-testid="model-search"]').exists()).toBe(true)
     expect(wrapper.get('.group-filter').classes()).toContain('passion-ui')
     expect(wrapper.get('.group-filter').classes()).toContain('passion-select')
+    expect(wrapper.get('.status-filters .p-input').attributes('data-size')).toBe('default')
+    expect(wrapper.get('[data-testid="refresh"]').attributes('data-size')).toBe('default')
+    const filter = wrapper.get('.group-filter .p-icon-button')
+    await filter.trigger('click')
+    expect(filter.attributes('aria-expanded')).toBe('true')
   })
 
   it('shares the themed toolbar with the standalone site and keeps the main link outside it', async () => {

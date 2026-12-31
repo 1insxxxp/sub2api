@@ -24,7 +24,7 @@
               @create="showCreate = true"
             >
               <template #after>
-              <button v-if="authStore.isAdmin" type="button" class="btn btn-secondary account-toolbar-action" :title="t('admin.accounts.clientModels.title')" :aria-label="t('admin.accounts.clientModels.title')" @click="openClientModels()">
+              <button v-if="authStore.isAdmin" type="button" class="p-button p-icon-button account-toolbar-action" data-variant="secondary" :title="t('admin.accounts.clientModels.title')" :aria-label="t('admin.accounts.clientModels.title')" @click="openClientModels()">
                 <Icon name="eye" size="sm" />
                 <span class="hidden xl:inline">{{ t('admin.accounts.clientModels.title') }}</span>
               </button>
@@ -33,7 +33,7 @@
                 <button
                   ref="autoRefreshTriggerRef"
                   @click="toggleAutoRefreshDropdown"
-                  class="btn btn-secondary account-toolbar-action"
+                  type="button" class="p-button p-icon-button account-toolbar-action" data-variant="secondary"
                   :title="t('admin.accounts.autoRefresh')"
                   :aria-label="t('admin.accounts.autoRefresh')"
                   :aria-expanded="showAutoRefreshDropdown"
@@ -81,7 +81,7 @@
                 <button
                   ref="accountToolsTriggerRef"
                   @click="toggleAccountToolsDropdown"
-                  class="btn btn-secondary account-toolbar-action"
+                  type="button" class="p-button p-icon-button account-toolbar-action" data-variant="secondary"
                   :title="t('admin.accounts.moreActions')"
                   :aria-label="t('admin.accounts.moreActions')"
                   :aria-expanded="showAccountToolsDropdown"
@@ -300,14 +300,15 @@
                   v-if="accountHomepageUrl(row)"
                   :content="accountHomepageUrl(row)"
                   width-class="w-max max-w-sm break-all"
-                  class="-ml-1 self-start"
+                  class="account-name-tooltip"
                 >
                   <template #trigger>
                     <a
                       :href="accountHomepageUrl(row)"
+                      :title="value"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-gray-600 dark:text-white"
+                      class="account-name border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-gray-600 dark:text-white"
                     >
                       {{ value }}
                     </a>
@@ -3238,15 +3239,26 @@ onUnmounted(() => {
 .accounts-admin-page :deep(.admin-table-header-cell) { white-space: nowrap; }
 .account-select-target { display: inline-grid; place-items: center; cursor: pointer; }
 .account-schedule-switch { font-size: 0; gap: 0; }
+.account-identity,
+.account-identity > div { min-width: 0; max-width: 100%; }
+.account-identity { width: 100%; }
+.account-name-tooltip { min-width: 0; max-width: 100%; margin-inline-start: 0; }
+.account-name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (min-width: 1024px) {
   .account-identity { max-width: 16rem; }
-  .account-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 }
 
 .account-toolbar-action {
   width: 2.25rem;
   min-height: 2.25rem;
-  padding: 0;
   gap: 0.375rem;
   border-radius: 6px;
 }
@@ -3353,8 +3365,8 @@ onUnmounted(() => {
   }
 
   .accounts-admin-page :deep(.admin-record-status > div:has([data-test='account-select-row'])) {
-    grid-area: 1 / 1;
-    padding-top: 0.15rem;
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: center;
   }
 
   .accounts-admin-page :deep(.admin-record-title) {
@@ -3375,6 +3387,7 @@ onUnmounted(() => {
 
   .accounts-admin-page :deep(.admin-record-status > [data-field='status']) {
     grid-area: 1 / 3;
+    align-self: center;
     justify-self: end;
   }
 
@@ -3563,22 +3576,23 @@ onUnmounted(() => {
     gap: var(--p-space-8);
     width: 100%;
   }
-  .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button) { width: var(--p-size-touch-target); padding: 0; }
+  .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button) {
+    width: var(--p-size-touch-target);
+    --p-mobile-inline-inset: var(--p-mobile-inset);
+    padding-inline: var(--p-space-6);
+  }
   .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button .p-button-content) { font-size: 0; gap: 0; }
   .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button .p-button-content > span) { font: var(--p-type-label); }
   .account-select-target { width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
   .accounts-admin-page :deep(.account-table-actions .p-button),
   .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button),
-  .accounts-admin-page :deep(.account-toolbar-action) {
+  .accounts-admin-page :deep(.accounts-toolbar .p-input) {
+    height: var(--p-size-touch-target);
     min-height: var(--p-size-touch-target);
   }
-  .accounts-admin-page :deep(.account-table-actions .p-icon-button),
-  .accounts-admin-page :deep(.account-toolbar-action) {
+  .accounts-admin-page :deep(.account-table-actions .p-icon-button) {
     width: var(--p-size-touch-target);
     min-width: var(--p-size-touch-target);
-  }
-  .accounts-admin-page :deep(.accounts-toolbar .p-input) {
-    min-height: var(--p-size-touch-target);
   }
   .accounts-admin-page :deep(.accounts-toolbar .p-input input) {
     font-size: var(--p-type-mobile-input-font-size);
@@ -3626,11 +3640,6 @@ onUnmounted(() => {
   .account-mobile-sort-trigger {
     min-height: 2.75rem;
     border-radius: 7px;
-  }
-
-  .account-toolbar-action {
-    width: 2.75rem;
-    min-height: 2.75rem;
   }
 }
 

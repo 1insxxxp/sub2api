@@ -140,6 +140,8 @@ describe('CheckinView calendar', () => {
 
     const checkedDay = wrapper.findAll('.checkin-calendar-day').find((day) => day.find('.checkin-day-number').text() === '16')
     expect(checkedDay).toBeDefined()
+    expect(checkedDay!.find('.checkin-day-check').exists()).toBe(false)
+    expect(wrapper.find('.checkin-calendar-legend .p-icon').exists()).toBe(true)
     await checkedDay!.trigger('click')
 
     expect(wrapper.find('.checkin-selection').exists()).toBe(false)

@@ -35,6 +35,15 @@ const mountBadge = (props: Record<string, unknown>) =>
   })
 
 describe('GroupBadge', () => {
+  it.each(['openai', 'gemini', 'anthropic', 'composite'])('leaves the selector surface to the parent for %s', (platform) => {
+    const wrapper = mountBadge({ platform, neutral: true, rateMultiplier: 2, userRateMultiplier: 0.5 })
+    expect(wrapper.classes()).toContain('group-badge-neutral')
+    expect(wrapper.find('[class*="bg-"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="group-badge-name"]').classes()).toContain('truncate')
+    expect(wrapper.get('.group-badge-meta').text()).toContain('0.5x')
+    expect(wrapper.get('.line-through').text()).toBe('2x')
+  })
+
   it('never shows a uniform multiplier or peak rate for a category default group', () => {
     const wrapper = mountBadge({ isCategoryDefault: true, rateMultiplier: 1, userRateMultiplier: 0.5, peakRateEnabled: true, peakStart: '08:00', peakEnd: '12:00' })
     expect(wrapper.text()).toContain('categoryDefaults.badge')

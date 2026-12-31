@@ -10,7 +10,8 @@
       :id="id"
       :aria-label="ariaLabel ?? 'Select option'"
       :aria-describedby="ariaDescribedby"
-      :class="[
+      :data-variant="iconOnly ? 'secondary' : undefined"
+      :class="iconOnly ? 'p-button p-icon-button' : [
         'select-trigger',
         isOpen && 'select-trigger-open',
         error && 'select-trigger-error',
@@ -19,7 +20,7 @@
       @keydown.down.prevent="onTriggerKeyDown"
       @keydown.up.prevent="onTriggerKeyDown"
     >
-      <span class="select-value">
+      <span :class="iconOnly ? 'p-button-content' : 'select-value'">
         <slot name="selected" :option="selectedOption">
           {{ selectedLabel }}
         </slot>
@@ -36,7 +37,7 @@
       >
         <Icon name="x" size="sm" />
       </span>
-      <span class="select-icon">
+      <span v-if="!iconOnly" class="select-icon">
         <Icon
           name="chevronDown"
           size="md"
@@ -175,6 +176,7 @@ export interface SelectOption {
 
 interface Props {
   passion?: boolean
+  iconOnly?: boolean
   modelValue: string | number | boolean | null | undefined
   options: SelectOption[] | Array<Record<string, unknown>>
   placeholder?: string

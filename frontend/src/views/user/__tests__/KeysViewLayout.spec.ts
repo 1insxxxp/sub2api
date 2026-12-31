@@ -62,10 +62,9 @@ describe('KeysView toolbar layout', () => {
     expect(keysViewSource).toContain('inset-x-2 bottom-2')
     expect(keysViewSource).toContain("isMobileGroupSelector ? undefined")
     expect(keysViewSource).toContain('const dropdownViewportPadding = 8')
-    expect(keysViewSource).toContain(':wrap-name="true"')
     expect(keysViewSource).toContain('data-test="group-selector-trigger"')
     expect(keysViewSource).toContain('class="keys-group-selector"')
-    expect(keysViewSource).toContain('.keys-group-selector:hover { background: var(--p-color-hover); }')
+    expect(keysViewSource).toContain(':aria-expanded="groupSelectorKeyId === row.id"')
   })
 
   it('uses a wider desktop group selector with matching viewport clamping', () => {
@@ -99,8 +98,7 @@ describe('KeysView toolbar layout', () => {
   it('shows the bound custom group instead of treating the key as ungrouped', () => {
     expect(keysViewSource).toContain('v-else-if="row.custom_group"')
     expect(keysViewSource).toContain(':name="row.custom_group.name"')
-    expect(keysViewSource).toContain('class="keys-custom-group-badge min-w-0 max-w-full"')
-    expect(keysViewSource).not.toContain('.keys-custom-group-badge {')
+    expect(keysViewSource.match(/<GroupBadge\b[^>]*\bneutral\b/g)).toHaveLength(2)
     expect(keysViewSource).toContain("<span v-else class=\"keys-muted\">{{ t('keys.noGroup') }}</span>")
   })
 

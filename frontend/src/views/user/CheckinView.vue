@@ -67,7 +67,6 @@
                 <span v-if="calendarRecord(cell.date)" class="checkin-day-reward" data-test="checkin-day-reward">
                   {{ formatUsd(recordReward(calendarRecord(cell.date)!)) }}
                 </span>
-                <span v-if="checkedDates.has(cell.date)" class="checkin-day-check"><PIcon name="check" size="small" /></span>
                 <span v-if="cell.date === todayKey" class="checkin-day-today-dot" aria-hidden="true" />
               </button>
               <span v-for="blank in trailingBlankCount" :key="`end-${blank}`" class="checkin-calendar-blank" aria-hidden="true" />
@@ -481,8 +480,6 @@ onMounted(() => void loadStatus())
 .checkin-calendar-day.is-today { box-shadow: inset 0 0 0 1px var(--p-color-brand); color: var(--p-color-brand); }
 .checkin-calendar-day.is-selected { background: var(--p-color-active); color: var(--p-color-text); box-shadow: inset 0 0 0 1px var(--p-color-text-secondary); }
 [data-theme="light"] .checkin-calendar-day.is-today.is-selected { background: color-mix(in srgb, var(--p-color-surface) 98%, var(--p-color-logo)); }
-.checkin-day-check { position: absolute; top: 3px; right: 4px; display: flex; }
-.checkin-day-check :deep(svg) { width: 13px; height: 13px; stroke-width: 2.25; }
 .checkin-day-today-dot,
 .checkin-calendar-legend i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .checkin-day-today-dot { position: absolute; bottom: 5px; color: var(--p-color-brand); }
@@ -537,7 +534,6 @@ onMounted(() => void loadStatus())
   .checkin-workspace { grid-template-columns: minmax(0, 1fr) minmax(18rem, 42%); }
   .checkin-amount { font-size: 1.5rem; }
   .checkin-submit-button { min-width: 6rem; min-height: var(--p-size-touch-target); }
-  .checkin-day-check { right: 2px; top: 2px; }
 }
 @container (max-width: 43rem) {
   .checkin-workspace { grid-template-columns: minmax(0, 1fr); margin-top: var(--p-space-16); gap: var(--p-space-20); }
@@ -556,7 +552,6 @@ onMounted(() => void loadStatus())
   .checkin-calendar-header { margin-bottom: var(--p-space-8); }
   .checkin-calendar-grid { padding-inline: var(--p-space-4); gap: var(--p-space-4); }
   .checkin-calendar-day { min-height: var(--p-size-touch-target); padding-inline: 0; }
-  .checkin-day-check :deep(svg) { width: 10px; height: 10px; }
   .checkin-calendar-legend { margin-top: var(--p-space-12); }
   .checkin-rule-tiers :is(th, td) { padding-block: var(--p-space-8); }
 }
@@ -588,8 +583,6 @@ onMounted(() => void loadStatus())
     .checkin-stats :deep(.p-stat dd:first-of-type) { font-size: 1.125rem; }
     .checkin-calendar-grid { padding-inline: var(--p-space-4); gap: var(--p-space-4); }
     .checkin-calendar-day { min-height: var(--p-size-touch-target); padding-inline: 0; }
-    .checkin-day-check { top: 2px; right: 2px; }
-    .checkin-day-check :deep(svg) { width: 10px; height: 10px; }
     .checkin-day-reward { font-size: .625rem; }
     .checkin-rule-tiers :is(th, td) { padding: var(--p-space-8); font-size: .75rem; }
   }
