@@ -181,7 +181,7 @@ rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全�
 | `SidebarNavigation` | `AppLayout`、权限感知路由、`PIconButton`、`PMenu` | 品牌和侧栏设置固定，导航区独立滚动；折叠、展开、子项和 H5 抽屉沿用现有权限及路由行为。用户入口按工作台、模型服务、资金账户、我的账户分组，首组标题直接进入列表，后续分组以细分隔线和额外留白建立层级，不使用套卡片。底部账户行高约 50px，显示 20px 圆形头像和单行用户名；无上传头像时显示 Passion logo，更多与公告采用圆形图标操作；邮箱与角色放在账户浮层内，折叠时只显示头像 |
 | `SidebarSearch` | `PSearchInput`、`PIcon`、当前可见菜单 | 仅桌面展开侧栏显示，点击或按 F 打开左侧锚定面板。按译名与路径筛选，分组作次行，上下键选择、Enter 跳转、Esc 关闭。收起态及移动抽屉不挂载。见[导航规范](specs/navigation.md) |
 | `HeaderToolbar` | `AppHeader`、`PIconButton`、页面上下文 | 最左侧图标控制桌面侧栏或打开移动抽屉，右侧固定为语言、主题、公告。账户身份与常用操作由侧栏底部的账户浮层承载，页面标题只在一个位置出现 |
-| `SidebarAccountPopover` | `AppSidebar`、`SidebarItemsPanel`、`DefaultUserAvatar`、`PAvatar`、`AnnouncementBell`、`PIconButton` | [底部账户行](specs/navigation.md#侧栏底部账户行)使用单行用户名和独立公告入口；有上传头像时保留图片，无头像时使用 Passion logo。账户菜单右侧打开独立排序面板，窄屏原位切换。固定项可拖动不可隐藏，支持键盘和单步调整。Esc 逐层回焦。 |
+| `SidebarAccountPopover` | `AppSidebar`、`SidebarItemsPanel`、`Icon`、`DefaultUserAvatar`、`PAvatar`、`AnnouncementBell` | [底部账户行](specs/navigation.md#侧栏底部账户行)保留头像；浮层用两行身份链接进入个人资料，文字靠左、单图标靠右，退出独立分区。入口管理面板桌面右弹、窄屏原位切换；只调整显隐，Esc 逐层回焦。 |
 
 ## 必备交付材料
 

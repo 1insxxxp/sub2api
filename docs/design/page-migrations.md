@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 2026-12-31 账户浮层
+
+[SidebarAccountPopover](specs/navigation.md#工作区账户浮层) 将头像保留在触发器，顶部身份链接打开个人资料，菜单图标右对齐，退出使用中性分区。窄屏限制在抽屉内，入口显隐保留二级面板。回归入口：`check_account_navigation.py --panel-only`、`check_sidebar_balance.py`。
+
 ## 2026-12-31 桌面侧栏搜索
 
 用户与管理员工作区统一接入 [SidebarSearch](specs/navigation.md)。搜索仅限展开的桌面侧栏，按实际可见菜单筛选并保留内部、外部链接的跳转方式。移动端不预留空间。回归入口：`sidebar-search.spec.ts`、`AppSidebar.spec.ts`、`check_keys.py`、`check_admin.py`。

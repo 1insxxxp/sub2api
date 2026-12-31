@@ -376,26 +376,6 @@ html.workspace-console-theme.passion-ui .sidebar-footer-shell {
   box-shadow: none;
 }
 
-html.workspace-console-theme.passion-ui .sidebar-account-popover {
-  border-color: var(--p-color-border-subtle);
-  border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface-raised);
-  box-shadow: var(--p-color-shadow-popover);
-  backdrop-filter: none;
-}
-
-html.workspace-console-theme.passion-ui .sidebar-account-identity-name {
-  color: var(--p-color-text);
-}
-
-html.workspace-console-theme.passion-ui :is(
-  .sidebar-account-identity-email,
-  .sidebar-account-identity-role,
-  .sidebar-account-contact-text,
-  .sidebar-account-external-icon
-) {
-  color: var(--p-color-text-secondary);
-}
 
 html.workspace-console-theme.passion-ui .app-header-shell {
   --header-ink: var(--p-color-text-secondary);

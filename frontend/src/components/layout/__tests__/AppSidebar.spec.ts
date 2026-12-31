@@ -138,14 +138,15 @@ describe('AppSidebar shared shell structure', () => {
     expect(workspaceShellSource).toMatch(/\.sidebar-section-title\s*\{[^}]*color: var\(--workspace-nav-section-text\);[^}]*font: 500 12px\/16px var\(--p-font-sans\);/)
   })
 
-  it('uses semantic theme colors for account details and external actions', () => {
-    expect(componentSource).toContain('class="sidebar-account-identity-name truncate text-sm font-semibold"')
-    expect(componentSource).toContain('class="sidebar-account-identity-email truncate text-xs"')
-    expect(componentSource).toContain('class="sidebar-account-identity-role mt-1 text-[11px]"')
-    expect(componentSource).toContain('class="sidebar-account-external-icon ml-auto"')
-    expect(componentSource).toContain('class="sidebar-account-contact-text min-w-0 break-all font-medium"')
-    const accountBlock = componentSource.split('<div class="sidebar-account-identity">')[1].split('</div>')[0]
-    expect(accountBlock).not.toMatch(/text-slate-|dark:text-/)
+  it('shows a two-line account identity without repeating the footer avatar', () => {
+    const identity = componentSource.split('class="sidebar-account-identity"')[1].split('</router-link>')[0]
+    expect(identity).toContain('{{ displayName }}')
+    expect(identity).toContain('{{ user.email }}')
+    expect(identity).toContain("t('admin.users.roles.' + user.role)")
+    expect(identity).not.toMatch(/PAvatar|DefaultUserAvatar/)
+    const signout = componentSource.split('class="sidebar-account-signout"')[1].split('</div>')[0]
+    expect(signout).toContain('class="sidebar-account-item w-full"')
+    expect(signout).toContain('@click="handleLogout"')
   })
 
   it('places account settings in the user sidebar and keeps it fixed', () => {
@@ -160,15 +161,14 @@ describe('AppSidebar shared shell structure', () => {
     expect(componentSource).not.toContain('role="menuitem"')
   })
 
-  it('uses the account popover for profile access without a duplicate home shortcut', () => {
-    const accountActions = componentSource.split('<div class="sidebar-account-actions">')[1].split('</div>')[0]
-
-    expect(accountActions).toContain('to="/settings"')
-    expect(accountActions).toContain('<Icon name="user" size="sm" />')
-    expect(accountActions).toContain("{{ t('nav.profile') }}")
-    expect(accountActions).not.toContain('to="/home"')
-    expect(accountActions).not.toContain("{{ t('nav.home') }}")
-    expect(accountActions).not.toContain("{{ t('nav.accountSettings') }}")
+  it('makes the whole identity a single profile link without a duplicate home or settings action', () => {
+    const menu = componentSource.split('id="sidebar-account-dialog"')[1].split('</transition>')[0]
+    expect(menu.match(/to="\/settings"/g)).toHaveLength(1)
+    expect(menu).toContain('class="sidebar-account-identity"')
+    expect(menu).toContain('name="cog"')
+    expect(menu).toContain("t('nav.profile')")
+    expect(menu).not.toContain('to="/home"')
+    expect(menu).not.toContain("t('nav.accountSettings')")
   })
 
   it('keeps the sidebar account identity compact and uses shared circular action controls', () => {
@@ -182,7 +182,7 @@ describe('AppSidebar shared shell structure', () => {
     expect(button).toContain('v-if="avatarUrl"')
     expect(button).toContain(':size="20"')
     expect(button).toContain('<DefaultUserAvatar v-else size="xs" />')
-    expect(componentSource).toContain('<DefaultUserAvatar v-else size="sm" />')
+    expect(componentSource.match(/<DefaultUserAvatar\b/g)).toHaveLength(1)
     expect(button).toContain('class="sidebar-account-trigger-copy truncate">{{ displayName }}')
     expect(button).not.toContain('user.email')
     expect(componentSource).toContain('--account-target: 44px;')

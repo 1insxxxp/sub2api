@@ -51,7 +51,30 @@ def exercise_panel(page, sidebar, width, theme, args):
         page.evaluate('document.fonts.ready')
         expect(menu).not_to_have_class(re.compile('popover-enter-active'))
         expect(menu).to_be_in_viewport(ratio=0.99)
+        profile = menu.locator('.sidebar-account-identity')
+        expect(profile).to_have_attribute('href', '/settings')
+        expect(profile.locator('svg')).to_have_count(1)
+        expect(menu.locator('a[href="/settings"]')).to_have_count(1)
+        expect(menu.locator('.sidebar-account-identity-email')).to_have_text(USER['email'])
+        assert menu.evaluate('''(el, mobile) => {
+          const left = el.querySelector('.sidebar-account-identity-name').getBoundingClientRect().left;
+          const gear = el.querySelector('.sidebar-account-identity > svg').getBoundingClientRect();
+          const items = [...el.querySelectorAll('.sidebar-account-item')];
+          const ink = getComputedStyle(items[0]).color;
+          return el.scrollWidth <= el.clientWidth && items.length > 1 && items.every(item => {
+            const label = item.querySelector('span').getBoundingClientRect();
+            const icon = item.querySelector('svg').getBoundingClientRect();
+            return item.offsetHeight >= (mobile ? 44 : 36) && getComputedStyle(item).color === ink
+              && Math.abs(label.left - left) <= 1 && Math.abs(icon.right - gear.right) <= 1
+              && label.right < icon.left && icon.width === 18 && icon.height === 18;
+          });
+        }''', width < 1024), (width, theme)
+        if args.screenshots and not sidebar.locator('.sidebar-account-menu-collapsed').count():
+            args.screenshots.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=args.screenshots / f'account-popover-{width}-{theme}.png', animations='disabled')
         before = menu.bounding_box()
+        if width < 1024:
+            assert before['x'] + before['width'] <= sidebar.bounding_box()['width'] - 7
         opener.click()
         expect(panel.locator('.sidebar-account-subpanel-back')).to_be_focused()
         expect(panel).to_have_role('dialog')

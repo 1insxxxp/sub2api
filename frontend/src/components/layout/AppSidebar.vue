@@ -224,24 +224,27 @@
             tabindex="-1"
             @keydown="handleAccountPopoverKeydown"
           >
-            <div class="sidebar-account-identity">
-              <PAvatar v-if="avatarUrl" :src="avatarUrl" :name="displayName" :size="32" />
-              <DefaultUserAvatar v-else size="sm" />
-              <div class="min-w-0 flex-1">
-                <p class="sidebar-account-identity-name truncate text-sm font-semibold">{{ displayName }}</p>
-                <p class="sidebar-account-identity-email truncate text-xs">{{ user.email }}</p>
-                <p class="sidebar-account-identity-role mt-1 text-[11px]">{{ t('admin.users.roles.' + user.role) }}</p>
-              </div>
-            </div>
+            <router-link
+              to="/settings"
+              class="sidebar-account-identity"
+              :title="t('nav.profile')"
+              @click="closeAccountMenu"
+            >
+              <span class="min-w-0 flex-1">
+                <span class="flex items-baseline gap-2">
+                  <span class="sidebar-account-identity-name truncate">{{ displayName }}</span>
+                  <span class="sidebar-account-identity-role">{{ t('admin.users.roles.' + user.role) }}</span>
+                </span>
+                <span class="sidebar-account-identity-email block truncate">{{ user.email }}</span>
+              </span>
+              <span class="sr-only">{{ t('nav.profile') }}</span>
+              <Icon name="cog" size="sm" />
+            </router-link>
 
             <div class="sidebar-account-actions">
-              <router-link to="/settings" class="sidebar-account-item" @click="closeAccountMenu">
-                <Icon name="user" size="sm" />
-                <span>{{ t('nav.profile') }}</span>
-              </router-link>
               <router-link to="/keys" class="sidebar-account-item" @click="closeAccountMenu">
-                <Icon name="key" size="sm" />
                 <span>{{ t('nav.apiKeys') }}</span>
+                <Icon name="key" size="sm" />
               </router-link>
               <router-link
                 v-if="flagPayment()"
@@ -250,8 +253,8 @@
                 data-test="sidebar-account-wallet"
                 @click="closeAccountMenu"
               >
-                <Icon name="creditCard" size="sm" />
                 <span>{{ t('nav.wallet') }}</span>
+                <Icon name="creditCard" size="sm" />
               </router-link>
               <button
                 ref="settingsTrigger"
@@ -263,9 +266,8 @@
                 @click="openSidebarSettings"
                 @keydown.right.prevent="openSidebarSettings"
               >
-                <Icon name="menu" size="sm" />
                 <span>{{ t('nav.sidebarSettings') }}</span>
-                <Icon name="chevronRight" size="xs" class="ml-auto" />
+                <Icon name="chevronRight" size="sm" />
               </button>
               <a
                 v-if="docUrl"
@@ -275,25 +277,26 @@
                 rel="noopener noreferrer"
                 @click="closeAccountMenu"
               >
-                <Icon name="book" size="sm" />
                 <span>{{ t('nav.docs') }}</span>
-                <Icon name="externalLink" size="xs" class="sidebar-account-external-icon ml-auto" />
+                <Icon name="book" size="sm" />
               </a>
               <router-link v-if="onlineSupportEnabled" to="/support" class="sidebar-account-item" @click="closeAccountMenu">
-                <Icon name="chat" size="sm" />
                 <span>{{ t('common.contactSupport') }}</span>
+                <Icon name="chat" size="sm" />
               </router-link>
               <div v-if="contactInfo" class="sidebar-account-contact">
-                <Icon name="chat" size="sm" />
-                <span class="sidebar-account-contact-text min-w-0 break-all font-medium">{{ contactInfo }}</span>
+                {{ contactInfo }}
               </div>
               <button v-if="showOnboardingButton" type="button" class="sidebar-account-item w-full" @click="handleReplayGuide">
-                <Icon name="questionCircle" size="sm" />
                 <span>{{ $t('onboarding.restartTour') }}</span>
+                <Icon name="questionCircle" size="sm" />
               </button>
-              <button type="button" class="sidebar-account-item sidebar-account-logout w-full" @click="handleLogout">
-                <Icon name="login" size="sm" class="rotate-180" />
+            </div>
+
+            <div class="sidebar-account-signout">
+              <button type="button" class="sidebar-account-item w-full" @click="handleLogout">
                 <span>{{ t('nav.logout') }}</span>
+                <Icon name="login" size="sm" />
               </button>
             </div>
           </div>
@@ -1604,7 +1607,7 @@ onBeforeUnmount(() => {
 
 .sidebar-account-menu {
   --account-width: min(288px, calc(100vw - 24px));
-  --account-bottom: calc(100% + 10px);
+  --account-bottom: calc(100% + var(--p-space-2));
   --account-left: 0px;
   --account-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   position: relative;
@@ -1698,19 +1701,23 @@ onBeforeUnmount(() => {
 .sidebar-user-row-collapsed .sidebar-account-controls { padding-inline-end: 0; }
 .sidebar-user-row-collapsed .sidebar-account-trigger:is(:hover, [aria-expanded="true"]) { background: var(--p-color-hover); }
 
-.sidebar-account-popover {
+.sidebar-account-popover,
+.sidebar-account-subpanel {
   position: absolute;
+  width: var(--account-width);
+  max-height: var(--account-height);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: 12px;
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-popover);
+}
+
+.sidebar-account-popover {
   z-index: 80;
   bottom: var(--account-bottom);
   left: var(--account-left);
-  width: var(--account-width);
-  max-height: var(--account-height);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--p-color-border-subtle);
-  border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface-raised);
-  box-shadow: var(--p-color-shadow-popover);
 }
 
 .sidebar-account-menu-collapsed {
@@ -1723,32 +1730,57 @@ onBeforeUnmount(() => {
   left: calc(100% + var(--account-width) + 20px);
 }
 
-.sidebar-account-identity {
+.sidebar-account-identity,
+.sidebar-account-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem;
-  border-bottom: 1px solid var(--p-color-border-subtle, #e5e7eb);
+  justify-content: space-between;
+  gap: var(--p-space-12);
+  color: var(--p-color-text);
+  font: 400 14px/20px var(--p-font-sans);
+  text-align: start;
+  text-decoration: none;
 }
 
-.sidebar-account-actions { padding: 0.375rem; }
+.sidebar-account-identity {
+  padding: 14px;
+  border-bottom: 1px solid var(--p-color-border-subtle);
+}
+
+.sidebar-account-identity:focus-visible {
+  outline: 2px solid var(--p-color-focus);
+  outline-offset: -3px;
+}
+
+.sidebar-account-identity-name { font-weight: 500; }
+.sidebar-account-identity-role {
+  flex: none;
+  font-size: 12px;
+  color: var(--p-color-text-secondary);
+}
+.sidebar-account-identity-email {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--p-color-text-secondary);
+}
+
+.sidebar-account-actions,
+.sidebar-account-signout { padding: var(--p-space-6); }
+
+.sidebar-account-signout {
+  border-top: 1px solid var(--p-color-border-subtle);
+  background: color-mix(in srgb, var(--p-color-surface-muted) 50%, var(--p-color-surface-raised));
+}
 
 .sidebar-account-subpanel {
-  position: absolute;
   z-index: 81;
   bottom: var(--account-bottom);
   left: calc(var(--account-width) + 10px);
   display: flex;
-  width: var(--account-width);
   height: min(31rem, var(--account-height));
-  max-height: var(--account-height);
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--p-color-border-subtle);
-  border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface-raised);
-  box-shadow: var(--p-color-shadow-popover);
 }
 
 .sidebar-account-subpanel-header {
@@ -1848,31 +1880,35 @@ onBeforeUnmount(() => {
 
 @media (max-width: 639px) {
   .sidebar-account-subpanel {
-    right: 0;
-    bottom: var(--account-bottom);
     left: 0;
-    width: var(--account-width);
-    height: min(31rem, var(--account-height));
   }
 }
 
 .sidebar-account-item {
-  display: flex;
   min-height: max(var(--p-target), var(--p-size-control-default));
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0 var(--p-space-8);
+  padding-inline: var(--p-space-8);
   border-radius: var(--p-radius-control);
-  color: var(--p-color-text);
-  font: var(--p-type-body);
-  text-decoration: none;
 }
 
-.sidebar-account-item:hover, .sidebar-account-item[aria-expanded="true"] { background: var(--p-color-hover); }
-.sidebar-account-item > :first-child { flex: 0 0 auto; color: var(--p-color-text-secondary, #64748b); }
-.sidebar-account-contact { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.25rem 0.375rem; padding: 0.5rem; border-top: 1px solid var(--p-color-border-subtle, #e5e7eb); color: var(--p-color-text-secondary, #64748b); font-size: 0.75rem; }
-.sidebar-account-logout { color: var(--p-color-danger); }
-.sidebar-account-logout:hover { background: var(--p-color-danger-soft); }
+.sidebar-account-identity:hover,
+.sidebar-account-item:is(:hover, [aria-expanded="true"]) { background: var(--p-color-hover); }
+
+:is(.sidebar-account-identity, .sidebar-account-item) > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-inline-end: -1px;
+  color: var(--p-color-text-secondary);
+  stroke-width: 1.9;
+}
+
+.sidebar-account-contact {
+  padding: var(--p-space-8);
+  overflow-wrap: anywhere;
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-caption);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .sidebar-account-popover-enter-active,
   .sidebar-account-popover-leave-active { transition: opacity var(--p-motion-overlay-enter) var(--p-motion-easing), transform var(--p-motion-overlay-enter) var(--p-motion-easing); }
@@ -1886,6 +1922,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1023px) {
+  .sidebar-account-menu { --account-width: min(288px, 100%); }
   .sidebar-user-row { --account-target: var(--p-size-touch-target); }
+  .sidebar-account-item { min-height: var(--p-size-touch-target); }
 }
 </style>
