@@ -49,7 +49,7 @@ describe('admin workspace material baseline', () => {
     expect(admin).toMatch(/:is\(\.input:focus, \.select-trigger-open, \.date-picker-trigger-open\)[^}]*box-shadow: var\(--p-control-focus-shadow\)/)
     expect(appStyles).toMatch(/\.admin-tag-input:focus-within\s*\{[^}]*border-color: var\(--p-color-input-focus\);[^}]*box-shadow: none;/)
     const tagInputStyles = appStyles.match(/\.admin-tag-input \{[\s\S]*?(?=\.admin-inline-action)/)?.[0] ?? ''
-    expect(tagInputStyles).toContain('border-color: var(--p-color-border-control);')
+    expect(tagInputStyles).toContain('border-color: var(--p-color-input-border);')
     expect(tagInputStyles).toContain('border-color: var(--p-color-input-focus);')
     expect(tagInputStyles).not.toMatch(/rgba\((?:191, 219, 254, 0\.78|96, 165, 250, 0\.16)\)/)
     expect(admin).toMatch(/\.admin-record-details summary:focus-visible\s*\{[^}]*outline: 2px solid var\(--workspace-focus\)/)

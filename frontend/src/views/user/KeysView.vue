@@ -2426,8 +2426,6 @@ onUnmounted(() => {
   border: 1px solid var(--p-color-border-subtle);
   border-radius: var(--p-radius-control);
   background: var(--p-color-surface-muted);
-  background-image: linear-gradient(135deg, rgb(255 255 255 / 4%), transparent 65%);
-  box-shadow: inset 0 1px rgb(255 255 255 / 5%);
   cursor: pointer;
   transition: background-color var(--p-motion-control), border-color var(--p-motion-control);
 }

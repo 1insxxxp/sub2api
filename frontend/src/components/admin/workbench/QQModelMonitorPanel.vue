@@ -430,7 +430,7 @@ details .p-field { margin-top: var(--p-space-8); }
 .model-tags code, .bot-status code { font-size: inherit; min-width: 0; overflow-wrap: anywhere; }
 .model-controls, .model-order-actions { display: flex; align-items: center; gap: var(--p-space-4); }
 .model-controls :deep(.p-select) { min-width: 7rem; }
-.model-controls :deep(.p-select-trigger) { min-height: var(--p-target-compact); font: var(--p-type-caption); }
+.model-controls :deep(.p-select-trigger) { min-height: var(--p-size-control-compact); font: var(--p-type-caption); }
 .fixed-model-mode { color: var(--p-color-text-secondary); font: var(--p-type-caption); white-space: nowrap; }
 .model-empty { padding-inline: var(--p-space-8); }
 .bot-status { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
