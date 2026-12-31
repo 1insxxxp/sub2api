@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 
 import AccountsView from '../AccountsView.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
-import * as accountApi from '@/api/admin/accounts'
 
 const accountsViewSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../AccountsView.vue'), 'utf8')
 

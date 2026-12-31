@@ -35,7 +35,7 @@ async function open() {
 }
 
 function close() {
-  panel.value?.close()
+  if (panel.value?.open) panel.value.close()
   opened.value = false
   query.value = ''
   active.value = 0

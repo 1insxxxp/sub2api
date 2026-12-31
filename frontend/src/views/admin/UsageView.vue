@@ -71,7 +71,7 @@
             @userClick="handleUserClick"
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
-          <PPagination :label="t('nav.adminUsage')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-size-options="[10, 20, 50, 100]" :loading="loading" v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
+          <PPagination :label="t('nav.adminUsage')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-size-options="[10, 20, 50, 100]" :loading="loading" v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :total-is-lower-bound="pagination.totalIsLowerBound" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
         </div>
         <div v-if="tab === 'errors'" class="usage-workspace-results">
           <OpsErrorLogTable
@@ -965,6 +965,7 @@ onMounted(() => {
   window.addEventListener('resize', dismissColumnsOnViewportChange)
 })
 onUnmounted(() => {
+  errReqSeq++
   abortController?.abort()
   exportAbortController?.abort()
   document.removeEventListener('click', handleColumnClickOutside)

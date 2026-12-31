@@ -111,6 +111,7 @@ describe('admin check-ins api', () => {
   it('loads and saves usage-linked reward configuration', async () => {
     const config = {
       enabled: true,
+      reward_mode: 'legacy',
       min_total_usage_usd: 25,
       min_total_recharge_usd: 50,
       whitelist: [],

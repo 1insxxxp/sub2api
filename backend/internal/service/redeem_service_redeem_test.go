@@ -425,9 +425,12 @@ func TestRedeemBalanceCodeLeavesRebatePendingWhenTierReconciliationFails(t *test
 	require.Equal(t, code.Code, result.Code)
 	require.Equal(t, 15.0, userRepo.balance)
 	require.Zero(t, affiliateRepo.accruedAmount, "a failed tier lookup must not grant the global flat rate")
+	snapshot, err := affiliateRepo.ReadReconcilePendingSnapshot(ctx)
+	require.NoError(t, err)
+	require.True(t, snapshot.Required, "a failed tier lookup must schedule reconciliation")
 	rows, err := client.QueryContext(ctx, `SELECT rebate_state, rebate_tier_aware FROM balance_recharge_records WHERE redeem_code_id = $1`, code.ID)
 	require.NoError(t, err)
-	defer rows.Close()
+	defer func() { require.NoError(t, rows.Close()) }()
 	require.True(t, rows.Next())
 	var state string
 	var tierAware sql.NullBool

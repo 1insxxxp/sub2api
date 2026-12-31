@@ -51,7 +51,7 @@ describe('admin surface token adoption', () => {
 
     expect(source).not.toContain('bg-gradient-to-r')
     expect(source).toContain('class="subscriptions-unlimited')
-    expect(source).toContain('var(--p-color-success-soft)')
+    expect(source).toMatch(/<PBadge[^>]*tone="success"[^>]*class="subscriptions-unlimited"/)
   })
 
   it.each([

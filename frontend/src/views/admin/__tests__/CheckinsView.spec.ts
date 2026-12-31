@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flushPromises, mount } from '@vue/test-utils'
 
+import type { AdminCheckinConfig } from '@/api/admin/checkins'
 import CheckinsView from '../CheckinsView.vue'
 
 const currentDir = dirname(fileURLToPath(import.meta.url))
@@ -345,21 +346,7 @@ describe('Admin CheckinsView', () => {
   })
 
   it('keeps campaign creation unavailable until baseline tiers finish loading', async () => {
-    const configRequest = deferred<{
-      enabled: boolean
-      min_total_usage_usd: number
-      min_total_recharge_usd: number
-      min_daily_usage_count: number
-      tiers: Array<{ amount: number; probability: number; sort_order: number }>
-      streak_enabled: boolean
-      streak_rules: Array<{ day: number; lottery_attempts: number }>
-      usage_rebate_enabled: boolean
-      usage_rebate_rate_percent: number
-      usage_rebate_cap: number
-      total_reward_cap: number
-      probability_total: number
-      preview: { min_reward: number; max_reward: number; average_reward: number }
-    }>()
+    const configRequest = deferred<AdminCheckinConfig>()
     getConfig.mockReturnValueOnce(configRequest.promise)
 
     const wrapper = mount(CheckinsView, {
@@ -383,6 +370,7 @@ describe('Admin CheckinsView', () => {
 
     configRequest.resolve({
       enabled: true,
+      whitelist: [],
       min_total_usage_usd: 5,
       min_total_recharge_usd: 20,
       min_daily_usage_count: 5,

@@ -111,7 +111,7 @@ describe('ImageStudioSettingsPanel', () => {
     await flushPromises()
 
     expect(getImageStudioSettings).toHaveBeenCalledTimes(1)
-    expect((wrapper.get('[data-test="image-studio-enabled"]').element as HTMLInputElement).checked).toBe(true)
+    expect(wrapper.get('[data-test="image-studio-enabled"]').attributes('aria-checked')).toBe('true')
     expect(wrapper.find('[data-test="image-studio-models"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="image-studio-default-model"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('1024x1024')
@@ -141,7 +141,14 @@ describe('ImageStudioSettingsPanel', () => {
     const wrapper = mountPanel()
     await flushPromises()
 
-    await wrapper.get('[data-test="image-studio-storage-driver"]').setValue('r2')
+    await wrapper.get('[data-test="image-studio-storage-driver"]').trigger('click')
+    await flushPromises()
+    const r2 = wrapper.findAll('[role="option"]').find(
+      option => option.text() === 'admin.settings.imageStudio.storageDrivers.r2',
+    )
+    expect(r2).toBeDefined()
+    await r2!.trigger('click')
+    await flushPromises()
     await wrapper.get('[data-test="image-studio-r2-public-base-url"]').setValue('https://images.example.com/')
     await wrapper.get('[data-test="image-studio-save"]').trigger('click')
     await flushPromises()

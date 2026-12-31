@@ -11,7 +11,11 @@
     <!-- Group name -->
     <span
       data-test="group-badge-name"
-      class="min-w-0 truncate whitespace-nowrap"
+      class="min-w-0"
+      :class="[
+        multilineName ? 'whitespace-normal [overflow-wrap:anywhere]' : 'truncate whitespace-nowrap',
+        multilineName === 'mobile' && 'sm:truncate'
+      ]"
     >
       {{ name }}
     </span>
@@ -63,6 +67,7 @@ interface Props {
   alwaysShowRate?: boolean
   /** Retained for existing callers; group badges always stay on one line. */
   wrapName?: boolean
+  multilineName?: 'mobile' | 'always'
   isCategoryDefault?: boolean
 }
 

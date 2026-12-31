@@ -29,7 +29,7 @@ func (r *invoiceRepository) ListEligibleOrders(ctx context.Context, userID int64
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	orders := make([]service.InvoiceOrder, 0)
 	for rows.Next() {
@@ -213,7 +213,7 @@ func queryInvoices(ctx context.Context, db interface {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	applications := make([]service.InvoiceApplication, 0)
 	for rows.Next() {
 		var item service.InvoiceApplication

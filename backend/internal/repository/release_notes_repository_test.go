@@ -14,7 +14,7 @@ import (
 func TestEnsureBuildDraftMergesNewDeploymentIntoVersion(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() { _ = db.Close() })
 
 	repo := NewReleaseNotesRepository(db)
 	mock.ExpectBegin()
@@ -40,7 +40,7 @@ func TestEnsureBuildDraftMergesNewDeploymentIntoVersion(t *testing.T) {
 func TestEnsureBuildDraftSkipsDuplicateDeployment(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() { _ = db.Close() })
 
 	repo := NewReleaseNotesRepository(db)
 	mock.ExpectBegin()
@@ -57,7 +57,7 @@ func TestEnsureBuildDraftSkipsDuplicateDeployment(t *testing.T) {
 func TestUpdateDraftReturnsPublishedReleaseNoteToReview(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() { _ = db.Close() })
 
 	revision := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
 	createdAt := revision.Add(-24 * time.Hour)

@@ -59,6 +59,11 @@ describe('admin component surface unification', () => {
       expect(source).not.toContain('admin-choice-card')
     } else if (relativeFile === '../usage/UsageFilters.vue') {
       expect(source).toContain('<PListToolbar')
+    } else if (relativeFile === '../account/ReAuthAccountModal.vue') {
+      expect(source).toContain('<AccountReauthorizationDialog')
+      const dialog = readFileSync(resolve(currentDir, '../../account/AccountReauthorizationDialog.vue'), 'utf8')
+      expect(dialog).toContain('<BaseDialog')
+      expect(dialog).toContain('<PButton')
     } else if (relativeFile === '../usage/UsageCleanupDialog.vue') {
       expect(source).toContain('<PDialog')
     } else {

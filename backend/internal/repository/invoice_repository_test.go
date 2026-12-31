@@ -14,7 +14,7 @@ import (
 func TestInvoiceRepositoryCreateCalculatesRoundedFeeFromLockedOrders(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() { _ = db.Close() })
 
 	createdAt := time.Date(2026, time.December, 28, 12, 0, 0, 0, time.UTC)
 	orderIDs := []int64{101, 102}
@@ -65,7 +65,7 @@ func TestInvoiceRepositoryCreateCalculatesRoundedFeeFromLockedOrders(t *testing.
 func TestInvoiceRepositoryRejectedReviewRefundsFeeAndReleasesOrders(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() { _ = db.Close() })
 
 	now := time.Date(2026, time.December, 28, 12, 0, 0, 0, time.UTC)
 	mock.ExpectBegin()

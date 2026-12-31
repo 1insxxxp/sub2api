@@ -506,10 +506,10 @@ func modelRankingWeightsKey(weights map[string]float64) string {
 	sort.Strings(keys)
 	var builder strings.Builder
 	for _, key := range keys {
-		builder.WriteString(key)
-		builder.WriteByte('=')
-		builder.WriteString(strconv.FormatFloat(modelRankingModelWeight(key, weights), 'f', -1, 64))
-		builder.WriteByte(';')
+		_, _ = builder.WriteString(key)
+		_ = builder.WriteByte('=')
+		_, _ = builder.WriteString(strconv.FormatFloat(modelRankingModelWeight(key, weights), 'f', -1, 64))
+		_ = builder.WriteByte(';')
 	}
 	return builder.String()
 }

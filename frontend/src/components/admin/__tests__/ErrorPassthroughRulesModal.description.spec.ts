@@ -11,7 +11,10 @@ vi.mock('@/api/admin', () => ({
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({ showError: mocks.showError, showSuccess: mocks.showSuccess })
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key }),
+}))
 enableAutoUnmount(afterEach)
 beforeEach(() => vi.resetAllMocks())
 
@@ -40,7 +43,7 @@ const descriptionInput = 'input[placeholder="admin.errorPassthrough.form.descrip
 describe('error passthrough rule description', () => {
   it('sends an empty description when the existing one is cleared on edit', async () => {
     const wrapper = await openRules()
-    await wrapper.get('button[title="common.edit"]').trigger('click')
+    await wrapper.get('button[aria-label="admin.publicGatewayErrors.editRuleName"]').trigger('click')
     const input = wrapper.get(descriptionInput)
     expect((input.element as HTMLInputElement).value).toBe('Old description')
     await input.setValue('  ')

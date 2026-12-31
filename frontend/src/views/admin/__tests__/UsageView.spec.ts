@@ -229,14 +229,16 @@ describe('admin UsageView route filters', () => {
       .mockResolvedValueOnce({ items: [], total: 37, pages: 2 })
     const wrapper = mountRouteFilteredUsageView()
     await flushPromises()
-    const pagination = wrapper.getComponent({ name: 'Pagination' })
+    const pagination = wrapper.getComponent({ name: 'PPagination' })
     expect(pagination.props('totalIsLowerBound')).toBe(true)
+    expect(pagination.get('.p-pager-range').text()).toContain('≥21')
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ exact_total: false }), expect.anything())
 
     pagination.vm.$emit('update:page', 2)
     await flushPromises()
     expect(pagination.props('total')).toBe(37)
     expect(pagination.props('totalIsLowerBound')).toBe(false)
+    expect(pagination.get('.p-pager-range').text()).not.toContain('≥')
   })
 
   it('shows the routed user while applying user_id to usage requests', async () => {
@@ -838,7 +840,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
     listErrorLogs.mockResolvedValueOnce({ items: [{ id: 22 }], total: 22 })
-    await wrapper.findAll('[data-testid="usage-detail-tab"]')[1].trigger('click')
+    await wrapper.findAll('[role="tab"]')[1].trigger('click')
     const vm = wrapper.vm as any
     vm.filters.user_id = 2
     vm.applyFilters()
@@ -856,7 +858,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
     const second = deferErrorList()
-    await wrapper.findAll('[data-testid="usage-detail-tab"]')[1].trigger('click')
+    await wrapper.findAll('[role="tab"]')[1].trigger('click')
     const vm = wrapper.vm as any
     vm.onErrPage(2)
     first.reject(new Error('stale'))
@@ -874,7 +876,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
   it('discards pending results when filters change on another tab', async () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
-    const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
+    const tabs = wrapper.findAll('[role="tab"]')
     await tabs[1].trigger('click')
     await tabs[0].trigger('click')
     const vm = wrapper.vm as any
@@ -896,7 +898,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
   it('does not notify after the view is unmounted', async () => {
     const wrapper = await mountErrorsView()
     const first = deferErrorList()
-    await wrapper.findAll('[data-testid="usage-detail-tab"]')[1].trigger('click')
+    await wrapper.findAll('[role="tab"]')[1].trigger('click')
     const { showError } = (wrapper.vm as any).appStore
     wrapper.unmount()
     first.reject(new Error('unmounted'))

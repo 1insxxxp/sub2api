@@ -1,6 +1,6 @@
 <template>
   <div v-if="groups && groups.length > 0" class="relative max-w-full sm:max-w-56">
-    <!-- Keep each group badge compact; long names truncate without increasing row height. -->
+    <!-- Keep desktop rows compact while allowing full names on narrow screens. -->
     <div class="flex flex-wrap gap-1 sm:max-h-14 sm:overflow-hidden">
       <GroupBadge
         v-for="group in displayGroups"
@@ -11,6 +11,7 @@
         :rate-multiplier="group.rate_multiplier"
         :show-rate="false"
         wrap-name
+        multiline-name="mobile"
         class="min-w-0 max-w-full sm:max-w-24"
       />
       <!-- 更多数量徽章 -->
@@ -63,6 +64,7 @@
               :rate-multiplier="group.rate_multiplier"
               :show-rate="false"
               wrap-name
+              multiline-name="always"
               class="min-w-0 max-w-full"
             />
           </div>

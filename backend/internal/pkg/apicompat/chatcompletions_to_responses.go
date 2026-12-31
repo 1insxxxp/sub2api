@@ -244,13 +244,6 @@ func chatCompletionsToResponses(req *ChatCompletionsRequest, allowAudio bool, op
 	return out, nil
 }
 
-// convertChatMessagesToResponsesInput converts the Chat Completions messages
-// array into a Responses API input items array.
-func convertChatMessagesToResponsesInput(msgs []ChatMessage, preserveCacheControl bool) ([]ResponsesInputItem, error) {
-	out, _, err := convertChatMessagesToResponsesInputWithIndexes(msgs, false, preserveCacheControl)
-	return out, err
-}
-
 func convertChatMessagesToResponsesInputWithIndexes(msgs []ChatMessage, replayAnthropicThinking, preserveCacheControl bool) ([]ResponsesInputItem, []int, error) {
 	var out []ResponsesInputItem
 	messageInputIndexes := make([]int, len(msgs))

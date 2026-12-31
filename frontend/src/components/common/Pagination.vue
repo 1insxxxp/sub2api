@@ -1,7 +1,7 @@
 <template>
   <PPagination v-if="passion && !showJump" :label="t('pagination.navigation')" :previous-label="t('pagination.previous')"
     :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-label="n => t('pagination.goToPage', { page: n })"
-    :total="total" :page="page" :page-size="pageSize" :loading="loading"
+    :total="total" :total-is-lower-bound="totalIsLowerBound" :page="page" :page-size="pageSize" :loading="loading"
     :mobile-summary="compactMobile && !totalIsLowerBound ? t('pagination.totalCount', { total }) : undefined"
     :page-size-options="showPageSizeSelector ? pageSizeOptions : undefined"
     @update:page="goToPage" @update:page-size="handlePageSizeChange" />

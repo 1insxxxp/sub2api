@@ -326,6 +326,7 @@ type affiliateTierServiceRepoStub struct {
 	accruedRechargeID     int64
 	reconcileInviteeCalls int
 	reconcileInviteeErr   error
+	reconcileGeneration   int64
 }
 
 func (r *affiliateTierServiceRepoStub) EnsureUserAffiliate(_ context.Context, userID int64) (*AffiliateSummary, error) {
@@ -363,8 +364,17 @@ func (r *affiliateTierServiceRepoStub) ListAffiliateQualificationDirtyEvents(con
 	return nil, nil
 }
 
+func (r *affiliateTierServiceRepoStub) MarkReconcileRequired(context.Context) (AffiliateReconcileToken, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.reconcileGeneration++
+	return AffiliateReconcileToken{Generation: r.reconcileGeneration, WasPendingBefore: r.reconcileGeneration > 1}, nil
+}
+
 func (r *affiliateTierServiceRepoStub) ReadReconcilePendingSnapshot(context.Context) (AffiliateReconcilePendingSnapshot, error) {
-	return AffiliateReconcilePendingSnapshot{}, nil
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return AffiliateReconcilePendingSnapshot{Required: r.reconcileGeneration > 0, Generation: r.reconcileGeneration}, nil
 }
 
 func (r *affiliateTierServiceRepoStub) ReconcileInviteeQualification(context.Context, int64, float64) (*AffiliateQualification, error) {

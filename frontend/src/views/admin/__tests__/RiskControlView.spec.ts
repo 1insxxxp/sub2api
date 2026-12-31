@@ -452,18 +452,18 @@ describe('admin RiskControlView', () => {
       email_sent: true,
     }
     listLogs.mockResolvedValue({ items: [safeguardRow, oaiSafetyRow], total: 2, page: 1, page_size: 20, pages: 1 })
-    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
+    const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, PDialog: PDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
 
-    const sgBadge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.claudeSafeguard')
+    const sgBadge = wrapper.findAll('.p-badge').find((el) => el.text() === 'admin.riskControl.action.claudeSafeguard')
     expect(sgBadge).toBeDefined()
-    expect(sgBadge!.classes()).toContain('bg-red-100')
+    expect(sgBadge!.attributes('data-tone')).toBe('danger')
 
-    const oaiBadge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.openaiSafety')
+    const oaiBadge = wrapper.findAll('.p-badge').find((el) => el.text() === 'admin.riskControl.action.openaiSafety')
     expect(oaiBadge).toBeDefined()
-    expect(oaiBadge!.classes()).toContain('bg-red-100')
+    expect(oaiBadge!.attributes('data-tone')).toBe('danger')
 
-    await findButtonByText(wrapper, 'audit https://target.example.com/api/login').trigger('click')
+    await wrapper.get('button[aria-label="admin.riskControl.inputDetailTitle"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('audit https://target.example.com/api/login')
     expect(wrapper.get('[data-test="input-detail-upstream-error"]').text()).toContain('This request triggered cyber-related safeguards.')

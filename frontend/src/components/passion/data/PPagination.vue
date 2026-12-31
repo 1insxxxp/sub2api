@@ -8,6 +8,7 @@ const props = defineProps<{
   page: number
   pageSize: number
   total: number | null
+  totalIsLowerBound?: boolean
   pageSizeOptions?: number[]
   loading?: boolean
   hasNext?: boolean
@@ -29,9 +30,10 @@ const canBack = computed(() => positive(props.page) && positive(props.pageSize) 
 const canAdvance = computed(() => valid.value && (last.value === null ? props.hasNext === true : props.page < last.value))
 const range = computed(() => {
   if (props.total === null) return ''
-  if (!valid.value) return String(Math.max(0, props.total))
+  const total = (props.totalIsLowerBound ? '≥' : '') + Math.max(0, props.total)
+  if (!valid.value) return total
   const first = (props.page - 1) * props.pageSize + 1
-  return first + '–' + Math.min(props.total, props.page * props.pageSize) + ' / ' + props.total
+  return first + '–' + Math.min(props.total, props.page * props.pageSize) + ' / ' + total
 })
 const sizes = computed(() => {
   if (!props.pageSizeOptions?.length) return []

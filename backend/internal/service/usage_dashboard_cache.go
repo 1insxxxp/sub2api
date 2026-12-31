@@ -99,7 +99,11 @@ func (c *dashboardResultCache[T]) load(ctx context.Context, key usageDashboardCa
 		if loaded.Err != nil {
 			return zero, loaded.Err
 		}
-		return clone(loaded.Val.(T)), nil
+		stats, ok := loaded.Val.(T)
+		if !ok {
+			return zero, fmt.Errorf("unexpected dashboard result type %T", loaded.Val)
+		}
+		return clone(stats), nil
 	}
 }
 

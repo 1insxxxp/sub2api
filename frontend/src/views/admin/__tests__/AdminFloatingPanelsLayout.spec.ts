@@ -32,12 +32,12 @@ const countMatches = (source: string, pattern: string) =>
   (source.match(new RegExp(pattern, 'g')) ?? []).length
 
 describe('admin floating panel layout unification', () => {
-  it.each(floatingPanelFiles)('%s uses shared brand floating panel surfaces', ({ fileName, expectedPanels }) => {
+  it.each(floatingPanelFiles)('%s uses shared Passion dialogs', ({ fileName, expectedPanels }) => {
     const source = readFileSync(resolve(currentDir, `../${fileName}`), 'utf8')
 
-    expect(countMatches(source, 'brand-overlay')).toBeGreaterThanOrEqual(expectedPanels)
-    expect(countMatches(source, 'brand-floating-panel')).toBeGreaterThanOrEqual(expectedPanels)
-    expect(countMatches(source, 'brand-floating-header')).toBeGreaterThanOrEqual(expectedPanels)
+    expect(countMatches(source, '<PDialog ')).toBeGreaterThanOrEqual(expectedPanels)
+    expect(source).not.toContain('brand-overlay')
+    expect(source).not.toContain('brand-floating-panel')
     expect(source).not.toContain('fixed inset-0 bg-black/50')
     expect(source).not.toContain('rounded-xl bg-white')
   })
@@ -45,8 +45,17 @@ describe('admin floating panel layout unification', () => {
   it.each(actionMenuFiles)('%s uses shared admin action menu surfaces', (relativeFile) => {
     const source = readFileSync(resolve(currentDir, relativeFile), 'utf8')
 
-    expect(source).toContain('admin-action-menu')
-    expect(source).toContain('admin-action-menu-item')
+    if (relativeFile.endsWith('/AccountActionMenu.vue')) {
+      expect(source).toContain('p-options p-menu')
+      expect(source).toContain('role="menu"')
+      expect(source).toContain('role="menuitem"')
+    } else if (relativeFile.endsWith('/UserApiKeysModal.vue')) {
+      expect(source).toContain('p-record-row')
+      expect(source).toContain('<PCombobox')
+    } else {
+      expect(source).toContain('admin-action-menu')
+      expect(source).toContain('admin-action-menu-item')
+    }
     expect(source).not.toContain('rounded-xl bg-white shadow-lg ring-1 ring-black/5')
     expect(source).not.toContain('rounded-xl bg-white p-4 dark:border-dark-600 dark:bg-dark-800')
     expect(source).not.toContain('hover:bg-gray-100 dark:hover:bg-dark-700')

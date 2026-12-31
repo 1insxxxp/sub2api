@@ -12,8 +12,15 @@ import (
 )
 
 func TestModelRankingIndexMigrationRetriesInvalidIndex(t *testing.T) {
-	const filename = "304_model_ranking_usage_index_notx.sql"
-	const index = "idx_usage_logs_model_ranking"
+	checkIndexMigrationRetry(t, "304_model_ranking_usage_index_notx.sql", "idx_usage_logs_model_ranking")
+}
+
+func TestCheckinEligibilityIndexMigrationRetriesInvalidIndex(t *testing.T) {
+	checkIndexMigrationRetry(t, "301_add_usage_log_checkin_eligibility_index_notx.sql", "idx_usage_logs_user_checkin_eligibility")
+}
+
+func checkIndexMigrationRetry(t *testing.T, filename, index string) {
+	t.Helper()
 	data, err := migrations.FS.ReadFile(filename)
 	require.NoError(t, err)
 	nonTx, err := validateMigrationExecutionMode(filename, string(data))

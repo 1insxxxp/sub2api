@@ -29,7 +29,9 @@ func TestPaymentNotificationInboxPostgresMigrationAndConcurrentClaims(t *testing
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO payment_orders(id) VALUES (1)`)
 	require.NoError(t, err)
-	_, err = db.ExecContext(ctx, `INSERT INTO payment_notification_inbox(order_id, trade_no, notification) VALUES (1, 'trade-1', '{}')`)
+	// Use the application clock for due times, as QueueEasyPayNotification does.
+	// The Postgres container clock may be ahead of the test host.
+	_, err = db.ExecContext(ctx, `INSERT INTO payment_notification_inbox(order_id, trade_no, notification, next_attempt_at) VALUES (1, 'trade-1', '{}', $1)`, time.Now().UTC())
 	require.NoError(t, err)
 	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 	const workers = 12
@@ -57,7 +59,7 @@ func TestPaymentNotificationInboxPostgresMigrationAndConcurrentClaims(t *testing
 		}
 	}
 	require.Equal(t, 1, claimed)
-	_, err = db.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=now()-interval '1 second'`)
+	_, err = db.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1`, time.Now().UTC().Add(-time.Second))
 	require.NoError(t, err)
 	newToken, err := claimPaymentNotification(ctx, client, 1, "trade-1")
 	require.NoError(t, err)

@@ -417,9 +417,9 @@ describe('Select creatable and value search', () => {
     await nextTick()
 
     const labels = [...dropdown.querySelectorAll('.select-option-label')].map((el) => el.textContent)
-    expect(labels).toEqual([
-      'Use model "gpt-image-2.6-sunburst"',
-      'GPT Image 2.6 Sunburst',
-    ])
+    expect(labels).toEqual(['GPT Image 2.6 Sunburst'])
+    dropdown.querySelector<HTMLElement>('.select-option-label')!.click()
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')).toEqual([['gpt-image-2.6-sunburst']])
   })
 })

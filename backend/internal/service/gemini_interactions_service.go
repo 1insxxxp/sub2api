@@ -251,7 +251,9 @@ func (s *GeminiMessagesCompatService) ForwardInteractions(
 					Kind:               "retry",
 					Message:            upstreamMsg,
 				})
-				sleepGeminiBackoff(ctx, attempt)
+				if err := sleepGeminiBackoff(ctx, attempt); err != nil {
+					return nil, "", err
+				}
 				continue
 			}
 			resp = &http.Response{

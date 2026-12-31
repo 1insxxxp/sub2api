@@ -34,7 +34,7 @@ function mountView() {
           props: ['data'],
           template: '<div><slot v-for="row in data" name="cell-actions" :row="row" /></div>'
         }),
-        BaseDialog: defineComponent({ props: ['show'], template: '<section v-if="show" data-test="dialog"><slot /><slot name="footer" /></section>' }),
+        PDialog: defineComponent({ props: ['open'], template: '<section v-if="open" data-test="dialog"><slot /><slot name="footer" /></section>' }),
         PricingEntryCard: true,
         Pagination: true,
         ConfirmDialog: true,

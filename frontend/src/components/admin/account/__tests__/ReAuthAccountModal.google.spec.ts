@@ -44,7 +44,7 @@ async function reauthorize(account: Account) {
 
   await wrapper.get('.generate').trigger('click')
   await flushPromises()
-  await wrapper.get('.btn-primary').trigger('click')
+  await wrapper.get('[data-testid="reauth-submit"]').trigger('click')
   await flushPromises()
   return wrapper
 }

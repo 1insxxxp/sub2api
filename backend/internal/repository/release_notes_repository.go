@@ -86,7 +86,7 @@ func (r *releaseNotesRepository) List(ctx context.Context, publishedOnly bool) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := make([]service.ReleaseNote, 0)
 	for rows.Next() {
 		item, err := scanReleaseNote(rows)

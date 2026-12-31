@@ -18,15 +18,19 @@ import (
 )
 
 type interactionsHTTPStub struct {
-	calls    int
-	lastReq  *http.Request
-	lastBody []byte
-	resp     *http.Response
-	err      error
+	calls     int
+	lastReq   *http.Request
+	lastBody  []byte
+	resp      *http.Response
+	err       error
+	onRequest func()
 }
 
 func (s *interactionsHTTPStub) Do(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
 	s.calls++
+	if s.onRequest != nil {
+		s.onRequest()
+	}
 	s.lastReq = req
 	if req.Body != nil {
 		s.lastBody, _ = io.ReadAll(req.Body)
@@ -36,6 +40,33 @@ func (s *interactionsHTTPStub) Do(req *http.Request, _ string, _ int64, _ int) (
 
 func (s *interactionsHTTPStub) DoWithTLS(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, _ *tlsfingerprint.Profile) (*http.Response, error) {
 	return s.Do(req, proxyURL, accountID, accountConcurrency)
+}
+
+func TestGeminiForwardInteractions_CancelDuringRetry(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stub := &interactionsHTTPStub{
+		onRequest: cancel,
+		resp: &http.Response{
+			StatusCode: http.StatusServiceUnavailable,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader("busy")),
+		},
+	}
+	cfg := &config.Config{}
+	cfg.Gateway.MaxSameAccountRetriesGemini = 1
+	svc := &GeminiMessagesCompatService{cfg: cfg, httpUpstream: stub}
+	account := &Account{
+		ID:          42,
+		Platform:    PlatformGemini,
+		Type:        AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "test-gemini-key", "base_url": "https://generativelanguage.googleapis.com"},
+	}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1beta/interactions", nil)
+	_, _, err := svc.ForwardInteractions(ctx, c, account, "gemini-nano-banana-3", false, []byte(`{"model":"gemini-nano-banana-3","input":"hi"}`))
+	require.ErrorIs(t, err, context.Canceled)
+	require.Equal(t, 1, stub.calls)
 }
 
 func TestGeminiForwardInteractions_NonStreamSVGLayeringAnd8K(t *testing.T) {

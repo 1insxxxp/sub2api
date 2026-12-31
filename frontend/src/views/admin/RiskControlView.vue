@@ -884,10 +884,10 @@
           <div
             v-if="inputDetailSecondaryError"
             data-test="input-detail-upstream-error"
-            class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-800"
+            class="space-y-3"
           >
             <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.inputDetailUpstreamError') }}</p>
-            <pre class="mt-3 max-h-[280px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-950 p-4 text-xs leading-6 text-gray-200 shadow-inner dark:bg-black/50">{{ inputDetailSecondaryError }}</pre>
+            <pre>{{ inputDetailSecondaryError }}</pre>
           </div>
         </div>
 
@@ -2090,7 +2090,7 @@ function resultLabel(row: ContentModerationLog): string {
 }
 
 function resultTone(row: ContentModerationLog): Tone {
-  if (['block', 'keyword_block', 'cyber_policy'].includes(row.action)) return 'danger'
+  if (['block', 'keyword_block', 'cyber_policy', 'claude_safeguard', 'openai_safety'].includes(row.action)) return 'danger'
   // Image rejections can include an upstream error string even for a log-only hit.
   if (row.action === 'image_safety') return 'info'
   if (row.action === 'error' || row.error) return 'warning'

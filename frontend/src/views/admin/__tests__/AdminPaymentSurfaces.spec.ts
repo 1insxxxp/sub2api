@@ -38,7 +38,13 @@ describe('admin payment and subscription surfaces', () => {
   it.each(paymentSurfaceFiles)('%s keeps dense payment forms on shared admin surfaces', (relativeFile) => {
     const source = readFileSync(resolve(currentDir, relativeFile), 'utf8')
 
-    expect(source).toMatch(/admin-form-section|admin-surface|admin-list-row|admin-choice-card|plan-editor/)
+    if (relativeFile === '../SubscriptionsView.vue') {
+      expect(source).toContain('<PDialog')
+      expect(source).toContain('<PSelect')
+      expect(source).toContain('<PBadge')
+    } else {
+      expect(source).toMatch(/admin-form-section|admin-surface|admin-list-row|admin-choice-card|plan-editor/)
+    }
     expect(source).not.toContain('rounded-lg bg-gray-50 p-4')
     expect(source).not.toContain('rounded-lg border border-gray-200 bg-gray-50 p-3')
     expect(source).not.toContain('hover:bg-gray-100 dark:text-gray-400')
