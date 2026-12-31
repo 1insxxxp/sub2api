@@ -259,11 +259,11 @@
 }
 
 .passion-ui[data-theme="light"] {
-  --p-public-sky-zenith: #edf2fb;
-  --p-public-sky-horizon: #f8fafc;
-  --p-public-sky-header: #e6eefd;
-  --p-public-sky-rail: #f6faff;
-  --p-public-sky-footer: #f3f8ff;
+  --p-public-sky-zenith: #ebf3ff;
+  --p-public-sky-horizon: #f8fafd;
+  --p-public-sky-header: #f2f7ff;
+  --p-public-sky-rail: #f7faff;
+  --p-public-sky-footer: #f5f9ff;
 }
 
 .passion-ui[data-theme="light"] {

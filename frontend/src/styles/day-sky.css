@@ -4,19 +4,19 @@
     .status-guest:where(:not(.status-capture-mode)),
     .plaza-public, .key-usage-page, .legal-page, .setup-page
   ) {
-    --sky-depth: 400px;
-    background-image: linear-gradient(180deg, var(--p-public-sky-zenith) var(--p-size-header),
-      var(--p-public-sky-horizon) var(--sky-depth));
+    --sky-depth: 460px;
+    background-image: linear-gradient(178deg, var(--p-public-sky-zenith) var(--p-size-header),
+      var(--p-public-sky-footer) calc(var(--sky-depth) * 0.64), var(--p-public-sky-horizon) var(--sky-depth));
   }
 
   /* Keep the sticky header opaque, with the strongest tint at the navigation edge. */
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-shell {
-    background-image: linear-gradient(110deg, var(--p-public-sky-header), var(--p-public-sky-rail) 28%,
-      var(--p-public-sky-footer) 52%, var(--p-color-surface) 86%);
+    background-image: linear-gradient(110deg, var(--p-public-sky-header), var(--p-public-sky-rail) 46%,
+      var(--p-color-surface) 92%);
   }
 
   html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar {
-    background-image: linear-gradient(180deg, var(--p-public-sky-rail), var(--p-color-surface) 230px);
+    background-image: linear-gradient(180deg, var(--p-public-sky-rail), var(--p-color-surface) 300px);
   }
 
   html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar-footer-shell {
@@ -41,7 +41,7 @@
 
   @media (max-width: 767px) {
     html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-main {
-      --sky-depth: 320px;
+      --sky-depth: 340px;
     }
   }
 }

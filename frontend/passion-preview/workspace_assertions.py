@@ -12,7 +12,7 @@ def assert_day_sky(root, mode):
     image = root.evaluate('el => getComputedStyle(el).backgroundImage')
     if mode == 'light':
         assert image.startswith('linear-gradient(') and image.count('gradient(') == 1 and 'url(' not in image, image
-        assert 'rgb(237, 242, 251)' in image, image
+        assert 'rgb(235, 243, 255)' in image, image
     else:
         assert image == 'none', image
     return image
@@ -29,11 +29,11 @@ def assert_workspace_sky(page, mode):
             assert region.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(0, 0, 0)'
         return
 
-    assert 'rgb(248, 250, 252)' in main_image, main_image
+    assert 'rgb(248, 250, 253)' in main_image, main_image
     for region, start in (
-        (header, '110deg, rgb(230, 238, 253)'),
-        (sidebar, 'rgb(246, 250, 255)'),
-        (sidebar.locator('.sidebar-footer-shell'), 'rgb(243, 248, 255)'),
+        (header, '110deg, rgb(242, 247, 255)'),
+        (sidebar, 'rgb(247, 250, 255)'),
+        (sidebar.locator('.sidebar-footer-shell'), 'rgb(245, 249, 255)'),
     ):
         image = region.evaluate('el => getComputedStyle(el).backgroundImage')
         assert image.startswith(f'linear-gradient({start}') and 'url(' not in image, image

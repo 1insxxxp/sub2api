@@ -434,7 +434,7 @@ html.workspace-console-theme.passion-ui .app-shell-main:has(.app-shell-content [
   display: none;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   html.workspace-console-theme.passion-ui .app-header-page-title {
     position: absolute;
     inset-inline: 30%;
@@ -537,7 +537,6 @@ html.workspace-console-theme.passion-ui .app-header-shell .profile-menu {
   backdrop-filter: none;
 }
 
-html.workspace-console-theme.passion-ui .app-header-balance-pill,
 html.workspace-console-theme.passion-ui .app-header-shell .subscription-progress-trigger {
   border-color: var(--p-color-border-subtle);
   border-radius: var(--p-radius-control);
@@ -620,10 +619,6 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
     min-height: var(--p-size-touch-target);
   }
   html.workspace-console-theme.passion-ui .app-header-shell .subscription-progress-trigger { min-height: var(--p-size-touch-target); }
-  html.workspace-console-theme.passion-ui .app-header-balance-pill .app-header-balance-refresh {
-    min-width: var(--p-size-touch-target);
-    min-height: var(--p-size-touch-target);
-  }
   html.workspace-console-theme.passion-ui .sidebar-link { min-height: var(--p-size-touch-target); }
   html.workspace-console-theme.passion-ui .sidebar { width: min(288px, calc(100vw - 32px)); }
   html.workspace-console-theme.passion-ui .sidebar[aria-modal='true'] { box-shadow: var(--p-color-shadow-popover); }
@@ -656,8 +651,9 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
     color: var(--p-color-text);
   }
 
-  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-actions { gap: 0; }
-  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-balance-pill { background: var(--p-color-surface); }
+  html.workspace-console-theme.passion-ui .app-header-actions { gap: 0; }
+  html.workspace-console-theme.passion-ui .app-header-title-group { flex: 1; gap: var(--p-space-4); }
+  html.workspace-console-theme.passion-ui .app-header-toolbar { gap: var(--p-space-4); }
 
   /* Both workspaces keep the route name in the mobile toolbar for static intros. */
   html.workspace-console-theme.passion-ui .app-shell-main:not(:has(.app-shell-content [data-page-heading])) .app-header-page-title,
@@ -680,9 +676,6 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
     font: 600 16px/22px var(--p-font-sans);
   }
 
-  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-actions { gap: 0; }
-  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-title-group { flex: 1; gap: var(--p-space-4); }
-  html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-toolbar { gap: var(--p-space-4); }
   html.workspace-console-theme.passion-ui .passion-workspace-shell .app-header-page-title {
     container: mobile-page-title / inline-size;
     flex: 1;

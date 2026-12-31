@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PStat } from '@/components/passion'
+import Icon from '@/components/icons/Icon.vue'
 import { useAuthStore } from '@/stores'
 
 defineProps<{ amount?: number }>()
@@ -16,59 +17,56 @@ onBeforeUnmount(() => { if (auth.user) auth.balanceDisplay = 'hidden' })
 </script>
 
 <template>
-  <PStat
-    class="app-header-balance-pill header-balance"
+  <div
+    class="header-balance"
     data-test="header-balance"
-    :aria-label="t('common.balance')"
     role="group"
-    :label="t('common.balance')"
-    :value="amount"
-    :format-value="money"
-    :animated="animation"
-  />
+    :aria-label="t('common.balance')"
+    :title="t('common.balance')"
+  >
+    <Icon name="creditCard" size="sm" aria-hidden="true" />
+    <PStat
+      :label="t('common.balance')"
+      :value="amount"
+      :format-value="money"
+      :animated="animation"
+    />
+  </div>
 </template>
 
 <style scoped>
 .header-balance {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
+  display: inline-flex;
+  flex: none;
   align-items: center;
+  gap: var(--p-space-6);
+  padding-inline: var(--p-space-4);
+  color: var(--p-color-text-secondary);
 }
 
 .header-balance :deep(dt) {
-  flex: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .header-balance :deep(dd:first-of-type) {
-  min-width: 0;
   margin: 0;
   color: var(--p-color-text);
-  font: var(--p-type-section);
+  font: 600 0.875rem/20px var(--p-font-sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-@media (max-width: 639px) {
-  .header-balance {
-    gap: 0;
-    padding-inline: 0.625rem;
-  }
+@media (max-width: 767px) {
+  .header-balance { gap: var(--p-space-4); }
+  .header-balance :deep(dd:first-of-type) { font-size: 0.8125rem; }
+}
 
-  .header-balance :deep(dt) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .header-balance :deep(dd:first-of-type) {
-    font-size: 0.8125rem;
-  }
+@media (max-width: 359px) {
+  .header-balance > svg { display: none; }
 }
 </style>

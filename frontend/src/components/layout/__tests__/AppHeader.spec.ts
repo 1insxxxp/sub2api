@@ -50,7 +50,7 @@ function mountHeader() {
           props: ['showTheme'],
           template: '<div data-test="public-preferences" :data-show-theme="String(showTheme)"><button data-test="locale-switcher-trigger">Language</button></div>',
         },
-        HeaderBalance: { props: ['amount'], template: '<div class="app-header-balance-pill" data-test="header-balance">{{ amount }}</div>' },
+        HeaderBalance: { props: ['amount'], template: '<div class="header-balance" data-test="header-balance">{{ amount }}</div>' },
         AnnouncementBell: { template: '<button data-test="announcement-trigger">Announcements</button>' },
       },
     },

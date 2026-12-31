@@ -140,7 +140,7 @@
     { "name": "WorkspaceShell", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell"] },
     { "name": "SidebarNavigation", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton", "PMenu"] },
     { "name": "SidebarSearch", "status": "in-progress", "source": "vercel-workspace-shell", "components": ["PSearchInput"] },
-    { "name": "HeaderToolbar", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton"] },
+    { "name": "HeaderToolbar", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton", "PStat"] },
     { "name": "SidebarAccountPopover", "status": "adopted", "source": "vercel-account-sidebar-menu", "components": ["DefaultUserAvatar", "Icon"] },
     { "name": "WorkspaceList", "status": "adopted", "source": "vercel-workspace-lists-settings", "components": ["PDataTable", "PRecordCard", "PSearchInput", "PSelect", "PIconButton"] },
     { "name": "WorkspaceObjectEditor", "status": "adopted", "source": "vercel-workspace-lists-settings", "components": ["PDialog", "PFormField", "PInput", "PNumberInput", "PSwitch", "PButton"] },

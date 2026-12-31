@@ -190,7 +190,7 @@ describe('SubscriptionProgressMini mobile layout', () => {
   })
 
   it('supplies the 36px violet subscription theme only from mobile CSS', () => {
-    const mobileHeaderCss = styleSource.match(/@media \(max-width: 639px\) \{([\s\S]*?)\n {2}\}\n\n {2}\.app-header-balance-pill/)?.[1]
+    const mobileHeaderCss = styleSource.match(/@media \(max-width: 639px\) \{([\s\S]*?)\n {2}\}\n\n {2}\.brand-surface/)?.[1]
     const subscriptionSelectors = [...(mobileHeaderCss?.matchAll(/^\s*([^{}\n]*\.subscription-progress-[^{\n]+)\s*\{/gm) ?? [])]
       .map((match) => match[1].trim())
     const triggerRule = mobileHeaderCss?.match(/\.app-header-actions \.subscription-progress-trigger\s*\{([^}]*)\}/)?.[1]

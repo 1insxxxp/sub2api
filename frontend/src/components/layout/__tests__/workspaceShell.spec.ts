@@ -54,7 +54,7 @@ describe('workspace shell design system', () => {
 
   it('keeps touch-sized header actions through phone and tablet widths', () => {
     expect(shellSource).toMatch(/@media \(max-width: 1023px\)[\s\S]*?app-header-shell :is\(\.app-header-mobile-action, \.app-header-doc-link\)[\s\S]*?min-height: var\(--p-size-touch-target\)/)
-    expect(shellSource).toMatch(/\.app-header-balance-pill \.app-header-balance-refresh\s*\{[\s\S]*?min-width: var\(--p-size-touch-target\);[\s\S]*?min-height: var\(--p-size-touch-target\);/)
+    expect(shellSource).not.toContain('.app-header-balance-pill')
     expect(shellSource).toMatch(/\.app-shell-main:not\(:has\(\.app-shell-content \[data-page-heading\]\)\) \.app-header-page-title[\s\S]*?display: flex/)
   })
 

@@ -19,14 +19,14 @@ def check_identity(page, sidebar, args, width, mode, user):
     expect(footer).to_be_in_viewport(ratio=0.99)
     expect(trigger).to_have_text(user['username'])
     expect(trigger).not_to_contain_text(user['email'])
-    expect(trigger.locator('.p-avatar-pattern')).to_have_count(1)
+    expect(trigger.locator('.default-user-avatar .gateway-mark')).to_have_count(1)
     page.evaluate('document.fonts.ready')
     if args.screenshots:
         footer.screenshot(path=args.screenshots / f"footer-{user['role']}-{width}-{mode}.png", animations='disabled')
-    assert footer.bounding_box()['height'] == (60 if mobile else 49), footer.bounding_box()
+    assert footer.bounding_box()['height'] == (60 if mobile else 56), footer.bounding_box()
     assert footer.evaluate('''el => {
       const rect = selector => el.querySelector(selector).getBoundingClientRect();
-      const avatar = rect('.p-avatar'), more = rect('.sidebar-account-more');
+      const avatar = rect('.default-user-avatar'), more = rect('.sidebar-account-more');
       const bell = rect('.p-button-content'), icon = rect('.p-icon');
       const name = el.querySelector('.sidebar-account-trigger-copy');
       const text = name.getBoundingClientRect();
@@ -37,7 +37,7 @@ def check_identity(page, sidebar, args, width, mode, user):
         more.width === 24 && bell.width === 24 && bell.left - more.right >= 8 &&
         Math.abs(icon.left + icon.width / 2 - bell.left - bell.width / 2) < 0.5 &&
         [avatar, more, bell, icon, text].every(r => Math.abs(r.top + r.height / 2 - mid) < 0.5) &&
-        buttons.every(b => b.offsetHeight >= (innerWidth < 1024 ? 44 : 36)) &&
+        buttons.every(b => b.offsetHeight >= 44) &&
         el.scrollWidth <= el.clientWidth;
     }'''), (width, mode, user['role'])
     clipped = trigger.locator('.sidebar-account-trigger-copy').evaluate('el => el.scrollWidth > el.clientWidth')
@@ -92,11 +92,25 @@ def check_page(browser, args, width, mode, admin):
     expect(page.locator('[data-test="header-balance-refresh"]')).to_have_count(0)
     expect(row.locator('button, a, input')).to_have_count(0)
     expect(row.locator('.p-stat-roll')).to_have_count(0)
-    assert row.evaluate('''el => {
-      const box = el.getBoundingClientRect();
-      return el.parentElement.matches('.app-header-actions') && box.width > 0 && box.height > 0 &&
-        el.scrollWidth <= el.clientWidth;
-    }'''), (role, width, mode, row.bounding_box())
+
+    def check_readout():
+        assert row.evaluate('''el => {
+          const style = getComputedStyle(el)
+          const box = el.getBoundingClientRect()
+          const amount = el.querySelector('dd').getBoundingClientRect()
+          const bar = el.closest('header').getBoundingClientRect()
+          const bell = el.nextElementSibling.getBoundingClientRect()
+          const title = el.closest('header').querySelector('.app-header-page-title').getBoundingClientRect()
+          return el.parentElement.matches('.app-header-actions') && box.height > 0 && box.height <= 24
+            && style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.borderWidth === '0px'
+            && el.scrollWidth <= el.clientWidth && amount.right <= box.right + 1
+            && box.right <= bell.left && bell.right <= innerWidth
+            && (innerWidth >= 768 || title.right <= el.parentElement.getBoundingClientRect().left + 1)
+            && Math.abs(amount.top + amount.height / 2 - bar.top - bar.height / 2) <= 1
+        }'''), (role, width, mode, row.bounding_box())
+
+    expect(row.locator('svg[aria-hidden="true"]')).to_have_count(1)
+    check_readout()
     height = row.bounding_box()['height']
     check_identity(page, sidebar, args, width, mode, user)
     if args.screenshots:
@@ -123,6 +137,7 @@ def check_page(browser, args, width, mode, admin):
         expect(amount).to_have_text(f'${value:.2f}')
     page.emulate_media(reduced_motion='reduce')
     update(1234567.89)
+    check_readout()
     expect(row.locator('.p-stat-roll')).to_have_count(0)
     assert row.bounding_box()['height'] == height
     sidebar.locator('.sidebar-account-trigger').click()
@@ -137,7 +152,7 @@ def check_page(browser, args, width, mode, admin):
         toggle.press('Enter')
     expect(row).to_be_visible()
     if not mobile:
-        expect(sidebar.locator('.sidebar-account-trigger .p-avatar')).to_be_visible()
+        expect(sidebar.locator('.sidebar-account-trigger .default-user-avatar')).to_be_visible()
         expect(sidebar.locator('.sidebar-account-trigger-copy, .sidebar-account-announcement')).to_have_count(0)
     page.emulate_media(reduced_motion='no-preference')
     toggle.click()
@@ -152,7 +167,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=3000)
     parser.add_argument('--screenshots', type=Path)
-    parser.add_argument('--widths', nargs='+', type=int, default=[320, 390, 768, 1024, 1440])
+    parser.add_argument('--widths', nargs='+', type=int, default=[320, 390, 640, 768, 1024, 1440])
     options = parser.parse_args()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel='chrome')
