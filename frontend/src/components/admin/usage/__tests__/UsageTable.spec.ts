@@ -1083,6 +1083,22 @@ describe('admin UsageTable IP geolocation batch toolbar', () => {
     expect((button.element as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('keeps single-IP lookup working without the batch toolbar on user records', async () => {
+    const wrapper = mount(UsageTable, {
+      props: {
+        data: [{ ...baseImageRow, ip_address: '192.0.2.1' }],
+        columns: [{ key: 'ip_address', label: 'IP' }],
+        passion: true, showIpGeoBatch: false,
+      },
+      global: { stubs: { DataTable: DataTableStubWithIp } },
+    })
+    expect(wrapper.findComponent(IpGeoBatchToolbar).exists()).toBe(false)
+    await wrapper.getComponent(IpGeoCell).get('button').trigger('click')
+    expect(ipGeoMocks.fetchOne).toHaveBeenCalledWith('192.0.2.1')
+    expect(ipGeoMocks.fetchBatch).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('fetches deduplicated IPs from the current page when the batch button is clicked', async () => {
     ipGeoMocks.fetchBatch.mockResolvedValue(true)
     const wrapper = mount(UsageTable, {
@@ -1249,8 +1265,8 @@ describe('usage mobile cards', () => {
     const columns = ['model', 'api_key', 'stream', ...fields].map(key => ({ key, label: key }))
     const wrapper = mount(UsageTable, {
       props: {
-        data: [{ ...baseImageRow, inbound_endpoint: '/v1/chat/completions' }],
-        compactMobile: true, passion: true, inlineMobileDetails: true, showUpstreamEndpoint: false,
+        data: [{ ...baseImageRow, request_type: 'sync', inbound_endpoint: '/v1/chat/completions' }],
+        compactMobile: true, passion: true, inlineMobileDetails: true, showUpstreamEndpoint: false, showUsageDiagnostics: false,
         columns,
       },
       global: { stubs: { EmptyState: true, Icon: true, Teleport: true } },
@@ -1260,6 +1276,12 @@ describe('usage mobile cards', () => {
       expect(wrapper.find('details').exists()).toBe(false)
       expect(summary.findAll('[data-field]').map(item => item.attributes('data-field'))).toEqual(fields)
       expect(summary.get('[data-field="endpoint"]').text()).toContain('/v1/chat/completions')
+      expect(summary.find('[data-field="latency"] [data-testid="output-tps"]').exists()).toBe(true)
+      const mode = wrapper.get('[data-testid="request-type-badge"]')
+      expect(mode.attributes('data-kind')).toBe('sync')
+      expect(mode.find('.p-icon').exists()).toBe(true)
+      await wrapper.setProps({ data: [{ ...baseImageRow, request_type: 'stream', inbound_endpoint: '/v1/chat/completions' }] })
+      expect(wrapper.get('[data-testid="request-type-badge"]').attributes('data-kind')).toBe('stream')
       await wrapper.setProps({ columns: columns.filter(column => column.key !== 'endpoint') })
       expect(wrapper.text()).not.toContain('/v1/chat/completions')
       expect(wrapper.find('details').exists()).toBe(false)

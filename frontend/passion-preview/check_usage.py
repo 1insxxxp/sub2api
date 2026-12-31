@@ -17,11 +17,11 @@ MODEL = 'gemini-3.1-pro-preview'
 METRICS = dict(requests=12, input_tokens=1200, output_tokens=800, cache_creation_tokens=150,
                cache_read_tokens=450, total_tokens=2600, cost=0.052, total_cost=0.052, actual_cost=0.026)
 LOG = dict(id=42, user_id=23, group_id=1, api_key_id=1, api_key=dict(id=1, name='Demo'),
-           group=dict(id=1, name='Gemini'), request_id='usage-demo', model=MODEL, request_type='stream',
+           group=dict(id=1, name='Gemini'), request_id='usage-demo', model=MODEL, request_type='stream', ip_address='192.0.2.42',
            duration_ms=1680, first_token_ms=213, billing_type=0, rate_multiplier=0.5, stream=True,
            input_cost=0.01, output_cost=0.02, cache_creation_cost=0.012, cache_read_cost=0.01,
            created_at='2026-12-14T11:03:00Z', inbound_endpoint='/v1/chat/completions', **METRICS)
-ERROR = dict(id=27, model='demo-error-model', key_name='Demo', request_id='demo-request-uuid',
+ERROR = dict(id=27, model='demo-error-model', key_name='Demo', request_id='demo-request-uuid', client_ip='192.0.2.27', request_type=1,
              endpoint='/v1/chat/completions', status_code=429, category='rate_limit',
              created_at=LOG['created_at'], message='Request rate limit exceeded')
 CLAIM = dict(usage_log_id=42, status='claimable', estimated_refund=0.01675, model=MODEL,
@@ -76,6 +76,8 @@ def check(browser, args, width, theme):
             if long_records and name == 'usage':
                 items = [dict(LOG, id=index, model=long_model,
                               api_key=dict(id=1, name='long-api-key-name-for-responsive-record-layout')) for index in (42, 43, 44)]
+                items[1].update(request_type='sync', stream=False, first_token_ms=None,
+                                ip_address='2001:0db8:1234:5678:9abc:def0:1234:5678')
                 return route.fulfill(json=dict(code=0, data=dict(items=items, total=3, page=1, page_size=20, pages=1)))
             if name == 'usage/stats' and width == 320:
                 endpoint = dict(DATA[name]['endpoints'][0])
@@ -294,6 +296,8 @@ def check(browser, args, width, theme):
         focus_control.evaluate('el => el.blur()')
         records.locator('.p-error-state button').click()
         expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
+        expect(records.locator('.ip-geo-toolbar')).to_have_count(0)
+        expect(records.locator('.ip-geo-cell button').first).to_be_visible()
         stats = root.get_by_test_id('usage-stats-grid')
         assert not any(name.startswith(('usage/stats', 'usage/dashboard/')) for name in requests), requests
         expect(stats).to_be_hidden()
@@ -479,11 +483,30 @@ def check(browser, args, width, theme):
             for field in ('latency', 'billing_mode', 'reasoning_effort', 'endpoint', 'ip_address'):
                 expect(cards.first.locator(f'[data-field="{field}"] .admin-record-value')).to_be_visible()
             expect(cards.first.locator('[data-field="endpoint"]')).to_contain_text('/v1/chat/completions')
+            assert cards.first.evaluate('''card => {
+              const box = selector => card.querySelector(selector).getBoundingClientRect();
+              const ip = box('.usage-record-ip > span');
+              const action = box('.ip-geo-cell button');
+              const aligned = ['output-token-count', 'usage-primary-charge'].every(id => {
+                const value = card.querySelector(`[data-testid="${id}"]`);
+                return Math.abs(value.getBoundingClientRect().right - value.closest('.admin-record-value').getBoundingClientRect().right) <= 1;
+              });
+              const timings = Array.from(card.querySelectorAll('.usage-latency-values > span:nth-child(even)'),
+                node => node.getBoundingClientRect().top);
+              return aligned && timings.length === 3 && Math.max(...timings) - Math.min(...timings) <= 1 &&
+                ip.right <= action.left && Math.abs(ip.top + ip.height / 2 - action.top - action.height / 2) <= 1;
+            }'''), ('Misaligned mobile record', width, theme)
+            if width >= 768:
+                left = cards.first.locator('[data-field="group"]').bounding_box()
+                right = cards.first.locator('[data-field="tokens"]').bounding_box()
+                assert right['x'] - left['x'] - left['width'] >= 24, (width, theme, left, right)
+                assert abs(left['y'] + left['height'] / 2 - right['y'] - right['height'] / 2) <= 1, (width, theme, left, right)
             cards.first.evaluate('el => el.scrollIntoView({block: "center", behavior: "instant"})')
             snapshot('record-detail')
         tab_buttons.nth(1).click()
         error_table = records.locator('.passion-error-table')
         expect(error_table).to_be_visible()
+        expect(error_table.locator('.ip-geo-toolbar')).to_have_count(0)
         check_pager()
         if width < 1440:
             assert error_table.bounding_box()['width'] >= records.bounding_box()['width'] - 2, (width, theme)
@@ -544,6 +567,14 @@ def check(browser, args, width, theme):
         records.get_by_role('button', name='刷新', exact=True).click()
         expect(records.get_by_text(long_model, exact=True)).to_have_count(3)
         expect(records.get_by_text(long_model, exact=True).first).to_be_visible()
+        badge_styles = records.get_by_test_id('request-type-badge').evaluate_all('''badges => badges.map(badge => [
+          badge.dataset.kind, getComputedStyle(badge).backgroundColor, getComputedStyle(badge).color,
+          badge.querySelector('svg path')?.getAttribute('d')
+        ])''')
+        stream, sync = badge_styles[:2]
+        assert stream[0] == 'stream' and sync[0] == 'sync', badge_styles
+        assert all(stream[i] and sync[i] and stream[i] != sync[i] for i in (1, 2, 3)), badge_styles
+        assert 'rgba(0, 0, 0, 0)' not in (stream[1], sync[1]), badge_styles
         records.get_by_text(long_model, exact=True).first.evaluate('el => el.scrollIntoView({block: "center", behavior: "instant"})')
         if width < 1024:
             badge = records.get_by_test_id('request-type-badge').first

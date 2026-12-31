@@ -4,6 +4,7 @@
 
 ### Passion UI 全站设计规则（2026-12-22，取代旧视觉基准）
 
+- 后续 UI 整改以高级、专业、克制为准：明确主次，统一同级字段的间距和对齐线，数字使用等宽数字，状态不能只靠颜色区分。桌面与移动端均核对浅深主题的可读性、长文本、空值和操作热区，避免溢出、错位或遮挡。
 - 后续所有 UI 任务（新建、修改、重构，含用户端、管理员、公开入口、独立状态站和浮层）统一执行 [Passion UI](docs/design/README.md)。先读规则和 [组件登记表](docs/design/catalog.json)，从 [公共入口](frontend/src/components/passion/index.ts) 复用已实现组件。旧页面仅供核对功能、字段和兼容行为。2026-09-19 的密钥页、分组卡片等视觉约定已废止。
 - 实施前阅读 [全站品牌与页面基准](docs/design/brand-language.md)、[公共交互](docs/design/interaction.md)、涉及的 [逐组件详细规范](docs/design/specs/README.md)、[图像和动效](docs/design/assets-motion.md)、[主题规则](docs/design/themes.md) 和 [页面流程](docs/design/patterns.md)，再按 [实际差异](docs/design/implementation-gaps.md) 核对源码能力。详细规范 1.3.0 为目标，0.4.0 预览实现仅覆盖部分组件。按 [测试矩阵](docs/design/test-matrix.md) 与 [交付规则](docs/design/handoff.md) 记录验证和未覆盖项。
 - 后续界面沿用用户确认的首页风格。采用纸白与黑色画布、Geist 与中文系统字体、中性高对比主操作、细线和留白。四套色盘用于强调，业务状态色独立保留。使用 `--p-*` 语义变量与公开变体，按范围逐页迁移，缺少能力先更新组件契约、实现、样板与测试。规划项不能当成已有导出。例外记录在 [决策表](docs/design/decisions.md)。

@@ -190,7 +190,7 @@ function mountUsageView() {
         DateRangePicker: true,
         Icon: true,
         UsageStatsCards: { name: 'UsageStatsCards', props: ['stats'], template: '<div />' },
-        UsageTable: { ...chartStub, props: ['columns', 'showUsageDiagnostics', 'showBilledTokens'] },
+        UsageTable: { ...chartStub, props: ['columns', 'showUsageDiagnostics', 'showBilledTokens', 'showIpGeoBatch'] },
         UserErrorRequestsTable: { name: 'UserErrorRequestsTable', props: ['rows', 'total', 'loading'], template: '<div />' },
         ModelDistributionChart: chartStub,
         GroupDistributionChart: chartStub,
@@ -517,6 +517,7 @@ describe('user UsageView', () => {
 	expect(wrapper.get('[data-testid="usage-stats-grid"]')).toBeTruthy()
 	expect(wrapper.findComponent(UsageTable).props('showUsageDiagnostics')).toBe(false)
 	expect(wrapper.findComponent(UsageTable).props('showBilledTokens')).toBe(true)
+    expect(wrapper.getComponent(UsageTable).props('showIpGeoBatch')).toBe(false)
 	expect(wrapper.findComponent(UsageTable).props('columns')).toContainEqual(expect.objectContaining({ key: 'tokens', label: 'Billed Tokens' }))
 	expect(wrapper.findComponent(UsageTable).props('columns').map((column: { key: string }) => column.key)).toContain('latency')
     expect(query).toHaveBeenCalled()

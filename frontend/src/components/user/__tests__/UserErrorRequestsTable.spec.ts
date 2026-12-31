@@ -29,18 +29,23 @@ it('shows an interrupted HTTP 200 separately from a successful stream', () => {
   wrapper.unmount()
 })
 
-it('passes the selected appearance through to both IP lookup controls', () => {
+it('keeps only per-IP lookup and distinguishes the request mode on errors', () => {
   const wrapper = mount(UserErrorRequestsTable, {
     props: {
-      rows: [{ id: 1, client_ip: '192.0.2.1' } as UserErrorRequest],
-      total: 1, page: 1, pageSize: 20, loading: false, passion: true,
+      rows: [
+        { id: 1, client_ip: '192.0.2.1', request_type: 1 },
+        { id: 2, stream: true },
+        { id: 3 },
+      ] as UserErrorRequest[],
+      total: 3, page: 1, pageSize: 20, loading: false, passion: true,
     },
     global: { stubs: {
       IpGeoCell: true, IpGeoBatchToolbar: true, Pagination: true, UserErrorDetailModal: true,
-      DataTable: { props: ['data'], template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-client_ip" :row="row" /></div></div>' },
+      DataTable: { props: ['data'], template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-client_ip" :row="row" /><slot name="cell-type" :row="row" /></div></div>' },
     } },
   })
   expect(wrapper.getComponent(IpGeoCell).props('passion')).toBe(true)
-  expect(wrapper.getComponent(IpGeoBatchToolbar).props('passion')).toBe(true)
+  expect(wrapper.findComponent(IpGeoBatchToolbar).exists()).toBe(false)
+  expect(wrapper.findAll('[data-testid="request-type-badge"]').map(badge => badge.text())).toEqual(['usage.sync', 'usage.stream'])
   wrapper.unmount()
 })

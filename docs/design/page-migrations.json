@@ -3638,6 +3638,11 @@
           "path": "frontend/src/components/usage/UsageBreakdownPanel.vue"
         },
         {
+          "path": "frontend/src/components/usage/UsageRequestBadge.vue",
+          "styleGuard": true,
+          "publicComponents": ["PBadge", "PIcon"]
+        },
+        {
           "path": "frontend/src/components/user/UserErrorRequestsTable.vue"
         },
         {
@@ -3658,6 +3663,7 @@
       "regions": [
         "统计、分布图、趋势、日期与筛选工具栏（单月网格、预设和手机抽屉）",
         "用量、错误与空回记录共用单一筛选工具条；桌面按内容宽度排列6/7个条件。手机浅色使用 MobileLightWorkspace 白色工具面板、内嵌分段页签和线框空状态，明细卡片常显已选字段",
+        "同步与流式用图标、文字和底色区分；手机用量明细右对齐读数、横排三项延迟指标。用量明细和错误请求只提供单条 IP 地区查询",
         "缓存读写、错误详情、补偿和失败重试",
         "空回标题与刷新同排，规则窄屏两列、宽屏四列；列表按页签请求，统计按需加载，限流倒计时后手动重试"
       ],
@@ -3672,6 +3678,7 @@
       "evidence": [
         "frontend/src/views/user/__tests__/UsageView.spec.ts",
         "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+        "frontend/src/components/user/__tests__/UserErrorRequestsTable.spec.ts",
         "frontend/src/components/usage/__tests__/EmptyResponseClaimDialog.spec.ts",
         "frontend/src/components/common/__tests__/DateRangePicker.calendar.spec.ts",
         "frontend/src/components/passion/__tests__/dateRangePicker.spec.ts",

@@ -228,13 +228,13 @@
             :server-side-sort="true"
             :show-account-billing="false"
             :show-usage-diagnostics="false"
+            :show-ip-geo-batch="false"
             :show-billed-tokens="true"
             :show-upstream-endpoint="false"
             :show-compensation-action="false"
             default-sort-key="created_at"
             default-sort-order="desc"
             @sort="handleSort"
-            @ipGeoBatchFailed="handleIpGeoBatchFailed"
             @compensationClaim="openEmptyResponseClaim"
           />
         </div>
@@ -495,7 +495,6 @@
           @sort="onErrorSort"
           @update:page="onErrorPage"
           @update:pageSize="onErrorPageSize"
-          @ipGeoBatchFailed="handleIpGeoBatchFailed"
         />
       </div>
       </section>
@@ -1311,10 +1310,6 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.sort_order = order
   pagination.page = 1
   void loadLogs()
-}
-
-const handleIpGeoBatchFailed = () => {
-  appStore.showError(t('usage.ipGeo.batchFailed'))
 }
 
 const getRequestTypeExportText = (log: UsageLog): string => {

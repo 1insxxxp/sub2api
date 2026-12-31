@@ -1,8 +1,6 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col" :class="{ 'passion-error-table': passion }">
     <div :class="passion ? 'usage-error-records' : 'card flex min-h-0 flex-1 flex-col overflow-hidden'">
-      <IpGeoBatchToolbar :passion="passion" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
-
       <DataTable
         :columns="columns"
         :data="rows"
@@ -69,17 +67,12 @@
         </template>
 
         <template #cell-type="{ row }">
-          <span
-            v-if="requestTypeBadge(row)"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium"
-            :class="requestTypeBadge(row)!.className"
-          >{{ requestTypeBadge(row)!.label }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <UsageRequestBadge :kind="numericRequestTypeKind(row.request_type, row.stream)" />
         </template>
 
         <template #cell-client_ip="{ row }">
           <div @click.stop>
-            <div v-if="row.client_ip">
+            <div v-if="row.client_ip" class="usage-record-ip">
               <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.client_ip }}</span>
               <IpGeoCell :passion="passion" :ip="row.client_ip" />
             </div>
@@ -136,13 +129,11 @@ import { PEmptyState } from '@/components/passion'
 import Pagination from '@/components/common/Pagination.vue'
 import UserErrorDetailModal from '@/components/user/UserErrorDetailModal.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
-import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
+import UsageRequestBadge from '@/components/usage/UsageRequestBadge.vue'
 import { formatDateTime } from '@/utils/format'
 import {
   mapErrorSortKey,
   numericRequestTypeKind,
-  requestTypeBadgeClass,
-  requestTypeLabelKey,
   statusCodeBadgeClass,
 } from '@/utils/errorBadges'
 import type { UserErrorRequest } from '@/types'
@@ -162,7 +153,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:page', v: number): void
   (e: 'update:pageSize', v: number): void
-  (e: 'ipGeoBatchFailed'): void
   (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
 }>()
 
@@ -193,12 +183,6 @@ const columns = computed<Column[]>(() =>
     ? allColumns.value.filter((c) => props.visibleColumnKeys!.includes(c.key))
     : allColumns.value
 )
-
-function requestTypeBadge(row: UserErrorRequest): { label: string; className: string } | null {
-  const kind = numericRequestTypeKind(row.request_type, row.stream)
-  if (!kind) return null
-  return { label: t(requestTypeLabelKey(kind)), className: requestTypeBadgeClass(kind) }
-}
 
 const showDetail = ref(false)
 const selectedId = ref<number | null>(null)

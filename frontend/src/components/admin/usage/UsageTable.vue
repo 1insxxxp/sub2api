@@ -146,9 +146,7 @@
 
         <template #cell-stream="{ row }">
           <div class="flex flex-wrap items-center gap-1">
-            <span data-testid="request-type-badge" class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getRequestTypeBadgeClass(row)">
-              {{ getRequestTypeLabel(row) }}
-            </span>
+            <UsageRequestBadge :kind="resolveUsageRequestType(row)" />
             <span
               v-if="requestStatusLabel(row)"
               data-testid="usage-request-status"
@@ -183,7 +181,7 @@
             <span class="text-gray-400">({{ formatImageBillingSize(row, t) }})</span>
           </div>
           <!-- Token 请求 -->
-          <div v-else class="flex items-center gap-1.5">
+          <div v-else class="usage-token-values flex items-center gap-1.5">
             <div class="space-y-1 text-sm">
               <div class="flex items-center gap-2">
                 <div class="inline-flex items-center gap-1">
@@ -237,9 +235,9 @@
             :title="pendingHint(row)"
           >{{ t('usage.billingPendingReview') }}</span>
           <div v-else class="text-sm">
-            <div class="flex items-center gap-1.5">
+            <div class="usage-charge-values flex items-center gap-1.5">
               <span v-if="row.compensated_cost > 0" class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('usage.emptyResponse.netCharge') }}</span>
-              <span data-testid="usage-primary-charge" class="font-medium text-green-600 dark:text-green-400">${{ displayedCharge(row).toFixed(6) }}</span>
+              <span data-testid="usage-primary-charge" class="usage-primary-charge font-medium text-green-600 dark:text-green-400">${{ displayedCharge(row).toFixed(6) }}</span>
               <span
                 v-if="row.long_context_billing_applied"
                 data-testid="long-context-billing-marker"
@@ -274,7 +272,7 @@
 
         <!-- 合并首字/总耗时的健康度列：左侧色条上端随首字档、下端随总耗时档，中段(40%-60%)短渐变过渡，便于纵向扫视整体健康状况 -->
         <template #cell-latency="{ row }">
-          <div class="flex items-stretch gap-2">
+          <div class="usage-latency flex items-stretch gap-2">
             <span
               class="w-1 shrink-0 rounded-full"
               :class="row.first_token_ms != null
@@ -282,7 +280,7 @@
                 : LATENCY_BAR_CLASSES[durationSeverity(row.duration_ms ?? 0)]"
               aria-hidden="true"
             ></span>
-            <div class="grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
+            <div class="usage-latency-values grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
               <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
               <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
               <span v-else class="text-gray-400 dark:text-gray-500">-</span>
@@ -349,7 +347,7 @@
         </template>
 
         <template #cell-ip_address="{ row }">
-          <div v-if="row.ip_address">
+          <div v-if="row.ip_address" class="usage-record-ip">
             <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.ip_address }}</span>
             <IpGeoCell :passion="passion" :ip="row.ip_address" />
           </div>
@@ -633,6 +631,7 @@ import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { PEmptyState, PIconButton } from '@/components/passion'
 import UsageBreakdownPanel from '@/components/usage/UsageBreakdownPanel.vue'
+import UsageRequestBadge from '@/components/usage/UsageRequestBadge.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -649,6 +648,7 @@ interface Props {
   defaultSortOrder?: 'asc' | 'desc'
   showAccountBilling?: boolean
   showUsageDiagnostics?: boolean
+  showIpGeoBatch?: boolean
   /** Display persisted settlement quantities rather than measurement availability. */
   showBilledTokens?: boolean
   showUpstreamEndpoint?: boolean
@@ -667,6 +667,7 @@ const props = withDefaults(defineProps<Props>(), {
   defaultSortOrder: 'asc',
   showAccountBilling: true,
   showUsageDiagnostics: true,
+  showIpGeoBatch: true,
   showBilledTokens: false,
   showUpstreamEndpoint: true,
   showCompensationAction: false,
@@ -741,7 +742,7 @@ const showUpstreamEndpoint = props.showUpstreamEndpoint
 const showCompensationAction = props.showCompensationAction
 const ipGeoBatchLoading = ref(false)
 
-const showIpGeoToolbar = computed(() => props.columns.some((col) => col.key === 'ip_address'))
+const showIpGeoToolbar = computed(() => props.showIpGeoBatch && props.columns.some((col) => col.key === 'ip_address'))
 
 const hasReasoningEffortMapping = (row: AdminUsageLog): boolean => {
   const requested = row.reasoning_effort?.trim() || ''
@@ -841,28 +842,6 @@ function hidePreview() {
   if (!detail.value?.pinned) detail.value = null
 }
 watch(() => props.data, () => { detail.value = null })
-
-const getRequestTypeLabel = (row: AdminUsageLog): string => {
-  const requestType = resolveUsageRequestType(row)
-  if (requestType === 'cyber') return t('usage.cyber')
-  if (requestType === 'live') return t('usage.live')
-  if (requestType === 'ws_v2') return t('usage.ws')
-  if (requestType === 'stream') return t('usage.stream')
-  if (requestType === 'sync') return t('usage.sync')
-  return t('usage.unknown')
-}
-
-const getRequestTypeBadgeClass = (row: AdminUsageLog): string => {
-  const requestType = resolveUsageRequestType(row)
-  if (requestType === 'cyber') return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-  if (requestType === 'live') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
-  if (requestType === 'ws_v2') return 'bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200'
-  if (requestType === 'stream') return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
-  if (requestType === 'sync') return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
-  return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
-}
-
-
 
 const formatUserAgent = (ua: string): string => {
   return ua

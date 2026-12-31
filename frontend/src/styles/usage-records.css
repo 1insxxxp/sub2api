@@ -275,7 +275,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
   .user-usage-workspace .usage-empty-response-mobile-list .usage-claim-card { border: 0; border-radius: 0; padding: 14px; }
   .user-usage-workspace .usage-empty-response-mobile-list .usage-claim-card + .usage-claim-card { border-block-start: 1px solid var(--p-color-border-subtle); }
   .user-usage-workspace .workspace-records .admin-table-empty-cell { padding-block: 24px; }
-  .user-usage-workspace .workspace-records.usage-records-surface .admin-table-mobile-row { margin: 0; padding: var(--p-space-12); border: 0; border-radius: 0; }
+  .user-usage-workspace .workspace-records.usage-records-surface .admin-table-mobile-row { margin: 0; padding: var(--p-space-16); border: 0; border-radius: 0; }
   .user-usage-workspace .workspace-records.usage-records-surface .admin-table-mobile-row + .admin-table-mobile-row { border-block-start: 1px solid var(--p-color-border-subtle); }
   .user-usage-workspace .workspace-records .admin-record-content :is(.admin-record-header, .admin-record-summary) { padding-block: 0; }
   .user-usage-workspace .workspace-records .admin-record-content .admin-record-summary { gap: 8px; }
@@ -285,7 +285,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
   .user-usage-workspace .workspace-records .admin-record-subtitle { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
   .user-usage-workspace .workspace-records .admin-record-subtitle [class~='text-sm'] { color: inherit; font: inherit; }
   .user-usage-workspace .workspace-records .admin-record-status { flex-shrink: 0; max-width: 45%; }
-  .user-usage-workspace .workspace-records [data-testid='request-type-badge'] { white-space: nowrap; }
+  .user-usage-workspace .admin-record-status [data-field='stream'] > .flex { justify-content: flex-end; }
   .user-usage-workspace .workspace-records .admin-record-value { font-variant-numeric: tabular-nums; }
   .user-usage-workspace .workspace-records .admin-record-value > div > .flex { justify-content: flex-end; }
   .user-usage-workspace .workspace-records .admin-record-subtitle { overflow-wrap: anywhere; }
@@ -303,9 +303,94 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
   :is(.user-usage-workspace, .passion-admin-usage) .admin-record-details summary { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--p-color-brand); }
   :is(.user-usage-workspace, .passion-admin-usage) .admin-record-details[open] summary svg { transform: rotate(180deg); }
 }
+@media (max-width: 1023px) {
+  .user-usage-workspace .passion-usage-table .admin-record-title .font-medium { font-weight: 600; }
+  .user-usage-workspace .passion-usage-table .admin-record-identity { gap: var(--p-space-2); }
+  .user-usage-workspace .passion-usage-table .admin-record-content .admin-record-summary {
+    row-gap: var(--p-space-4);
+    align-items: center;
+  }
+  .user-usage-workspace .passion-usage-table .admin-record-content .admin-record-metric {
+    min-width: 0;
+    min-height: 26px;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    font: var(--p-type-label);
+  }
+  .user-usage-workspace .passion-usage-table .admin-record-label {
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  .user-usage-workspace .passion-usage-table .admin-record-value .text-sm { font-size: inherit; }
+  .user-usage-workspace .passion-usage-table .admin-record-value > div { margin-inline-start: auto; }
+  .user-usage-workspace .passion-usage-table [data-field='group'] .admin-record-value > .inline-flex {
+    color: var(--p-color-text);
+    background: var(--p-color-surface-muted);
+  }
+  .user-usage-workspace .passion-usage-table [data-field='billing_mode'] .admin-record-value > .inline-flex {
+    padding: 0;
+    background: transparent;
+    color: var(--p-color-text);
+    font: inherit;
+  }
+
+  /* Keep the full tap target beside the label and the figures on the trailing edge. */
+  .user-usage-workspace .admin-record-value .usage-detail-trigger {
+    order: -1;
+    margin-block: calc(-1 * var(--p-space-2));
+    margin-inline: calc(-1 * var(--p-space-12)) auto;
+  }
+  .user-usage-workspace .passion-usage-table .admin-record-value .usage-token-values { flex-wrap: nowrap; }
+  .user-usage-workspace .usage-token-values > div { min-width: 0; }
+  .user-usage-workspace .usage-token-values > div > .flex { justify-content: flex-end; }
+  .user-usage-workspace .usage-charge-values .usage-primary-charge { order: 1; }
+
+  /* The three timings share the same values and severity colors as the desktop column. */
+  .user-usage-workspace .passion-usage-table .admin-record-content [data-field='latency'] {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    margin-block: var(--p-space-4);
+    padding-block: var(--p-space-8);
+    border-block: 1px solid var(--p-color-border-subtle);
+  }
+  .user-usage-workspace .passion-usage-table [data-field='latency'] .admin-record-label,
+  .user-usage-workspace .admin-record-value .usage-latency > [aria-hidden] { display: none; }
+  .user-usage-workspace .admin-record-value .usage-latency-values {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    text-align: center;
+    font: var(--p-type-caption);
+  }
+  .user-usage-workspace .admin-record-value .usage-latency-values > :nth-child(even) { font: var(--p-type-label); }
+  .user-usage-workspace .admin-record-value .usage-latency-values > :nth-child(-n+2) { text-align: start; }
+  .user-usage-workspace .admin-record-value .usage-latency-values > :nth-last-child(-n+2) { text-align: end; }
+
+  .user-usage-workspace .usage-record-ip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    column-gap: var(--p-space-8);
+  }
+  .user-usage-workspace .usage-record-ip > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+  .user-usage-workspace .usage-record-ip .ip-geo-cell { justify-items: end; }
+  .user-usage-workspace .usage-record-ip .ip-geo-cell > :is(.p-button, .ip-geo-attribution) { justify-self: end; }
+  .user-usage-workspace .usage-record-ip .ip-geo-cell > .p-button {
+    min-height: var(--p-size-touch-target);
+    padding-inline: 0;
+    border: 0;
+    color: var(--p-color-info);
+    font: var(--p-type-caption);
+    font-weight: 500;
+  }
+}
 @media (min-width: 768px) and (max-width: 1023px) {
   .user-usage-workspace .workspace-stats .passion-usage-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .user-usage-workspace .workspace-records .admin-record-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--p-space-24); }
+  .user-usage-workspace .workspace-records .admin-record-content .admin-record-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--p-space-40);
+  }
 }
 @media (max-width: 767px) {
   .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -335,11 +420,6 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
       color: var(--p-color-text);
       background-color: var(--p-color-hover);
     }
-  }
-  /* Let the hit area use the card's existing gutters without shrinking it. */
-  .user-usage-workspace .admin-record-value .usage-detail-trigger {
-    margin-block: calc(-1 * var(--p-space-4));
-    margin-inline-start: calc(-1 * var(--p-space-6));
   }
   .passion-ui.user-usage-workspace .usage-record-tabs-segmented {
     display: flex;
@@ -386,6 +466,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
   .usage-error-detail .p-dialog-body > div > .grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 359px) {
+  .user-usage-workspace .workspace-records.usage-records-surface .admin-table-mobile-row { padding-inline: var(--p-space-8); }
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-toggle > .p-icon:first-child { display: none; }
   .user-usage-workspace .usage-range-bar > :first-child { flex: 1 1 0; }
   .user-usage-workspace .usage-chart-toggle {
