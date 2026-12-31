@@ -44,12 +44,46 @@
               <label :for="'models-' + group.group_id">{{ t('qqModelMonitor.modelsLabel') }}</label>
               <span class="p-help">{{ modelsToSave(group).length }} / {{ maxModels }}</span>
             </div>
-            <ul v-if="group.models.length" :data-test="'selected-models-' + group.group_id" class="model-tags">
-              <li v-for="model in group.models" :key="model">
-                <code>{{ model }}</code>
-                <PIconButton icon="x" size="compact" :label="t('qqModelMonitor.removeModel', { model })" @click="removeModel(group, model)" />
-              </li>
-            </ul>
+            <div v-if="group.models.length" :data-test="'selected-models-' + group.group_id" class="model-sections">
+              <section v-for="section in modelSections" :key="section.billing" class="model-section"
+                :data-test="'model-section-' + group.group_id + '-' + section.billing">
+                <header class="model-section-heading">
+                  <h5>{{ t(section.label) }}</h5>
+                  <span>{{ sectionModels(group, section.billing).length }}</span>
+                </header>
+                <ul v-if="sectionModels(group, section.billing).length" class="model-tags model-rows">
+                  <li v-for="(model, index) in sectionModels(group, section.billing)" :key="model" class="model-row">
+                    <code>{{ model }}</code>
+                    <div class="model-controls">
+                      <PSelect :data-test="'model-billing-' + group.group_id + '-' + model"
+                        :model-value="modelBilling(group, model)" :options="billingOptions"
+                        :label="t('qqModelMonitor.billingLabel') + ': ' + model"
+                        @update:model-value="setModelBilling(group, model, $event ?? 'token')" />
+                      <PSelect v-if="modelBilling(group, model) === 'token'"
+                        :data-test="'model-mode-' + group.group_id + '-' + model"
+                        :model-value="modelDisplayMode(group, model)" :options="displayModeOptions"
+                        :label="t('qqModelMonitor.displayModeLabel') + ': ' + model"
+                        @update:model-value="setModelDisplayMode(group, model, $event ?? 'probe')" />
+                      <span v-else class="fixed-model-mode">{{ t('qqModelMonitor.displayModeSuccessRate') }}</span>
+                    </div>
+                    <div class="model-order-actions">
+                      <PIconButton icon="arrowUp" size="compact" :disabled="index === 0"
+                        :label="t('qqModelMonitor.moveModelUp', { model })"
+                        :data-test="'move-model-up-' + group.group_id + '-' + model" @click="moveModel(group, model, -1)" />
+                      <PIconButton icon="arrowDown" size="compact" :disabled="index === sectionModels(group, section.billing).length - 1"
+                        :label="t('qqModelMonitor.moveModelDown', { model })"
+                        :data-test="'move-model-down-' + group.group_id + '-' + model" @click="moveModel(group, model, 1)" />
+                      <PIconButton icon="x" size="compact" :label="t('qqModelMonitor.removeModel', { model })" @click="removeModel(group, model)" />
+                    </div>
+                  </li>
+                </ul>
+                <p v-else class="p-help model-empty">{{ t('qqModelMonitor.emptySection') }}</p>
+                <p v-if="section.billing === 'per_request' && sectionModels(group, section.billing).length" class="p-help">
+                  {{ t('qqModelMonitor.perRequestModeHint') }}
+                </p>
+              </section>
+              <p class="p-help">{{ t('qqModelMonitor.priceSortHint') }}</p>
+            </div>
             <div class="model-entry">
               <PTextarea :id="'models-' + group.group_id" v-model="group.modelText" :rows="1"
                 :aria-invalid="modelsToSave(group).length > maxModels" :aria-describedby="'model-hint-' + group.group_id"
@@ -101,7 +135,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PButton, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PSkeleton, PStatusBadge, PSwitch, PTextarea } from '@/components/passion'
+import { PButton, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PSelect, PSkeleton, PStatusBadge, PSwitch, PTextarea } from '@/components/passion'
 import {
   getQQModelMonitorConfig,
   getQQModelMonitorStatus,
@@ -111,7 +145,7 @@ import {
   type QQModelMonitorGroupStatus,
 } from '@/api/admin/qqModelMonitor'
 
-interface EditableGroup extends QQModelMonitorGroup { modelText: string }
+interface EditableGroup extends QQModelMonitorGroup { modelText: string; classificationConfigured: boolean }
 type Resource = 'config' | 'status'
 const maxModels = 100
 
@@ -135,6 +169,18 @@ const draft = computed(() => JSON.stringify(groups.value))
 const dirty = computed(() => draft.value !== initial.value)
 const hasMissingModels = computed(() => groups.value.some(group => group.enabled && !modelsToSave(group).length))
 const hasInvalidGroups = computed(() => hasMissingModels.value || groups.value.some(group => modelsToSave(group).length > maxModels))
+const billingOptions = computed(() => [
+  { value: 'token', label: t('qqModelMonitor.billingToken') },
+  { value: 'per_request', label: t('qqModelMonitor.billingPerRequest') },
+])
+const displayModeOptions = computed(() => [
+  { value: 'probe', label: t('qqModelMonitor.displayModeProbe') },
+  { value: 'success_rate', label: t('qqModelMonitor.displayModeSuccessRate') },
+])
+const modelSections = [
+  { billing: 'token' as const, label: 'qqModelMonitor.billingToken' },
+  { billing: 'per_request' as const, label: 'qqModelMonitor.billingPerRequest' },
+]
 function reportedName(group: QQModelMonitorGroup) {
   const name = group.group_name?.trim()
   return name && name !== group.group_id ? name : ''
@@ -177,6 +223,47 @@ function pasteModels(group: EditableGroup, event: ClipboardEvent) {
 function removeModel(group: EditableGroup, model: string) {
   group.models = group.models.filter(item => item !== model)
   group.modelText = parseModels(group.modelText).filter(item => item !== model).join(' ')
+  group.usage_models = (group.usage_models || []).filter(item => item !== model)
+  group.success_rate_models = (group.success_rate_models || []).filter(item => item !== model)
+}
+function isClassified(group: EditableGroup, field: 'usage_models' | 'success_rate_models', model: string) {
+  const target = model.toLocaleLowerCase()
+  return (group[field] || []).some(item => item.toLocaleLowerCase() === target)
+}
+function modelBilling(group: EditableGroup, model: string): 'token' | 'per_request' {
+  return isClassified(group, 'usage_models', model) ? 'per_request' : 'token'
+}
+function modelDisplayMode(group: EditableGroup, model: string): 'probe' | 'success_rate' {
+  return isClassified(group, 'success_rate_models', model) ? 'success_rate' : 'probe'
+}
+function sectionModels(group: EditableGroup, billing: 'token' | 'per_request') {
+  return group.models.filter(model => modelBilling(group, model) === billing)
+}
+function setModelBilling(group: EditableGroup, model: string, billing: string) {
+  group.classificationConfigured = true
+  if (billing === 'per_request') {
+    group.usage_models = [...new Set([...(group.usage_models || []).filter(item => item !== model), model])]
+    group.success_rate_models = (group.success_rate_models || []).filter(item => item !== model)
+  } else {
+    group.usage_models = (group.usage_models || []).filter(item => item !== model)
+  }
+}
+function setModelDisplayMode(group: EditableGroup, model: string, mode: string) {
+  if (modelBilling(group, model) === 'per_request') return
+  group.classificationConfigured = true
+  const existing = (group.success_rate_models || []).filter(item => item !== model)
+  group.success_rate_models = mode === 'success_rate' ? [...existing, model] : existing
+}
+function moveModel(group: EditableGroup, model: string, direction: -1 | 1) {
+  const models = [...group.models]
+  const section = sectionModels(group, modelBilling(group, model))
+  const index = section.indexOf(model)
+  const neighbor = section[index + direction]
+  if (!neighbor) return
+  const modelIndex = models.indexOf(model)
+  const neighborIndex = models.indexOf(neighbor)
+  ;[models[modelIndex], models[neighborIndex]] = [models[neighborIndex], models[modelIndex]]
+  group.models = models
 }
 function parseModels(value: string) {
   return value.split(/[\s,，;；、]+/).filter(Boolean)
@@ -211,7 +298,14 @@ async function read<T>(
 }
 
 function applyConfig(config: QQModelMonitorConfig) {
-  groups.value = (config.groups || []).map(group => ({ ...group, models: group.models || [], modelText: '' }))
+  groups.value = (config.groups || []).map(group => ({
+    ...group,
+    models: group.models || [],
+    usage_models: group.usage_models || [],
+    success_rate_models: group.success_rate_models || [],
+    classificationConfigured: group.usage_models != null || group.success_rate_models != null,
+    modelText: '',
+  }))
   initial.value = draft.value
   version.value = config.version
   conflict.value = !version.value?.trim()
@@ -254,10 +348,16 @@ async function save() {
   try {
     const result = await saveQQModelMonitorConfig({
       version: version.value,
-      groups: groups.value.map(({ modelText, ...group }) => ({
-        ...group,
-        models: modelsToSave({ models: group.models, modelText }),
-      })),
+      groups: groups.value.map(group => {
+        const { modelText, classificationConfigured, usage_models, success_rate_models, ...configGroup } = group
+        const update = { ...configGroup, models: modelsToSave({ models: configGroup.models, modelText }) }
+        if (!classificationConfigured) return update
+        return {
+          ...update,
+          usage_models: update.models.filter(model => usage_models?.some(item => item.toLocaleLowerCase() === model.toLocaleLowerCase())),
+          success_rate_models: update.models.filter(model => success_rate_models?.some(item => item.toLocaleLowerCase() === model.toLocaleLowerCase())),
+        }
+      }),
     }, controller.signal)
     if (controller.signal.aborted) return
     applyConfig(result)
@@ -320,7 +420,19 @@ details .p-field { margin-top: var(--p-space-8); }
 .model-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--p-space-8); }
 .model-tags { display: flex; flex-wrap: wrap; gap: var(--p-space-6); max-height: 12rem; overflow: auto; }
 .model-tags li { display: inline-flex; align-items: center; max-width: 100%; padding-inline-start: var(--p-space-8); background: var(--p-color-surface-muted); border-radius: var(--p-radius-control); }
+.model-sections { display: grid; gap: var(--p-space-12); }
+.model-section { display: grid; gap: var(--p-space-6); min-width: 0; }
+.model-section-heading { display: flex; align-items: center; gap: var(--p-space-8); color: var(--p-color-text-secondary); }
+.model-section-heading h5 { font: var(--p-type-label); font-weight: 600; }
+.model-section-heading span { font: var(--p-type-caption); }
+.model-tags.model-rows { display: grid; gap: var(--p-space-6); max-height: 18rem; padding: 0; }
+.model-tags.model-rows li { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, auto) auto; gap: var(--p-space-8); padding: var(--p-space-6) var(--p-space-8); }
 .model-tags code, .bot-status code { font-size: inherit; min-width: 0; overflow-wrap: anywhere; }
+.model-controls, .model-order-actions { display: flex; align-items: center; gap: var(--p-space-4); }
+.model-controls :deep(.p-select) { min-width: 7rem; }
+.model-controls :deep(.p-select-trigger) { min-height: var(--p-target-compact); font: var(--p-type-caption); }
+.fixed-model-mode { color: var(--p-color-text-secondary); font: var(--p-type-caption); white-space: nowrap; }
+.model-empty { padding-inline: var(--p-space-8); }
 .bot-status { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
 .bot-status li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: var(--p-space-8); padding-block: var(--p-space-4); }
 @container qq-monitor (min-width: 960px) {
@@ -328,6 +440,10 @@ details .p-field { margin-top: var(--p-space-8); }
 }
 @container qq-monitor (max-width: 360px) {
   article { padding: var(--p-space-12); }
+  .model-tags.model-rows li { grid-template-columns: minmax(0, 1fr) auto; }
+  .model-controls { grid-column: 1 / -1; flex-wrap: wrap; }
+  .model-controls :deep(.p-select) { flex: 1 1 8rem; }
+  .model-order-actions { grid-column: 2; grid-row: 1; }
   .bot-status li { grid-template-columns: auto 1fr; }
   .bot-status code { grid-row: 1; grid-column: 1 / -1; }
   .bot-status .p-help { text-align: end; }

@@ -27,6 +27,15 @@ function mountPanel(locale = 'en') {
   return mount(QQModelMonitorPanel, { global: { plugins: [i18n] } })
 }
 
+async function chooseSelectOption(panel: ReturnType<typeof mountPanel>, selector: string, label: string) {
+  const trigger = panel.get(selector)
+  await trigger.trigger('keydown', { key: 'Enter' })
+  const listbox = panel.get(`[id="${trigger.attributes('aria-controls')}"]`)
+  const option = listbox.findAll('[role="option"]').find(item => item.text() === label)
+  if (!option) throw new Error(`Missing select option: ${label}`)
+  await option.trigger('click')
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>(done => { resolve = done })
@@ -238,6 +247,27 @@ describe('QQModelMonitorPanel', () => {
     await card.get('[aria-label="Remove model lab/b"]').trigger('click')
     await panel.get(saveButton).trigger('click')
     expect(saveConfig.mock.calls[0][0].groups).toEqual([enrolled, { ...group, models: ['retired/model', 'lab/a', 'lab/c'] }])
+  })
+
+  it('saves billing sections, display mode, and same-price model order', async () => {
+    const models = ['token-a/model', 'token-b/model', 'paid-a/model', 'paid-b/model']
+    getConfig.mockResolvedValue({ version: 'v1', groups: [{ ...group, models }] })
+    const panel = mountPanel('en')
+    await flushPromises()
+
+    await chooseSelectOption(panel, '[data-test="model-billing-a1-token-b/model"]', 'Per request')
+    await chooseSelectOption(panel, '[data-test="model-billing-a1-paid-a/model"]', 'Per request')
+    await chooseSelectOption(panel, '[data-test="model-mode-a1-token-a/model"]', 'Success rate')
+    await panel.get('[data-test="move-model-up-a1-paid-a/model"]').trigger('click')
+    await panel.get(saveButton).trigger('click')
+    await flushPromises()
+
+    expect(saveConfig.mock.calls[0][0].groups).toEqual([{
+      ...group,
+      models: ['token-a/model', 'paid-a/model', 'token-b/model', 'paid-b/model'],
+      usage_models: ['paid-a/model', 'token-b/model'],
+      success_rate_models: ['token-a/model'],
+    }])
   })
 
   it('rejects oversized batches without partially applying or discarding input', async () => {

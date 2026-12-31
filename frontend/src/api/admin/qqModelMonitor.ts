@@ -7,6 +7,8 @@ export interface QQModelMonitorGroup {
   origin?: string
   enabled: boolean
   models: string[]
+  usage_models?: string[] | null
+  success_rate_models?: string[] | null
 }
 
 export interface QQModelMonitorConfig {

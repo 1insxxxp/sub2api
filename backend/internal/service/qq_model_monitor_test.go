@@ -52,6 +52,10 @@ func TestQQModelMonitorGroupRegistration(t *testing.T) {
 	require.ErrorIs(t, err, ErrQQModelMonitorConflict)
 	group := cfg.Groups[0]
 	group.Enabled, group.GroupName, group.Models = true, "测试群", []string{"逆ais/model"}
+	usageModels := []string{"逆ais/model"}
+	successRateModels := []string{}
+	group.UsageModels = &usageModels
+	group.SuccessRateModels = &successRateModels
 	cfg.Groups[0] = group
 	saved, err := svc.SaveConfig(ctx, cfg.Version, cfg.Groups)
 	require.NoError(t, err)
@@ -68,6 +72,8 @@ func TestQQModelMonitorGroupRegistration(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, selected.Enabled)
 	require.Equal(t, []string{"逆ais/model", "model2"}, selected.Models)
+	require.Equal(t, []string{"逆ais/model"}, *selected.UsageModels)
+	require.Empty(t, *selected.SuccessRateModels)
 	withModels.Models = []string{"MODEL2", "model3"}
 	selected, err = svc.RegisterGroup(ctx, withModels)
 	require.NoError(t, err)
@@ -77,6 +83,8 @@ func TestQQModelMonitorGroupRegistration(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, stopped.Enabled)
 	require.Empty(t, stopped.Models)
+	require.Nil(t, stopped.UsageModels)
+	require.Nil(t, stopped.SuccessRateModels)
 }
 
 func TestQQModelMonitorRemarkSurvivesBotNameRefresh(t *testing.T) {
@@ -138,6 +146,35 @@ func TestNormalizeQQModelMonitorConfigDeduplicatesAndVersions(t *testing.T) {
 	_, sameVersion, err := normalizeQQModelMonitorConfig(groups)
 	require.NoError(t, err)
 	require.Equal(t, version, sameVersion)
+}
+
+func TestNormalizeQQModelMonitorConfigPreservesMonitorSectionsAndMode(t *testing.T) {
+	usageModels := []string{" paid/model ", "paid/model"}
+	successRateModels := []string{" rate/model "}
+	groups, _, err := normalizeQQModelMonitorConfig([]QQModelMonitorGroup{{
+		GroupID: "9698", Models: []string{"token/model", "paid/model", "rate/model"},
+		UsageModels: &usageModels, SuccessRateModels: &successRateModels,
+	}})
+	require.NoError(t, err)
+	require.Equal(t, []string{"token/model", "paid/model", "rate/model"}, groups[0].Models)
+	require.Equal(t, []string{"paid/model"}, *groups[0].UsageModels)
+	require.Equal(t, []string{"rate/model"}, *groups[0].SuccessRateModels)
+}
+
+func TestNormalizeQQModelMonitorConfigRejectsInvalidMonitorClassifications(t *testing.T) {
+	usageModels := []string{"model/name"}
+	successRateModels := []string{"MODEL/name"}
+	_, _, err := normalizeQQModelMonitorConfig([]QQModelMonitorGroup{{
+		GroupID: "9698", Models: []string{"model/name"},
+		UsageModels: &usageModels, SuccessRateModels: &successRateModels,
+	}})
+	require.ErrorIs(t, err, ErrQQModelMonitorInvalid)
+
+	outside := []string{"other/model"}
+	_, _, err = normalizeQQModelMonitorConfig([]QQModelMonitorGroup{{
+		GroupID: "9698", Models: []string{"model/name"}, UsageModels: &outside,
+	}})
+	require.ErrorIs(t, err, ErrQQModelMonitorInvalid)
 }
 
 func TestNormalizeQQModelMonitorConfigRejectsInvalidAndOversized(t *testing.T) {

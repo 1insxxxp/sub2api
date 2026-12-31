@@ -29,12 +29,14 @@ var (
 )
 
 type QQModelMonitorGroup struct {
-	GroupID     string   `json:"group_id"`
-	GroupName   string   `json:"group_name,omitempty"`
-	GroupRemark string   `json:"group_remark,omitempty"`
-	Origin      string   `json:"origin,omitempty"`
-	Enabled     bool     `json:"enabled"`
-	Models      []string `json:"models"`
+	GroupID           string    `json:"group_id"`
+	GroupName         string    `json:"group_name,omitempty"`
+	GroupRemark       string    `json:"group_remark,omitempty"`
+	Origin            string    `json:"origin,omitempty"`
+	Enabled           bool      `json:"enabled"`
+	Models            []string  `json:"models"`
+	UsageModels       *[]string `json:"usage_models,omitempty"`
+	SuccessRateModels *[]string `json:"success_rate_models,omitempty"`
 }
 
 type QQModelMonitorConfig struct {
@@ -119,7 +121,30 @@ func normalizeQQModelMonitorConfig(input []QQModelMonitorGroup) ([]QQModelMonito
 			seenModels[model] = struct{}{}
 			models = append(models, model)
 		}
-		groups = append(groups, QQModelMonitorGroup{GroupID: id, GroupName: strings.TrimSpace(item.GroupName), GroupRemark: strings.TrimSpace(item.GroupRemark), Origin: strings.TrimSpace(item.Origin), Enabled: item.Enabled, Models: models})
+		usageModels, err := normalizeQQMonitorClassifiedModels(models, item.UsageModels)
+		if err != nil {
+			return nil, "", err
+		}
+		successRateModels, err := normalizeQQMonitorClassifiedModels(models, item.SuccessRateModels)
+		if err != nil {
+			return nil, "", err
+		}
+		if usageModels != nil && successRateModels != nil {
+			usageSet := make(map[string]struct{}, len(*usageModels))
+			for _, model := range *usageModels {
+				usageSet[strings.ToLower(model)] = struct{}{}
+			}
+			for _, model := range *successRateModels {
+				if _, overlap := usageSet[strings.ToLower(model)]; overlap {
+					return nil, "", ErrQQModelMonitorInvalid
+				}
+			}
+		}
+		groups = append(groups, QQModelMonitorGroup{
+			GroupID: id, GroupName: strings.TrimSpace(item.GroupName), GroupRemark: strings.TrimSpace(item.GroupRemark),
+			Origin: strings.TrimSpace(item.Origin), Enabled: item.Enabled, Models: models,
+			UsageModels: usageModels, SuccessRateModels: successRateModels,
+		})
 	}
 	sort.Slice(groups, func(i, j int) bool { return groups[i].GroupID < groups[j].GroupID })
 	canonical, err := json.Marshal(groups)
@@ -128,6 +153,32 @@ func normalizeQQModelMonitorConfig(input []QQModelMonitorGroup) ([]QQModelMonito
 	}
 	sum := sha256.Sum256(canonical)
 	return groups, hex.EncodeToString(sum[:]), nil
+}
+
+func normalizeQQMonitorClassifiedModels(models []string, configured *[]string) (*[]string, error) {
+	if configured == nil {
+		return nil, nil
+	}
+	canonical := make(map[string]string, len(models))
+	for _, model := range models {
+		canonical[strings.ToLower(model)] = model
+	}
+	selected := make([]string, 0, len(*configured))
+	seen := make(map[string]struct{}, len(*configured))
+	for _, raw := range *configured {
+		model := strings.TrimSpace(raw)
+		key := strings.ToLower(model)
+		canonicalModel, exists := canonical[key]
+		if !exists {
+			return nil, ErrQQModelMonitorInvalid
+		}
+		if _, duplicate := seen[key]; duplicate {
+			continue
+		}
+		seen[key] = struct{}{}
+		selected = append(selected, canonicalModel)
+	}
+	return &selected, nil
 }
 
 func (s *QQModelMonitorService) GetConfig(ctx context.Context) (*QQModelMonitorConfig, error) {
@@ -236,6 +287,8 @@ func (s *QQModelMonitorService) RegisterGroup(ctx context.Context, req QQModelMo
 				group.Models = appendQQMonitorModels(group.Models, req.Models)
 			} else {
 				group.Models = []string{}
+				group.UsageModels = nil
+				group.SuccessRateModels = nil
 			}
 		}
 		if index < 0 {
