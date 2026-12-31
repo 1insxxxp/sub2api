@@ -223,7 +223,7 @@
               </div>
             </div>
             <PIconButton class="group relative usage-detail-trigger" size="compact" icon="infoCircle" :tooltip="false"
-              :label="t('usage.tokenDetails')" aria-haspopup="dialog"
+              :label="t('usage.tokenDetails')" :aria-describedby="detail?.row === row && detail?.kind === 'tokens' ? detailId : undefined"
               @mouseenter="showDetail($event, row, 'tokens')" @mouseleave="hidePreview"
               @click.stop="showDetail($event, row, 'tokens', true)" />
           </div>
@@ -247,7 +247,7 @@
                 class="inline-flex items-center rounded px-1 py-px text-[10px] font-semibold leading-tight bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/30"
               >{{ t('admin.usage.longContext') }}</span>
               <PIconButton class="group relative usage-detail-trigger" size="compact" icon="infoCircle" :tooltip="false"
-                :label="t('usage.costDetails')" aria-haspopup="dialog"
+                :label="t('usage.costDetails')" :aria-describedby="detail?.row === row && detail?.kind === 'cost' ? detailId : undefined"
                 @mouseenter="showDetail($event, row, 'cost')" @mouseleave="hidePreview"
                 @click.stop="showDetail($event, row, 'cost', true)" />
             </div>
@@ -364,7 +364,7 @@
     </div>
   </div>
 
-  <UsageBreakdownPanel v-if="detail" :anchor="detail.anchor" :expanded="detail.expanded"
+  <UsageBreakdownPanel v-if="detail" :id="detailId" :anchor="detail.anchor" :pinned="detail.pinned"
     :title="t(detail.kind === 'tokens' ? 'usage.tokenDetails' : 'usage.costDetails')" @close="detail = null">
         <div v-if="tokenTooltipData" class="space-y-1.5">
           <div>
@@ -580,7 +580,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
@@ -826,15 +826,19 @@ const copyUpstreamRequestId = (upstreamRequestId: string) =>
   copyIdentifier(upstreamRequestId, t('admin.usage.upstreamRequestIdCopied'))
 
 type DetailKind = 'tokens' | 'cost'
-const detail = shallowRef<{ kind: DetailKind; row: AdminUsageLog; anchor: HTMLElement; expanded: boolean } | null>(null)
+const detailId = useId()
+const detail = shallowRef<{ kind: DetailKind; row: AdminUsageLog; anchor: HTMLElement; pinned: boolean } | null>(null)
 const tokenTooltipData = computed(() => detail.value?.kind === 'tokens' ? detail.value.row : null)
 const tooltipData = computed(() => detail.value?.kind === 'cost' ? detail.value.row : null)
-function showDetail(event: MouseEvent, row: AdminUsageLog, kind: DetailKind, expanded = false) {
-  if (detail.value?.expanded || !(event.currentTarget instanceof HTMLElement)) return
-  detail.value = { kind, row, anchor: event.currentTarget, expanded }
+function showDetail(event: MouseEvent, row: AdminUsageLog, kind: DetailKind, pinned = false) {
+  const anchor = event.currentTarget
+  if (!(anchor instanceof HTMLElement) || (detail.value?.pinned && !pinned)) return
+  detail.value = detail.value?.pinned && detail.value.anchor === anchor
+    ? null
+    : { kind, row, anchor, pinned }
 }
 function hidePreview() {
-  if (!detail.value?.expanded) detail.value = null
+  if (!detail.value?.pinned) detail.value = null
 }
 watch(() => props.data, () => { detail.value = null })
 

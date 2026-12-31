@@ -191,28 +191,68 @@ describe('admin UsageTable tooltip', () => {
     expect(badge.find('.truncate').text()).toBe(groupName)
   })
 
-  it('lets touch and keyboard users inspect the same token and charge data without exposing admin fields', async () => {
+  it('pins the same inline preview on click and switches details without a modal or admin fields', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_read_tokens: 456, input_tokens: 123 }
     const wrapper = mount(UsageTable, {
       props: { data: [row], columns: [], passion: true, showUsageDiagnostics: false, showAccountBilling: false },
-      global: { stubs: { DataTable: DataTableStub, Icon: true, Teleport: true } },
+      global: { stubs: { DataTable: DataTableStub, Icon: true } },
     })
     try {
       const tokens = wrapper.get('button[aria-label="usage.tokenDetails"]')
+      const visiblePanel = () => document.querySelector('[role="tooltip"].usage-breakdown')
       await tokens.trigger('mouseenter')
-      expect(wrapper.get('[role="tooltip"]').text()).toContain('456')
+      const preview = visiblePanel()
+      expect(preview?.textContent).toContain('456')
       await tokens.trigger('click')
       await tokens.trigger('mouseleave')
-      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
-      expect(wrapper.get('dialog').text()).toContain('456')
-      expect(wrapper.get('dialog').text()).not.toContain('usage.inputTokensSource')
-      await wrapper.get('dialog').trigger('cancel')
-      expect(wrapper.find('dialog').exists()).toBe(false)
-      await wrapper.get('button[aria-label="Cost Breakdown"]').trigger('click')
-      expect(wrapper.get('dialog').text()).toContain('$0.40000000')
-      expect(wrapper.get('dialog').text()).not.toContain('Account billed')
+      expect(document.querySelector('dialog, [role="dialog"]')).toBeNull()
+      expect(visiblePanel()).toBe(preview)
+      expect(preview?.textContent).not.toContain('usage.inputTokensSource')
+      expect(tokens.attributes('aria-describedby')).toBe(preview?.id)
+      const cost = wrapper.get('button[aria-label="Cost Breakdown"]')
+      await cost.trigger('click')
+      expect(document.querySelectorAll('.usage-breakdown')).toHaveLength(1)
+      expect(visiblePanel()?.textContent).toContain('$0.40000000')
+      expect(visiblePanel()?.textContent).not.toContain('Account billed')
+      expect(document.querySelector('dialog, [role="dialog"]')).toBeNull()
+      await cost.trigger('click')
+      expect(visiblePanel()).toBeNull()
+      await tokens.trigger('click')
       await wrapper.setProps({ data: [] })
-      expect(wrapper.find('dialog').exists()).toBe(false)
+      expect(visiblePanel()).toBeNull()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('dismisses pinned details on outside press, Escape, Tab or table scroll, not inside the panel', async () => {
+    const wrapper = mount(UsageTable, {
+      attachTo: document.body,
+      props: { data: [{ ...baseImageRow, image_count: 0, billing_mode: 'token' }], columns: [] },
+      global: { stubs: { DataTable: DataTableStub, Icon: true, Teleport: true } },
+    })
+    try {
+      const cost = wrapper.get('button[aria-label="Cost Breakdown"]')
+      await cost.trigger('focus')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+      await cost.trigger('mouseenter')
+      await cost.trigger('mouseleave')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+      for (const event of [
+        new Event('pointerdown'),
+        new KeyboardEvent('keydown', { key: 'Escape' }),
+        new KeyboardEvent('keydown', { key: 'Tab' }),
+        new Event('scroll'),
+      ]) {
+        await cost.trigger('click')
+        const preview = wrapper.get('[role="tooltip"]')
+        await preview.trigger('pointerdown')
+        await preview.trigger('scroll')
+        expect(wrapper.find('[role="tooltip"]').exists()).toBe(true)
+        document.dispatchEvent(event)
+        await nextTick()
+        expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+      }
     } finally {
       wrapper.unmount()
     }
@@ -413,7 +453,7 @@ describe('admin UsageTable tooltip', () => {
     })
     try {
       const triggers = wrapper.findAll('.group.relative')
-      await triggers[triggers.length - 1].trigger('mouseenter')
+      await triggers[triggers.length - 1].trigger('click')
       await nextTick()
       await nextTick()
       const style = wrapper.get('.fixed').attributes('style') ?? ''
