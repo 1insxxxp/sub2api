@@ -720,6 +720,7 @@ export default {
     adminRemoveModel: '移除模型',
     adminNoModelWeights: '暂未配置模型系数',
     adminSaveSettings: '保存设置',
+    adminLoadFailed: '未能加载排行榜设置或分组列表，请重试。',
     adminSaveFailed: '排行榜设置保存失败，请重试'
   },
 

@@ -17,12 +17,16 @@
         width="extra-wide"
         @close="adminConfigOpen = false"
       >
-        <PSettingsSection
+        <PErrorState v-if="adminConfigLoadFailed" role="alert" :title="t('common.error')"
+          :message="t('modelRanking.adminLoadFailed')" retryable :retrying="adminConfigLoading"
+          :retry-label="t('modelRanking.retry')" @retry="loadAdminConfig" />
+        <PSkeleton v-else-if="adminConfigLoading" :lines="4" />
+        <PSettingsSection v-else
           class="model-ranking-admin-settings"
           :title="t('modelRanking.adminSettings')"
           :description="t('modelRanking.adminSettingsDescription')"
           layout="panel"
-          :saving="adminConfigLoading || adminConfigSaving"
+          :saving="adminConfigSaving"
         >
           <div class="model-ranking-admin-grid">
             <AccessKeyChoices v-model="adminConfig.gemini_group_ids" :label="t('modelRanking.adminGeminiGroups')"
@@ -65,7 +69,7 @@
           <PButton variant="secondary" :disabled="adminConfigSaving" @click="adminConfigOpen = false">
             {{ t('common.cancel') }}
           </PButton>
-          <PButton variant="primary" :loading="adminConfigSaving" :disabled="adminConfigLoading" @click="saveAdminConfig">
+          <PButton variant="primary" :loading="adminConfigSaving" :disabled="adminConfigLoading || adminConfigLoadFailed" @click="saveAdminConfig">
             {{ t('modelRanking.adminSaveSettings') }}
           </PButton>
         </template>
@@ -217,6 +221,7 @@ const appStore = useAppStore()
 const apiEndpoint = computed(() => appStore.apiBaseUrl?.trim().replace(/\/+$/, '') || window.location.origin)
 const adminConfigOpen = ref(false)
 const adminConfigLoading = ref(false)
+const adminConfigLoadFailed = ref(false)
 const adminConfigSaving = ref(false)
 const rankingGroups = ref<AdminGroup[]>([])
 const availableGroups = ref<Group[]>([])
@@ -273,26 +278,34 @@ function removeModelWeight(index: number): void {
   modelWeightRows.value.splice(index, 1)
 }
 
+function applyAdminConfig(settings: AdminModelRankingSettings): void {
+  // Older servers serialize unconfigured families as null on both GET and PUT.
+  adminConfig.gemini_group_ids = [...(settings.gemini_group_ids ?? [])]
+  adminConfig.claude_group_ids = [...(settings.claude_group_ids ?? [])]
+  adminConfig.model_weights = { ...settings.model_weights }
+  syncModelWeightRows()
+}
+
 async function loadAdminConfig(): Promise<void> {
-  if (!authStore.isAdmin) return
+  if (!authStore.isAdmin || adminConfigLoading.value) return
   adminConfigLoading.value = true
   try {
     const [settings, groups] = await Promise.all([
       adminModelRankingAPI.getSettings(),
       groupsAPI.getAllIncludingInactive(),
     ])
-    adminConfig.gemini_group_ids = [...settings.gemini_group_ids]
-    adminConfig.claude_group_ids = [...settings.claude_group_ids]
-    adminConfig.model_weights = { ...settings.model_weights }
     rankingGroups.value = groups.filter(group => group.status === 'active')
-    syncModelWeightRows()
+    applyAdminConfig(settings)
+    adminConfigLoadFailed.value = false
+  } catch {
+    adminConfigLoadFailed.value = true
   } finally {
     adminConfigLoading.value = false
   }
 }
 
 async function saveAdminConfig(): Promise<void> {
-  if (!authStore.isAdmin || adminConfigSaving.value) return
+  if (!authStore.isAdmin || adminConfigLoading.value || adminConfigLoadFailed.value || adminConfigSaving.value) return
   adminConfigSaving.value = true
   try {
     const modelWeights: Record<string, number> = {}
@@ -306,10 +319,7 @@ async function saveAdminConfig(): Promise<void> {
       claude_group_ids: [...adminConfig.claude_group_ids],
       model_weights: modelWeights,
     })
-    adminConfig.gemini_group_ids = [...saved.gemini_group_ids]
-    adminConfig.claude_group_ids = [...saved.claude_group_ids]
-    adminConfig.model_weights = { ...saved.model_weights }
-    syncModelWeightRows()
+    applyAdminConfig(saved)
     await loadRanking()
     adminConfigOpen.value = false
   } catch {

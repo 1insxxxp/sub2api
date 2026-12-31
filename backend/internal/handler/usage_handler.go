@@ -610,9 +610,10 @@ func (h *UsageHandler) ModelRanking(c *gin.Context) {
 		response.BadRequest(c, "family must be gemini or claude")
 		return
 	}
-	rankingSettings := service.ModelRankingSettings{TokenWeight: 1}
-	if h.settingService != nil {
-		rankingSettings = h.settingService.GetModelRankingSettings(c.Request.Context())
+	rankingSettings, err := h.settingService.GetModelRankingSettings(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
 	}
 	allowedGroupIDs := rankingSettings.GeminiGroupIDs
 	if family == service.ModelRankingFamilyClaude {

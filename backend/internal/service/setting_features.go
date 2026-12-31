@@ -423,10 +423,10 @@ type ModelRankingSettings struct {
 	ModelWeights   map[string]float64
 }
 
-func (s *SettingService) GetModelRankingSettings(ctx context.Context) ModelRankingSettings {
+func (s *SettingService) GetModelRankingSettings(ctx context.Context) (ModelRankingSettings, error) {
 	result := ModelRankingSettings{TokenWeight: 1, ModelWeights: map[string]float64{}}
 	if s == nil || s.settingRepo == nil {
-		return result
+		return result, errors.New("setting repository is not configured")
 	}
 	values, err := s.settingRepo.GetMultiple(ctx, []string{
 		SettingKeyModelRankingGroupIDs,
@@ -436,7 +436,7 @@ func (s *SettingService) GetModelRankingSettings(ctx context.Context) ModelRanki
 		SettingKeyModelRankingModelWeights,
 	})
 	if err != nil {
-		return result
+		return result, fmt.Errorf("read model ranking settings: %w", err)
 	}
 	result.GeminiGroupIDs = parseModelRankingGroupIDs(values[SettingKeyModelRankingGeminiGroupIDs])
 	result.ClaudeGroupIDs = parseModelRankingGroupIDs(values[SettingKeyModelRankingClaudeGroupIDs])
@@ -449,7 +449,7 @@ func (s *SettingService) GetModelRankingSettings(ctx context.Context) ModelRanki
 		result.TokenWeight = value
 	}
 	result.ModelWeights = parseModelRankingModelWeights(values[SettingKeyModelRankingModelWeights])
-	return result
+	return result, nil
 }
 
 // UpdateModelRankingSettings persists only the model ranking configuration.

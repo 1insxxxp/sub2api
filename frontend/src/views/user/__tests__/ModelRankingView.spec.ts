@@ -54,7 +54,6 @@ function render() {
     AppLayout: { template: '<main><slot /></main>' },
     RouterLink: { template: '<a><slot /></a>' },
     PSettingsSection: { template: '<section><slot /></section>' },
-    AccessKeyChoices: { template: '<div><slot /></div>' },
     PInput: { template: '<input />' },
     PNumberInput: { template: '<input type="number" />' },
     PDialog: { props: { open: Boolean, title: String }, emits: ['close'],
@@ -219,6 +218,53 @@ describe('model ranking presentation', () => {
     await flushPromises()
     expect(wrapper.find('button[aria-label="modelRanking.adminSettings"]').exists()).toBe(false)
     expect(getAdminRankingSettings).not.toHaveBeenCalled()
+  })
+
+  it('lets an admin configure the first group when an older server returns null lists', async () => {
+    authStoreState.isAdmin = true
+    fetchModelRanking.mockResolvedValueOnce({ range: '7d', family: 'gemini', group_count: 0, items: [] })
+    getAdminRankingSettings.mockResolvedValueOnce({ gemini_group_ids: null, claude_group_ids: null, model_weights: {} })
+    getGroups.mockResolvedValue([
+      { id: 19, name: 'Blue group', platform: 'gemini', status: 'active' },
+      { id: 22, name: 'Disabled group', platform: 'claude', status: 'inactive' },
+    ])
+    updateAdminRankingSettings.mockResolvedValueOnce({ gemini_group_ids: [19], claude_group_ids: null, model_weights: {} })
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('button[aria-label="modelRanking.adminSettings"]').trigger('click')
+    const dialog = wrapper.get('[role=dialog]')
+    const choices = dialog.findAll('input[type=checkbox]')
+    expect(choices).toHaveLength(2)
+    expect(dialog.text()).not.toContain('Disabled group')
+    await choices[0].setValue(true)
+    await dialog.findAll('button').find(button => button.text().includes('modelRanking.adminSaveSettings'))!.trigger('click')
+    await flushPromises()
+    expect(updateAdminRankingSettings).toHaveBeenCalledWith({ gemini_group_ids: [19], claude_group_ids: [], model_weights: {} })
+    expect(showError).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+    expect(fetchModelRanking).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('gemini-fixture')
+  })
+
+  it('blocks saving after settings fail to load and restores selections on retry', async () => {
+    authStoreState.isAdmin = true
+    getAdminRankingSettings.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+      gemini_group_ids: null, claude_group_ids: [22], model_weights: {},
+    })
+    getGroups.mockResolvedValue([{ id: 22, name: 'Claude group', platform: 'claude', status: 'active' }])
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('button[aria-label="modelRanking.adminSettings"]').trigger('click')
+    const dialog = wrapper.get('[role=dialog]')
+    const save = dialog.findAll('button').find(button => button.text().includes('modelRanking.adminSaveSettings'))!
+    expect(save.attributes('disabled')).toBeDefined()
+    expect(dialog.get('[role=alert]').text()).toContain('modelRanking.adminLoadFailed')
+    await dialog.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(dialog.find('[role=alert]').exists()).toBe(false)
+    expect(save.attributes('disabled')).toBeUndefined()
+    expect(dialog.findAll<HTMLInputElement>('input[type=checkbox]').map(box => box.element.checked)).toEqual([false, true])
+    expect(updateAdminRankingSettings).not.toHaveBeenCalled()
   })
 
   it('opens ranking settings in a modal for super administrators and closes after saving', async () => {

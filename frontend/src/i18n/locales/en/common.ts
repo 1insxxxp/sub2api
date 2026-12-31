@@ -721,6 +721,7 @@ export default {
     adminRemoveModel: 'Remove model',
     adminNoModelWeights: 'No model weights configured',
     adminSaveSettings: 'Save settings',
+    adminLoadFailed: 'Could not load ranking settings or groups. Please try again.',
     adminSaveFailed: 'Could not save ranking settings. Please try again.'
   },
 

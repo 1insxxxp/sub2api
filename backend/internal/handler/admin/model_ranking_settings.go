@@ -42,10 +42,18 @@ func (h *SettingHandler) GetModelRankingSettings(c *gin.Context) {
 		response.InternalError(c, "Setting service is not configured")
 		return
 	}
-	settings := h.settingService.GetModelRankingSettings(c.Request.Context())
+	h.respondModelRankingSettings(c)
+}
+
+func (h *SettingHandler) respondModelRankingSettings(c *gin.Context) {
+	settings, err := h.settingService.GetModelRankingSettings(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
 	response.Success(c, modelRankingSettingsResponse{
-		GeminiGroupIDs: append([]int64(nil), settings.GeminiGroupIDs...),
-		ClaudeGroupIDs: append([]int64(nil), settings.ClaudeGroupIDs...),
+		GeminiGroupIDs: settings.GeminiGroupIDs,
+		ClaudeGroupIDs: settings.ClaudeGroupIDs,
 		ModelWeights:   settings.ModelWeights,
 	})
 }
@@ -68,10 +76,5 @@ func (h *SettingHandler) UpdateModelRankingSettings(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	settings := h.settingService.GetModelRankingSettings(c.Request.Context())
-	response.Success(c, modelRankingSettingsResponse{
-		GeminiGroupIDs: append([]int64(nil), settings.GeminiGroupIDs...),
-		ClaudeGroupIDs: append([]int64(nil), settings.ClaudeGroupIDs...),
-		ModelWeights:   settings.ModelWeights,
-	})
+	h.respondModelRankingSettings(c)
 }
