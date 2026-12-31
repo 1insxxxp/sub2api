@@ -532,13 +532,12 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .actions a { width: 100%; font-size: 1rem; }
 }
 @media (max-width: 960px) {
-  .entry-hero { grid-template-rows: auto 1fr; }
   .hero-content {
     display: flex;
     flex-direction: column;
     justify-content: center;
     text-align: center;
-    padding-block: var(--p-space-64) 78px;
+    padding-block: var(--p-space-64);
   }
   .hero-mark { width: 274px; margin-bottom: 108px; transform: none; }
   h1 { max-width: 100%; font-size: 3rem; line-height: 1.166667; }
@@ -579,7 +578,7 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .families .claude { font-size: 1.375rem; }
 }
 @media (max-width: 759px) {
-  .hero-content { padding-bottom: 65px; }
+  .hero-content { padding-block: var(--p-space-32); }
   .hero-mark { width: 168px; margin-bottom: 50px; }
   .showcase, #examples { gap: var(--p-space-24); margin-block: 96px; }
   .showcase :deep(h2:first-child) { font-size: 2rem; }

@@ -28,6 +28,16 @@ def intercept(route, port, settings):
     return route.continue_()
 
 
+def assert_mobile_hero_centered(page):
+    header = page.locator('.public-home > header').bounding_box()
+    mark = page.locator('.hero-mark').bounding_box()
+    actions = page.locator('.cta').bounding_box()
+    rail = page.locator('.families-viewport').bounding_box()
+    top_gap = mark['y'] - (header['y'] + header['height'])
+    bottom_gap = rail['y'] - (actions['y'] + actions['height'])
+    assert min(top_gap, bottom_gap) >= 0 and abs(top_gap - bottom_gap) < 2, (top_gap, bottom_gap)
+
+
 def check_lighting(page, args, width, mode):
     button = page.locator('.hero-mark')
     expect(button).to_have_attribute('aria-pressed', 'false')
@@ -239,8 +249,7 @@ def check(browser, args, width, mode):
                     assert first['y'] == second['y'] and first['x'] + first['width'] < second['x']
                 assert abs(first['x'] + second['x'] + second['width'] - width) < 2
                 assert first['height'] >= 44 and second['height'] >= 44
-                if width == 440:
-                    assert abs(mark['y'] - 305) < 8 and abs(first['y'] - 626) < 8
+                assert_mobile_hero_centered(page)
             else:
                 assert title['x'] + title['width'] <= mark['x'] + 16
                 assert mark['x'] + mark['width'] <= page.locator('.capabilities').bounding_box()['x'] + 16
@@ -516,6 +525,8 @@ def check_signed_in(browser, args):
     page = context.new_page()
     page.goto(f'http://127.0.0.1:{args.port}/home')
     expect(page.locator('.cta .primary')).to_have_attribute('href', '/dashboard')
+    page.evaluate('document.fonts.ready')
+    assert_mobile_hero_centered(page)
     expect(page.locator('.floating-support')).to_have_count(0)
     page.locator('.cta .primary').tap()
     toolbar = page.get_by_role('toolbar', name='快捷工具栏')
