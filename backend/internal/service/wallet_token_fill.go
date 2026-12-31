@@ -33,6 +33,10 @@ type WalletTokenFillRepository interface {
 	FillWalletAccessTokenByBaseURL(context.Context, int64, string) (*WalletTokenFillResult, error)
 }
 
+type walletAccessTokenReuseRepository interface {
+	FindReusableWalletAccessToken(context.Context, string) (string, bool, error)
+}
+
 type WalletTokenFillAdminService interface {
 	PreviewWalletTokenFill(context.Context, int64) (*WalletTokenFillPreview, error)
 	FillWalletAccessToken(context.Context, int64, string) (*WalletTokenFillResult, error)
@@ -62,6 +66,37 @@ func DisplayWalletTokenBaseURL(raw string) string {
 	parsed.RawQuery = ""
 	parsed.ForceQuery = false
 	return parsed.String()
+}
+
+func walletCredentialString(credentials map[string]any, key string) string {
+	value, _ := credentials[key].(string)
+	return value
+}
+
+func inheritWalletAccessToken(ctx context.Context, repo AccountRepository, accountType string, credentials map[string]any) (map[string]any, error) {
+	if accountType != AccountTypeAPIKey && accountType != AccountTypeUpstream {
+		return credentials, nil
+	}
+	if strings.TrimSpace(walletCredentialString(credentials, walletAccessTokenCredentialKey)) != "" {
+		return credentials, nil
+	}
+	baseURL := strings.TrimSpace(walletCredentialString(credentials, "base_url"))
+	if _, err := NormalizeWalletTokenBaseURL(baseURL); err != nil {
+		return credentials, nil
+	}
+	repoWithTokenReuse, ok := repo.(walletAccessTokenReuseRepository)
+	if !ok {
+		return credentials, nil
+	}
+	token, found, err := repoWithTokenReuse.FindReusableWalletAccessToken(ctx, baseURL)
+	if err != nil || !found || strings.TrimSpace(token) == "" {
+		return credentials, err
+	}
+	if credentials == nil {
+		credentials = make(map[string]any, 1)
+	}
+	credentials[walletAccessTokenCredentialKey] = token
+	return credentials, nil
 }
 
 func (s *adminServiceImpl) PreviewWalletTokenFill(ctx context.Context, accountID int64) (*WalletTokenFillPreview, error) {

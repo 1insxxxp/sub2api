@@ -90,3 +90,73 @@ func TestWalletTokenFillRejectsMissingSourceAndBlankToken(t *testing.T) {
 	require.ErrorIs(t, err, service.ErrWalletTokenFillNotFound)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestFindReusableWalletAccessTokenMatchesNormalizedBaseURL(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+	})
+	repo := newAccountRepositoryWithSQL(nil, db, nil)
+	mock.ExpectQuery("SELECT id, COALESCE\\(credentials->>'base_url', ''\\)").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "base_url"}).
+			AddRow(10, "HTTPS://Example.com/v1/").
+			AddRow(11, "https://example.com/v1///").
+			AddRow(12, "https://example.com/v2"))
+	mock.ExpectQuery("SELECT a.credentials->>'wallet_access_token'").
+		WithArgs(sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"wallet_access_token"}).
+			AddRow("wallet-secret").
+			AddRow("wallet-secret"))
+
+	token, found, err := repo.FindReusableWalletAccessToken(context.Background(), "https://EXAMPLE.com/v1")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, "wallet-secret", token)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestFindReusableWalletAccessTokenSkipsAmbiguousTokens(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+	})
+	repo := newAccountRepositoryWithSQL(nil, db, nil)
+	mock.ExpectQuery("SELECT id, COALESCE\\(credentials->>'base_url', ''\\)").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "base_url"}).
+			AddRow(10, "https://example.com/v1").
+			AddRow(11, "https://EXAMPLE.com/v1/"))
+	mock.ExpectQuery("SELECT a.credentials->>'wallet_access_token'").
+		WithArgs(sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"wallet_access_token"}).
+			AddRow("wallet-one").
+			AddRow("wallet-two"))
+
+	token, found, err := repo.FindReusableWalletAccessToken(context.Background(), "https://example.com/v1")
+	require.NoError(t, err)
+	require.False(t, found)
+	require.Empty(t, token)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestFindReusableWalletAccessTokenDoesNotCrossBaseURLs(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+	})
+	repo := newAccountRepositoryWithSQL(nil, db, nil)
+	mock.ExpectQuery("SELECT id, COALESCE\\(credentials->>'base_url', ''\\)").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "base_url"}).
+			AddRow(10, "https://other.example.com/v1"))
+
+	token, found, err := repo.FindReusableWalletAccessToken(context.Background(), "https://example.com/v1")
+	require.NoError(t, err)
+	require.False(t, found)
+	require.Empty(t, token)
+	require.NoError(t, mock.ExpectationsWereMet())
+}

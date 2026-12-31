@@ -1110,6 +1110,89 @@ func (r *accountRepository) FillWalletAccessTokenByBaseURL(ctx context.Context, 
 	return &service.WalletTokenFillResult{UpdatedCount: updated, SkippedCount: int64(len(matches)) - updated}, nil
 }
 
+func (r *accountRepository) FindReusableWalletAccessToken(ctx context.Context, rawBaseURL string) (string, bool, error) {
+	if scoped := r.accountTransactionScope(ctx); scoped != r {
+		return scoped.FindReusableWalletAccessToken(ctx, rawBaseURL)
+	}
+	normalized, err := service.NormalizeWalletTokenBaseURL(rawBaseURL)
+	if err != nil {
+		return "", false, nil
+	}
+
+	rows, err := r.sql.QueryContext(ctx, `
+		SELECT id, COALESCE(credentials->>'base_url', '')
+		FROM accounts
+		WHERE deleted_at IS NULL AND type IN ('apikey', 'upstream')
+		  AND COALESCE(credentials->>'wallet_access_token', '') !~ '^[[:space:]]*$'
+	`)
+	if err != nil {
+		return "", false, err
+	}
+	type candidate struct {
+		ID      int64  `json:"id"`
+		BaseURL string `json:"base_url"`
+	}
+	var candidates []candidate
+	for rows.Next() {
+		var item candidate
+		if err := rows.Scan(&item.ID, &item.BaseURL); err != nil {
+			_ = rows.Close()
+			return "", false, err
+		}
+		candidateURL, err := service.NormalizeWalletTokenBaseURL(item.BaseURL)
+		if err == nil && candidateURL == normalized {
+			candidates = append(candidates, item)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return "", false, err
+	}
+	if err := rows.Close(); err != nil {
+		return "", false, err
+	}
+	if len(candidates) == 0 {
+		return "", false, nil
+	}
+	payload, err := json.Marshal(candidates)
+	if err != nil {
+		return "", false, err
+	}
+	tokenRows, err := r.sql.QueryContext(ctx, `
+		SELECT a.credentials->>'wallet_access_token'
+		FROM accounts AS a
+		JOIN jsonb_to_recordset($1::jsonb) AS candidate(id bigint, base_url text)
+		  ON a.id = candidate.id AND a.credentials->>'base_url' = candidate.base_url
+		WHERE a.deleted_at IS NULL AND a.type IN ('apikey', 'upstream')
+		  AND COALESCE(a.credentials->>'wallet_access_token', '') !~ '^[[:space:]]*$'
+	`, string(payload))
+	if err != nil {
+		return "", false, err
+	}
+	defer func() { _ = tokenRows.Close() }()
+	tokens := make(map[string]struct{}, len(candidates))
+	for tokenRows.Next() {
+		var token string
+		if err := tokenRows.Scan(&token); err != nil {
+			return "", false, err
+		}
+		token = strings.TrimSpace(token)
+		if token != "" {
+			tokens[token] = struct{}{}
+		}
+	}
+	if err := tokenRows.Err(); err != nil {
+		return "", false, err
+	}
+	if len(tokens) != 1 {
+		return "", false, nil
+	}
+	for token := range tokens {
+		return token, true, nil
+	}
+	return "", false, nil
+}
+
 func (r *accountRepository) Delete(ctx context.Context, id int64) error {
 	if scoped := r.accountTransactionScope(ctx); scoped != r {
 		return scoped.Delete(ctx, id)
