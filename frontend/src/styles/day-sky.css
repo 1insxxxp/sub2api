@@ -8,13 +8,9 @@
       var(--p-public-sky-footer) calc(var(--sky-depth) * 0.64), var(--p-public-sky-horizon) var(--sky-depth));
   }
 
-  .passion-ui[data-theme='light']:is(.public-home, .auth-shell) {
+  .passion-ui.auth-shell[data-theme='light'] {
     background-image: linear-gradient(180deg, var(--p-public-sky-header), var(--p-public-sky-zenith) 24svh,
       var(--p-color-surface) 92svh);
-  }
-
-  .passion-ui.public-home[data-theme='light'] > header:not(.scrolled, .expanded) {
-    background-color: transparent;
   }
 
   .passion-ui.status-guest[data-theme='light'] > .status-content.public-data {

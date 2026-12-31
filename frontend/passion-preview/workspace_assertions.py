@@ -8,11 +8,16 @@ _LIGHT = json.loads((Path(__file__).resolve().parents[1] / 'src/components/passi
 
 
 def assert_day_sky(root, mode):
-    """Light pages use a single quiet gradient, without decorative image layers."""
+    """Home uses a solid canvas; other light public pages use a single gradient."""
     image = root.evaluate('el => getComputedStyle(el).backgroundImage')
-    if mode == 'light':
+    if root.evaluate("el => el.matches('.public-home')"):
+        canvas = light_color('canvas') if mode == 'light' else 'rgb(0, 0, 0)'
+        for surface in (root, root.locator(':scope > header')):
+            actual = surface.evaluate('el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage]')
+            assert actual == [canvas, 'none'], actual
+    elif mode == 'light':
         assert image.startswith('linear-gradient(') and image.count('gradient(') == 1 and 'url(' not in image, image
-        if root.evaluate("el => el.matches('.public-home, .auth-shell')"):
+        if root.evaluate("el => el.matches('.auth-shell')"):
             assert 'rgb(235, 243, 255)' in image, image
         else:
             assert image.startswith('linear-gradient(178deg, rgb(243, 247, 254)'), image
