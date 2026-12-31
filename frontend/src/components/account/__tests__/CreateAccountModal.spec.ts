@@ -213,7 +213,7 @@ describe('advanced shared account fields', () => {
     wrapper.unmount()
   })
 
-  it('keeps pool-mode values in the API-key creation payload', async () => {
+  it.each([0, 4])('keeps a pool retry count of %i in the API-key creation payload', async (retryCount) => {
     createAccountMock.mockReset().mockResolvedValue({ id: 42 })
     const wrapper = mountModal()
     await selectPlatform(wrapper, 'OpenAI')
@@ -221,11 +221,11 @@ describe('advanced shared account fields', () => {
     await wrapper.get('[data-tour="account-form-name"]').setValue('Pool fixture')
     await wrapper.get('input[type="password"]').setValue('synthetic-secret')
     await wrapper.get('[data-testid="pool-mode-toggle"]').trigger('click')
-    await wrapper.get('[data-testid="pool-mode-retry-count"]').setValue('0')
+    await wrapper.get('[data-testid="pool-mode-retry-count"]').setValue(String(retryCount))
     await wrapper.get('[data-testid="pool-mode-retry-status-codes"]').setValue('401, 503')
     await wrapper.get('#create-account-form').trigger('submit.prevent')
     await flushPromises()
-    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toMatchObject({ pool_mode: true, pool_mode_retry_count: 0, pool_mode_retry_status_codes: [401, 503] })
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toMatchObject({ pool_mode: true, pool_mode_retry_count: retryCount, pool_mode_retry_status_codes: [401, 503] })
     wrapper.unmount()
   })
 })

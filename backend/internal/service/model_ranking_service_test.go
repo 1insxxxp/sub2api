@@ -38,6 +38,34 @@ func TestBuildWeightedModelRankingFiltersAndCombinesRequestsWithTokens(t *testin
 	require.Equal(t, int64(3), int64(got[0].GroupID))
 }
 
+func TestBuildWeightedModelRankingAggregatesClaudeAcrossGroups(t *testing.T) {
+	items := []ModelRankingUsage{
+		{Model: "claude-opus", GroupID: 3, Requests: 10, Tokens: 1000},
+		{Model: "claude-opus", GroupID: 8, Requests: 2, Tokens: 5000},
+		{Model: "claude-sonnet", GroupID: 3, Requests: 10, Tokens: 3000},
+		{Model: "gemini-3-pro", GroupID: 4, Requests: 1000, Tokens: 1000000},
+	}
+
+	got := BuildWeightedModelRankingWithModelWeights(items, ModelRankingFamilyClaude, nil)
+	require.Len(t, got, 2)
+	require.Equal(t, "claude-opus", got[0].Model)
+	require.Equal(t, int64(3), got[0].GroupID)
+	require.Equal(t, "claude-sonnet", got[1].Model)
+}
+
+func TestBuildWeightedModelRankingReturnsAtMostTwentyModels(t *testing.T) {
+	items := make([]ModelRankingUsage, 25)
+	for i := range items {
+		items[i] = ModelRankingUsage{Model: "gemini-" + strconv.Itoa(i), GroupID: 1, Requests: int64(i + 1)}
+	}
+
+	got := BuildWeightedModelRankingWithModelWeights(items, ModelRankingFamilyGemini, nil)
+	require.Len(t, got, 20)
+	require.Equal(t, "gemini-24", got[0].Model)
+	require.Equal(t, "gemini-5", got[19].Model)
+	require.Equal(t, 20, got[19].Rank)
+}
+
 func TestParseModelRankingRange(t *testing.T) {
 	for _, tc := range []struct {
 		value string

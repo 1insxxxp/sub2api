@@ -441,6 +441,20 @@ describe('EditAccountModal advanced shared settings', () => {
     wrapper.unmount()
   })
 
+  it('preserves existing pool retry settings when the account is saved without edits', async () => {
+    const account = buildAccount()
+    const pool = { pool_mode: true, pool_mode_retry_count: 6, pool_mode_retry_status_codes: [401, 429] }
+    account.credentials = { ...account.credentials, ...pool }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    expect(wrapper.get('[data-testid="pool-mode-retry-count"]').element).toHaveProperty('value', '6')
+    expect(wrapper.get('[data-testid="pool-mode-retry-status-codes"]').element).toHaveProperty('value', '401, 429')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject(pool)
+    wrapper.unmount()
+  })
+
   it('keeps pool settings in the edited API-key payload', async () => {
     updateAccountMock.mockReset()
     const account = buildAccount()
