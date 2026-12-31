@@ -64,10 +64,11 @@ def check_lighting(page, args, width, mode):
             }
             return changed > 100
           }
-          window.edgeContrast = () => {
+          window.edgeContrast = (inside = false) => {
             const pixels = window.readGlow()
-            // Two patches just outside the left stem and right bowl, over the real paper.
+            // Sample both sides of the outline. On paper, a shadow alone is not a highlight.
             const at = (x, y) => pixels[(y * 96 + x) * 4]
+            if (inside) return at(30, 51) - at(69, 43)
             return at(27, 51) - at(71, 43)
           }
           window.initialGlow = window.readGlow()
@@ -294,11 +295,17 @@ def check(browser, args, width, mode):
                 threshold = 45 if mode == 'dark' else 6
                 page.mouse.move(cx - 120, cy)
                 page.wait_for_function('limit => window.edgeContrast() > limit', arg=threshold, timeout=1100)
+                if mode == 'light':
+                    page.wait_for_function('window.edgeContrast(true) > 24', timeout=1100)
                 page.mouse.move(cx + 120, cy)
                 page.wait_for_function('limit => window.edgeContrast() < -limit', arg=threshold, timeout=1100)
+                if mode == 'light':
+                    page.wait_for_function('window.edgeContrast(true) < -24', timeout=1100)
                 page.wait_for_timeout(2300)
                 contrast = page.evaluate('window.edgeContrast()')
                 assert contrast < -threshold, (mode, contrast)
+                if mode == 'light':
+                    assert page.evaluate('window.edgeContrast(true)') < -24
             if width < 880:
                 trigger = page.locator('.nav-trigger')
                 trigger.tap()
