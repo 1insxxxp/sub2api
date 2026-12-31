@@ -12,7 +12,10 @@ def assert_day_sky(root, mode):
     image = root.evaluate('el => getComputedStyle(el).backgroundImage')
     if mode == 'light':
         assert image.startswith('linear-gradient(') and image.count('gradient(') == 1 and 'url(' not in image, image
-        assert 'rgb(235, 243, 255)' in image, image
+        if root.evaluate("el => el.matches('.public-home, .auth-shell')"):
+            assert 'rgb(235, 243, 255)' in image, image
+        else:
+            assert image.startswith('linear-gradient(178deg, rgb(243, 247, 254)'), image
     else:
         assert image == 'none', image
     return image

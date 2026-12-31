@@ -260,6 +260,7 @@
 
 .passion-ui[data-theme="light"] {
   --p-public-sky-zenith: #ebf3ff;
+  --p-public-sky-content: #f3f7fe;
   --p-public-sky-horizon: #f8fafd;
   --p-public-sky-header: #f2f7ff;
   --p-public-sky-rail: #f7faff;
