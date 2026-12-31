@@ -61,7 +61,7 @@
           class="h-4 w-4 border-gray-300 text-primary-600 focus:ring-primary-500"
           @change="selectPreset(tag)"
         />
-        <GroupTagBadge v-if="tag" :tag="tag" />
+        <GroupTagBadge v-if="tag" variant="soft" :tag="tag" />
         <span v-else class="text-sm text-gray-600 dark:text-gray-300">{{ t('common.groupTags.none') }}</span>
       </label>
     </div>
@@ -86,7 +86,7 @@
             class="h-4 w-4 border-gray-300 text-primary-600 focus:ring-primary-500"
             @change="selectReusableTag(option)"
           />
-          <GroupTagBadge :tag="option.tag" :color="option.color" />
+          <GroupTagBadge variant="soft" :tag="option.tag" :color="option.color" />
           <span data-test="group-tag-reusable-count" class="text-[11px] text-gray-500 dark:text-gray-400">
             {{ t('common.groupTags.usage', { count: option.count }) }}
           </span>
@@ -113,7 +113,7 @@
       </div>
       <div data-test="group-tag-preview" class="relative flex h-11 min-w-40 items-center rounded-md border border-dashed border-gray-200 pl-3 pr-32 dark:border-dark-600">
         <span class="text-xs text-gray-400">{{ t('common.groupTags.preview') }}</span>
-        <GroupTagBadge :tag="modelValue" :color="color" class="!absolute right-0 top-0" />
+        <GroupTagBadge variant="soft" :tag="modelValue" :color="color" class="!absolute right-0 top-0" />
       </div>
     </div>
   </fieldset>

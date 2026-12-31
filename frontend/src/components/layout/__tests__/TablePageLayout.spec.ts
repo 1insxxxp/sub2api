@@ -10,6 +10,13 @@ const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../Table
 const componentSource = readFileSync(componentPath, 'utf8')
 
 describe('TablePageLayout', () => {
+  it('constrains the intermediate PDataTable so the inner wrapper can scroll on desktop', () => {
+    const region = componentSource.match(/\.table-scroll-container > :deep\(\.p-data-table\)\s*\{([^}]+)\}/)?.[1]
+    expect(region).toContain('min-height: 0')
+    expect(region).toContain('display: flex')
+    expect(region).toContain('flex-direction: column')
+  })
+
   it('renders admin workspace shells around actions, filters, table, and pagination slots', () => {
     const wrapper = mount(TablePageLayout, {
       slots: {

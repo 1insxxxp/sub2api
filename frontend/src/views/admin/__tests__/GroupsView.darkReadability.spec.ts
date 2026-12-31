@@ -31,7 +31,9 @@ describe('admin GroupsView dark theme readability contract', () => {
     expect(providerBlock).toContain('dark:text-')
     expect(providerBlock).toMatch(/dark:text-(orange|primary|cyan|zinc|pink|indigo|teal|rose|amber|blue)-/)
 
-    for (const badgeClass of ['badge-primary', 'badge-gray', 'badge-success', 'badge-danger']) {
+    expect(groupsViewSource).toContain("value ? 'groups-exclusive' : 'badge-gray'")
+    expect(groupsViewSource).toMatch(/\.groups-exclusive\s*\{\s*background: var\(--p-color-brand-soft\);\s*color: var\(--p-color-brand\);/)
+    for (const badgeClass of ['badge-gray', 'badge-success', 'badge-danger']) {
       expect(groupsViewSource).toContain(badgeClass)
       expect(globalStyles).toMatch(new RegExp(`\\.${badgeClass}\\s*\\{[\\s\\S]*?dark:text-[^;]+`))
     }

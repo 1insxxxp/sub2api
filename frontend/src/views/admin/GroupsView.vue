@@ -177,7 +177,7 @@
               <span class="groups-name groups-cell-value font-medium">{{
                 value
               }}</span>
-              <GroupTagBadge :tag="row.tag" :color="row.tag_color" />
+              <GroupTagBadge variant="soft" :tag="row.tag" :color="row.tag_color" />
             </div>
           </template>
 
@@ -330,7 +330,7 @@
           </template>
 
           <template #cell-is_exclusive="{ value }">
-            <span :class="['badge', value ? 'badge-primary' : 'badge-gray']">
+            <span :class="['badge', value ? 'groups-exclusive' : 'badge-gray']">
               {{
                 value ? t("admin.groups.exclusive") : t("admin.groups.public")
               }}
@@ -7900,6 +7900,11 @@ onUnmounted(() => {
   margin-inline-start: 0.25rem;
   color: var(--workspace-ink);
   font-weight: 600;
+}
+
+.groups-exclusive {
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
 }
 
 .groups-platform {

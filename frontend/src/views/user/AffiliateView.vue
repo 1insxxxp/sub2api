@@ -541,5 +541,15 @@ summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset:
   .affiliate-rewards, .affiliate-reward-path { grid-template-columns: minmax(0, 1fr); }
   .affiliate-policy > div { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
 }
+@supports not (container-type: inline-size) {
+  @media (max-width: 855px) {
+    .affiliate-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-8); }
+    .affiliate-workspace, .affiliate-rewards, .affiliate-reward-path, .affiliate-policy > div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--p-space-12);
+    }
+    .affiliate-invite-tools, .affiliate-workspace > .tier-identity { padding: var(--p-space-16); }
+  }
+}
 @media (prefers-reduced-motion: reduce) { summary .p-icon { transition: none; } }
 </style>

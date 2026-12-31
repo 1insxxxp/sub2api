@@ -203,6 +203,14 @@ summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset:
 .tier-rule-heading span { margin-inline-start: auto; }
 .tier-state { align-items: baseline; }
 @media (prefers-reduced-motion: reduce) { summary .p-icon { transition: none; } }
+@supports not (container-type: inline-size) {
+  @media (max-width: 855px) {
+    .tier-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-16); }
+    .tier-goal { grid-column: 1 / -1; }
+    .tier-current img { width: 32px; height: 32px; }
+    .tier-rules { grid-template-columns: minmax(0, 1fr); }
+  }
+}
 @container (max-width: 855px) {
   .tier-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-16); }
   .tier-goal { grid-column: 1 / -1; }

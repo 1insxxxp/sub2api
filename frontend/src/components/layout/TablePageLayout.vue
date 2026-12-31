@@ -81,6 +81,17 @@ onUnmounted(() => {
   box-shadow: none;
 }
 
+@media (min-width: 1024px) {
+  /* Let the inner table wrapper own scrolling, even through PDataTable's region. */
+  .table-scroll-container > :deep(.p-data-table) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+}
+
 .table-scroll-container :deep(.table-wrapper) {
   flex: 1;
   overflow-x: auto;

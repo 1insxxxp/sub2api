@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CheckinView from '../CheckinView.vue'
+import { usePassionPreferences } from '@/composables/usePassionAppearance'
 import type { CheckinRecord, CheckinStatus } from '@/api/checkin'
 
 const { getCheckinStatus, submitCheckin, showError, showSuccess, refreshUser, state } = vi.hoisted(() => {
@@ -95,6 +96,30 @@ beforeEach(() => {
 })
 
 describe('CheckinView calendar', () => {
+  it('keeps the standard check-in accents with a legacy palette and follows theme changes', async () => {
+    const { palette } = usePassionPreferences()
+    const saved = palette.value
+    const root = document.documentElement
+    const wasDark = root.classList.contains('dark')
+    palette.value = 'graphite'
+    root.classList.add('dark')
+    const wrapper = mountCheckinView()
+    try {
+      await flushPromises()
+      const page = wrapper.get('.checkin-page')
+      expect(page.attributes('data-theme')).toBe('dark')
+      expect(page.attributes('data-palette')).toBe('blue')
+      root.classList.remove('dark')
+      await flushPromises()
+      expect(page.attributes('data-theme')).toBe('light')
+      expect(palette.value).toBe('graphite')
+    } finally {
+      wrapper.unmount()
+      root.classList.toggle('dark', wasDark)
+      palette.value = saved
+    }
+  })
+
   it('renders the current month without a selected-day detail panel', async () => {
     const wrapper = mountCheckinView()
     await flushPromises()

@@ -12,8 +12,9 @@
           {{ t('admin.groups.modelStatusVisibility.hint') }}
         </p>
       </div>
-      <div class="model-status-visibility-toggle-hit flex min-h-11 min-w-11 shrink-0 items-center justify-end">
+      <div class="shrink-0">
         <Toggle
+          class="min-h-11 min-w-11"
           data-testid="model-status-visibility-toggle"
           :aria-label="t('admin.groups.modelStatusVisibility.enable')"
           :model-value="modelValue.enabled"
@@ -252,12 +253,6 @@ const addCustomModel = () => {
 .model-status-visibility-field :deep(button),
 .model-status-visibility-field :deep(input[type='checkbox']) {
   -webkit-tap-highlight-color: transparent;
-}
-
-.model-status-visibility-toggle-hit :deep(button)::before {
-  position: absolute;
-  inset: -12px -2px;
-  content: '';
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div v-bind="appearance" data-workspace-page="checkin" class="passion-ui user-workspace checkin-page">
+    <div :data-theme="appearance['data-theme']" data-palette="blue" data-workspace-page="checkin" class="passion-ui user-workspace checkin-page">
       <PPageHeader :title="t('checkin.pageTitle')" />
       <div v-if="loading" class="checkin-loading" role="status">
         <span class="p-visually-hidden">{{ t('checkin.loadingStatus') }}</span>
@@ -570,6 +570,29 @@ onMounted(() => void loadStatus())
   .checkin-calendar-header h2 { font-size: .875rem; }
   .checkin-day-reward { font-size: .625rem; }
   .checkin-rule-tiers :is(th, td) { padding-inline: var(--p-space-8); font-size: .75rem; }
+}
+/* Embedded browsers without container queries must not reserve a desktop sidebar. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 52rem) {
+    .checkin-page { --inset: var(--p-space-12); }
+    .checkin-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-20); margin-top: var(--p-space-16); }
+    .checkin-calendar-panel { padding-right: 0; }
+    .checkin-detail-panel { padding: 0; border-left: 0; }
+    .checkin-today { grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-8); }
+    .checkin-overview-meta { grid-area: 2 / 1 / auto / -1; }
+    .checkin-overview-meta:empty { display: none; }
+    .checkin-state, .checkin-amount { font-size: 1rem; }
+    .checkin-submit-button { min-width: 0; padding-inline: var(--p-space-12); }
+    .checkin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-12); }
+    .checkin-stats :deep(.p-stat:nth-child(odd)) { padding-left: 0; border-left: 0; }
+    .checkin-stats :deep(.p-stat dd:first-of-type) { font-size: 1.125rem; }
+    .checkin-calendar-grid { padding-inline: 0; gap: var(--p-space-2) 0; }
+    .checkin-calendar-day { min-height: var(--p-size-touch-target); padding-inline: 0; }
+    .checkin-day-check { top: 2px; right: 2px; }
+    .checkin-day-check :deep(svg) { width: 10px; height: 10px; }
+    .checkin-day-reward { font-size: .625rem; }
+    .checkin-rule-tiers :is(th, td) { padding: var(--p-space-8); font-size: .75rem; }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .checkin-calendar-day { transition: none; }

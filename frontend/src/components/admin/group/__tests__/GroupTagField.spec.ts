@@ -10,6 +10,18 @@ vi.mock('vue-i18n', () => ({
 }))
 
 describe('GroupTagField', () => {
+  it('uses theme-aware colors for presets, reusable tags and the preview', () => {
+    const wrapper = mount(GroupTagField, {
+      props: { name: 'edit', modelValue: 'chat', reusableTags: [{ tag: 'Custom', color: '#111111', count: 1 }] },
+    })
+    const badges = wrapper.findAll('[data-test="group-tag"]')
+    expect(badges).toHaveLength(5)
+    for (const badge of badges) {
+      expect(badge.classes()).toContain('group-tag-soft')
+      expect(badge.attributes('style')).toContain('--tag-text-dark')
+    }
+  })
+
   it('edits custom text and color and previews both', async () => {
     const wrapper = mount(GroupTagField, {
       props: {

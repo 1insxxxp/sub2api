@@ -29,6 +29,7 @@ defineProps<{
   padding: var(--inset);
   border: 1px solid var(--p-color-border-subtle);
   border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
   background: linear-gradient(125deg, var(--p-color-surface), color-mix(in srgb, var(--accent) 2%, var(--p-color-surface)));
   box-shadow: var(--workspace-panel-shadow, 0 1px 2px color-mix(in srgb, var(--p-color-text) 4%, transparent));
   font-variant-numeric: tabular-nums;
@@ -56,6 +57,13 @@ defineProps<{
 .p-metric-card :deep(.p-stat dd:first-of-type) { margin-block-start: var(--p-space-4); font: var(--p-type-page); }
 .p-metric-card :deep(.p-stat small) { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 .p-metric-card :deep(.p-help) { font: var(--p-type-caption); margin-top: var(--p-space-4); }
+@supports not (container-type: inline-size) {
+  @media (max-width: 855px) {
+    .p-metric-card { --inset: var(--p-space-8); --mark: 20px; }
+    .p-metric-card :deep(.p-stat dt) { font: var(--p-type-caption); }
+    .p-metric-card :deep(.p-stat dd:first-of-type) { font-size: 1rem; }
+  }
+}
 @container (max-width: 855px) {
   .p-metric-card { --inset: var(--p-space-12); --mark: 24px; }
   .p-metric-card :deep(.p-stat dt) { font: var(--p-type-caption); }
