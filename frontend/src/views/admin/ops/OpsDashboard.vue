@@ -1025,7 +1025,19 @@ watch(showSettingsDialog, async (show) => {
 </script>
 
 <style scoped>
-.ops-dashboard { display: grid; gap: 16px; min-width: 0; padding-bottom: 32px; container-type: inline-size; }
+.ops-dashboard {
+  /* Operational health is independent of the workspace accent, including in fullscreen. */
+  --p-color-success: var(--p-color-ops-healthy);
+  --p-color-success-soft: var(--p-color-ops-healthy-soft);
+  --p-color-danger: var(--p-color-ops-critical);
+  --p-color-danger-soft: var(--p-color-ops-critical-soft);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  padding-bottom: 32px;
+  container-type: inline-size;
+}
 .ops-fullscreen { min-height: 100dvh; padding: 24px; background: var(--p-color-canvas); color: var(--p-color-text); }
 .ops-traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ops-traffic-grid > * { min-width: 0; }

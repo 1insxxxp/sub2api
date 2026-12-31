@@ -793,6 +793,9 @@ def check(browser, port, width, mode, shots, section='all'):
     resolved_alerts = set()
     alert_rules = [dict(ALERT_RULE)]
     settings = {path: deepcopy(FIXTURES[path]) for path in SETTINGS_PATHS}
+    overview_sample = dict(OVERVIEW, upstream_error_rate=0.032, upstream_error_count_excl_429_529=32,
+                           ttft=dict(OVERVIEW['ttft'], max_ms=None), system_metrics=dict(METRICS,
+                           memory_usage_percent=87, memory_used_mb=7127, redis_ok=False))
 
     def respond(route):
         request = route.request
@@ -901,6 +904,12 @@ def check(browser, port, width, mode, shots, section='all'):
             return route.fulfill(json=dict(code=0, data=dict(items=[item], total=60, page=current,
                 page_size=int(query.get('page_size', ['20'])[0]), time_range=query.get('time_range', ['30d'])[0],
                 start_time=STAMP, end_time=STAMP)))
+        if section == 'overview' and path in ['/admin/ops/dashboard/snapshot-v2', '/admin/ops/dashboard/overview']:
+            data = overview_sample if path.endswith('/overview') else dict(FIXTURES[path], overview=overview_sample)
+            return route.fulfill(json=dict(code=0, data=data))
+        if section == 'overview' and path == '/admin/ops/realtime-traffic' and overview_sample['request_count_total'] == 0:
+            summary = dict(FIXTURES[path]['summary'], qps=overview_sample['qps'], tps=overview_sample['tps'])
+            return route.fulfill(json=dict(code=0, data=dict(enabled=True, summary=summary)))
         if path in FIXTURES:
             return route.fulfill(json=dict(code=0, data=FIXTURES[path]))
         if path in MOCKS:
@@ -943,6 +952,46 @@ def check(browser, port, width, mode, shots, section='all'):
     assert all(size == [expected_button_size, expected_button_size] for size in button_sizes), button_sizes
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
+    if section == 'overview':
+        close_shared_announcement_drawer(page)
+        header = panel.locator('.ops-overview')
+        expect(header.locator('.ops-upstream-errors .ops-value')).to_have_attribute('data-tone', 'danger')
+        expect(header.locator('.ops-ttft dd').last).to_have_attribute('data-tone', 'neutral')
+        expect(header.locator('.ops-resources strong').nth(1)).to_have_attribute('data-tone', 'warning')
+        assert header.evaluate('''el => {
+            const rgb = selector => getComputedStyle(el.querySelector(selector)).color.match(/[0-9]+/g).map(Number);
+            const green = ([r, g, b]) => g > r && g > b;
+            const red = ([r, g, b]) => r > g && r > b;
+            return green(rgb('.ops-health-score')) && green(rgb('.ops-refresh-state .p-status')) &&
+                green(rgb('.ops-resources strong')) && red(rgb('.ops-upstream-errors .ops-value')) &&
+                red(rgb('.ops-resources strong[data-tone=danger]'));
+        }'''), (width, mode)
+        assert header.locator('.ops-metric, .ops-panel').evaluate_all('''cards => cards.length === 15 &&
+            cards.every(el => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).borderTopWidth === '1px')'''), (width, mode)
+        if shots:
+            header.screenshot(path=shots / f'overview-{width}-{mode}.png', animations='disabled')
+        summary = header.locator('.ops-health summary')
+        summary.press('Enter')
+        expect(header.locator('.ops-diagnosis')).to_be_visible()
+        summary.press('Enter')
+        active = overview_sample.copy()
+        zero = dict(current=0, peak=0, avg=0)
+        overview_sample.update(health_score=100, request_count_total=0, request_count_sla=0, success_count=0,
+            sla=0, error_rate=0, upstream_error_rate=0, error_count_total=0, business_limited_count=0,
+            upstream_error_count_excl_429_529=0, error_count_sla=0, upstream_429_count=0, token_consumed=0,
+            ttft={}, duration={}, output_tps=dict(sample_count=0), qps=zero, tps=zero, system_metrics=METRICS)
+        refresh = header.get_by_role('button', name='刷新', exact=True)
+        refresh.click()
+        expect(header.locator('.ops-health-label')).to_contain_text('待机')
+        expect(header.locator('.ops-live-metrics dd')).to_have_text(['0.0', '0.0'])
+        for selector in ['.ops-health-gauge', '.ops-sla .ops-value', '.ops-ttft .ops-value']:
+            expect(header.locator(selector)).to_have_attribute('data-tone', 'neutral')
+        expect(header.locator('.ops-request-errors .ops-value')).to_have_text('0.00%')
+        if shots:
+            header.screenshot(path=shots / f'idle-{width}-{mode}.png', animations='disabled')
+        overview_sample.update(active)
+        refresh.click()
+        expect(header.locator('.ops-health-score')).to_contain_text('96')
     if section == 'header':
         assert not errors, errors
         context.close()
@@ -1041,6 +1090,7 @@ def check(browser, port, width, mode, shots, section='all'):
     assert any(query.get('start_time') for path, query in requests if path.endswith('/snapshot-v2'))
     header.get_by_role('button', name='进入全屏', exact=True).click()
     expect(page.locator('.ops-fullscreen')).to_be_visible()
+    assert header.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
     expect(panel.locator('.ops-chart canvas')).to_have_count(5)
     panel.get_by_role('button', name='退出全屏', exact=True).click()
     expect(page.locator('.ops-fullscreen')).to_have_count(0)
@@ -1057,6 +1107,10 @@ def check(browser, port, width, mode, shots, section='all'):
         page.screenshot(path=shots / f'ops-{width}-{mode}.png', full_page=True, animations='disabled')
     assert not errors, errors
     assert not writes, writes
+    if section == 'overview':
+        context.close()
+        print('ops overview', width, mode, 'passed', flush=True)
+        return
     check_requests(page, panel, width, mode, shots, requests, failures)
     check_error_lists(page, panel, width, mode, shots, requests, failures)
     check_error_detail(page, panel, width, mode, shots, requests, failures)
@@ -1080,7 +1134,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'logs', 'settings', 'numeric', 'tooltips', 'header'], default='all')
+    parser.add_argument('--section', choices=['all', 'overview', 'requests', 'errors', 'summaries', 'detail', 'ip', 'logs', 'settings', 'numeric', 'tooltips', 'header'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)

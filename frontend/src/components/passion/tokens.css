@@ -123,6 +123,10 @@
   --p-color-input-focus-ring: transparent;
   --p-color-success: #2459c4;
   --p-color-success-soft: #edf4ff;
+  --p-color-ops-healthy: #057449;
+  --p-color-ops-healthy-soft: #e8f7ef;
+  --p-color-ops-critical: #bf2636;
+  --p-color-ops-critical-soft: #fff0f1;
   --p-color-recharge-bonus: #16a34a;
   --p-color-status-success-signal: #3ab981;
   --p-color-warning: #874d08;
@@ -175,6 +179,10 @@
   --p-color-input-focus-ring: transparent;
   --p-color-success: #b6f542;
   --p-color-success-soft: #253113;
+  --p-color-ops-healthy: #4ade99;
+  --p-color-ops-healthy-soft: #102e21;
+  --p-color-ops-critical: #ff7e83;
+  --p-color-ops-critical-soft: #401d22;
   --p-color-recharge-bonus: #4ade80;
   --p-color-status-success-signal: #b6f542;
   --p-color-warning: #f7c774;

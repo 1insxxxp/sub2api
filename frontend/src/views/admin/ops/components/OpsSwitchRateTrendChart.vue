@@ -49,8 +49,8 @@ const chartData = computed(() => {
           if (requests <= 0) return 0
           return switches / requests
         }),
-        borderColor: colors.value.primary,
-        backgroundColor: colors.value.primaryAlpha,
+        borderColor: colors.value.traffic,
+        backgroundColor: colors.value.trafficFill,
         fill: true,
         tension: 0.15,
         pointRadius: 0,

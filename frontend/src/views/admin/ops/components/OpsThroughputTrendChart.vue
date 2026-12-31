@@ -46,8 +46,8 @@ const chartData = computed(() => {
       {
         label: 'QPS',
         data: props.points.map((p) => p.qps ?? 0),
-        borderColor: colors.value.blue,
-        backgroundColor: colors.value.blueAlpha,
+        borderColor: colors.value.traffic,
+        backgroundColor: colors.value.trafficFill,
         fill: true,
         tension: 0.15,
         pointRadius: 0,
@@ -56,8 +56,8 @@ const chartData = computed(() => {
       {
         label: t('admin.ops.tpsK'),
         data: props.points.map((p) => (p.tps ?? 0) / 1000),
-        borderColor: colors.value.green,
-        backgroundColor: colors.value.greenAlpha,
+        borderColor: colors.value.secondary,
+        backgroundColor: colors.value.secondaryFill,
         fill: true,
         tension: 0.15,
         pointRadius: 0,
@@ -132,7 +132,7 @@ const options = computed(() => {
         display: true,
         position: 'right' as const,
         grid: { display: false },
-        ticks: { color: c.green, font: { size: 10 } }
+        ticks: { color: c.secondary, font: { size: 10 } }
       }
     }
   }

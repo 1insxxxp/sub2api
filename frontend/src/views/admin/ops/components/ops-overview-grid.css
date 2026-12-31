@@ -1,0 +1,37 @@
+.ops-summary-grid, .ops-metric-grid, .ops-latency-grid, .ops-resources {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.ops-summary-grid {
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 3fr);
+  grid-template-areas: 'health requests' 'traffic latency';
+}
+.ops-health { grid-area: health; }
+.ops-traffic { grid-area: traffic; }
+.ops-metric-grid { grid-area: requests; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ops-latency-grid { grid-area: latency; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ops-resources { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+@container (max-width: 1120px) {
+  .ops-summary-grid {
+    grid-template-columns: minmax(250px, 2fr) minmax(0, 3fr);
+    grid-template-areas: 'health traffic' 'requests requests' 'latency latency';
+  }
+  .ops-resources { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 790px) {
+  .ops-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 630px) {
+  .ops-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'health' 'traffic' 'requests' 'latency';
+  }
+  .ops-summary-grid, .ops-metric-grid, .ops-latency-grid, .ops-resources { gap: 8px; }
+  .ops-latency-grid, .ops-resources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-latency-grid > :last-child { grid-column: 1 / -1; }
+}
+@container (max-width: 270px) {
+  .ops-metric-grid, .ops-latency-grid, .ops-resources { grid-template-columns: minmax(0, 1fr); }
+}

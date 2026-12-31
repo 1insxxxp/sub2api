@@ -38,7 +38,7 @@ const chartData = computed(() => {
       {
         label: t('admin.ops.requests'),
         data: props.latencyData.buckets.map((b) => b.count),
-        backgroundColor: c.blue,
+        backgroundColor: c.traffic,
         borderRadius: 4,
         barPercentage: 0.6
       }

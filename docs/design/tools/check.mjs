@@ -109,7 +109,7 @@ for (const [name, theme] of variants) {
   pair('onPrimary', 'primary', 4.5)
   pair('onPrimary', 'primaryHover', 4.5)
   for (const background of ['surface', 'canvas', 'brandSoft', 'surfaceRaised', 'hover']) pair('brand', background, 4.5)
-  for (const foreground of ['success', 'warning', 'danger', 'info']) {
+  for (const foreground of ['success', 'warning', 'danger', 'info', 'opsHealthy', 'opsCritical']) {
     pair(foreground, `${foreground}Soft`, 4.5)
     pair(foreground, 'surface', 4.5)
   }

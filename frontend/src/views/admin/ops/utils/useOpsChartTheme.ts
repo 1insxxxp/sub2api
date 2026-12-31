@@ -6,12 +6,11 @@ export function useOpsChartTheme() {
   const palette = usePassionColors()
   const motion = usePreferredReducedMotion()
   const colors = computed(() => ({
-    primary: palette.value.chart1, primaryAlpha: palette.value.brandSoft,
-    blue: palette.value.chart1, blueAlpha: palette.value.brandSoft,
-    green: palette.value.chart5, greenAlpha: palette.value.successSoft,
-    red: palette.value.danger, redAlpha: palette.value.dangerSoft,
-    purple: palette.value.chart3, purpleAlpha: palette.value.warningSoft,
-    orange: palette.value.warning, gray: palette.value.chart6,
+    traffic: palette.value.opsHealthy, trafficFill: palette.value.opsHealthy + '18',
+    secondary: palette.value.text, secondaryFill: palette.value.text + '0d',
+    error: palette.value.opsCritical, errorFill: palette.value.opsCritical + '18',
+    warning: palette.value.chart3, warningFill: palette.value.chart3 + '18',
+    clientError: palette.value.chart4, gray: palette.value.chart6,
     grid: palette.value.borderSubtle, text: palette.value.textSecondary
   }))
   const tooltip = computed(() => ({

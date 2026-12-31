@@ -62,9 +62,9 @@ const categories = computed<ErrorCategory[]>(() => {
   }
 
   const out: ErrorCategory[] = []
-  if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.value.orange })
-  if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.value.blue })
-  if (system > 0) out.push({ label: t('admin.ops.system'), count: system, color: colors.value.red })
+  if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.value.warning })
+  if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.value.clientError })
+  if (system > 0) out.push({ label: t('admin.ops.system'), count: system, color: colors.value.error })
   if (other > 0) out.push({ label: t('admin.ops.other'), count: other, color: colors.value.gray })
   return out
 })

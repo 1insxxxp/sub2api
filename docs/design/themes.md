@@ -27,6 +27,8 @@
 
 `tokens.themes` 是默认的完整变量，`tokens.palettes` 是其余色盘的有限覆盖。仅允许覆盖 brand、brandHover、onBrand、brandRgb、brandSoft、focus、chart1。primary、onPrimary、primaryHover、warning、danger、info、正文和工作面保持独立；默认 success 与 brand 同步，用于把正向状态统一到浅色蓝、深色荧光绿。珊瑚色盘的危险操作仍带明确文案及图标。厂商原标识、用户内容和已授权角色不重着色。
 
+运维监控在 `.ops-dashboard` 内（含全屏）将成功和危险色分别映射到 `opsHealthy`、`opsCritical` 及其 `Soft` 底色。读数、进度和并发状态随实际阈值变化，预警用 `warning`，无数据和待机用中性，主读数异常同时提供图标或文字。趋势图的流量和错误复用运维色，第二条吞吐曲线用中性高对比色。四套品牌色盘都不改变这些映射。
+
 模型状态页的信号格、图例和气泡圆点统一使用 `statusSuccessSignal`、`statusWarningSignal`、`statusDangerSignal` 和 `statusUnratedSignal`。浅色主题固定为绿 `#3ab981`、黄 `#f9bf23`、红 `#ef4444`、灰 `#cbd5e1`，不跟随品牌色盘。深色主题保留原有信号色，未评估信号按正文色 14% 与所在表面混合。状态文字和其他页面的通用成功色不使用这组信号色。
 
 生成 CSS 只作用于 `.passion-ui`。根容器的 `data-theme` 控制浅深，`data-palette` 控制预设。通常使用页面内根容器，浮层放在相应容器下继承变量，跨容器传送须携带两项属性。多个独立容器可使用不同外观。省略或无效 palette 使用蓝色，省略或无效 theme 使用浅色。

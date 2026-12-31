@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PBadge, PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PPageHeader, PProgress, PSegmentedControl, PSelect, PStat, PStatusBadge, PTooltip } from '@/components/passion'
+import { PBadge, PButton, PDialog, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PPageHeader, PProgress, PSegmentedControl, PSelect, PStat, PStatusBadge, PTooltip } from '@/components/passion'
 import type { Tone } from '@/components/passion'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { adminAPI } from '@/api'
 import { opsAPI, type OpsDashboardOverview, type OpsMetricThresholds, type OpsRealtimeTrafficSummary } from '@/api/admin/ops'
 import type { OpsRequestDetailsPreset } from './OpsRequestDetailsModal.vue'
+import OpsReading from './OpsReading.vue'
 import { useAdminSettingsStore } from '@/stores'
 import { formatDateTimeLocalInput, formatNumber } from '@/utils/format'
 import { formatMemorySizeMB } from '../utils/opsFormatters'
@@ -222,59 +223,26 @@ function openErrorDetails(kind: 'request' | 'upstream') {
 }
 
 // --- Threshold checking helpers ---
-type ThresholdLevel = 'normal' | 'warning' | 'critical'
-
-function getSLAThresholdLevel(slaPercent: number | null): ThresholdLevel {
-  if (slaPercent == null) return 'normal'
+function slaTone(value: number | null): Tone {
+  if (value == null || !Number.isFinite(value)) return 'neutral'
   const threshold = props.thresholds?.sla_percent_min
-  if (threshold == null) return 'normal'
+  if (threshold == null) return 'success'
 
   // SLA is "higher is better":
   // - below threshold => critical
   // - within +0.1% buffer => warning
   const warningBuffer = 0.1
 
-  if (slaPercent < threshold) return 'critical'
-  if (slaPercent < threshold + warningBuffer) return 'warning'
-  return 'normal'
+  if (value < threshold) return 'danger'
+  if (value < threshold + warningBuffer) return 'warning'
+  return 'success'
 }
 
-function getTTFTThresholdLevel(ttftMs: number | null): ThresholdLevel {
-  if (ttftMs == null) return 'normal'
-  const threshold = props.thresholds?.ttft_p99_ms_max
-  if (threshold == null) return 'normal'
-  if (ttftMs >= threshold) return 'critical'
-  if (ttftMs >= threshold * 0.8) return 'warning'
-  return 'normal'
-}
-
-function getRequestErrorRateThresholdLevel(errorRatePercent: number | null): ThresholdLevel {
-  if (errorRatePercent == null) return 'normal'
-  const threshold = props.thresholds?.request_error_rate_percent_max
-  if (threshold == null) return 'normal'
-  if (errorRatePercent >= threshold) return 'critical'
-  if (errorRatePercent >= threshold * 0.8) return 'warning'
-  return 'normal'
-}
-
-function getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent: number | null): ThresholdLevel {
-  if (upstreamErrorRatePercent == null) return 'normal'
-  const threshold = props.thresholds?.upstream_error_rate_percent_max
-  if (threshold == null) return 'normal'
-  if (upstreamErrorRatePercent >= threshold) return 'critical'
-  if (upstreamErrorRatePercent >= threshold * 0.8) return 'warning'
-  return 'normal'
-}
-
-function getThresholdColorClass(level: ThresholdLevel): string {
-  switch (level) {
-    case 'critical':
-      return 'ops-danger'
-    case 'warning':
-      return 'ops-warning'
-    default:
-      return 'ops-success'
-  }
+function limitTone(value: number | null, limit?: number | null, warning?: number): Tone {
+  if (value == null || !Number.isFinite(value)) return 'neutral'
+  if (limit == null) return 'success'
+  if (value >= limit) return 'danger'
+  return value >= (warning ?? limit * 0.8) ? 'warning' : 'success'
 }
 
 // --- Realtime / Overview labels ---
@@ -445,14 +413,15 @@ const healthScoreValue = computed<number | null>(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
-const healthScoreClass = computed(() => {
-  if (isSystemIdle.value) return 'ops-muted'
+const healthTone = computed<Tone>(() => {
   const score = healthScoreValue.value
-  if (score == null) return 'ops-muted'
-  if (score >= 90) return 'ops-success'
-  if (score >= 60) return 'ops-warning'
-  return 'ops-danger'
+  if (isSystemIdle.value || score == null) return 'neutral'
+  if (score >= 90) return 'success'
+  if (score >= 60) return 'warning'
+  return 'danger'
 })
+
+const gaugeValue = computed(() => healthScoreValue.value == null ? undefined : Math.min(100, Math.max(0, healthScoreValue.value)))
 
 interface DiagnosisItem {
   type: 'critical' | 'warning' | 'info'
@@ -638,25 +607,9 @@ const cpuPercentValue = computed<number | null>(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
-const cpuPercentClass = computed(() => {
-  const v = cpuPercentValue.value
-  if (v == null) return ''
-  if (v >= 95) return 'ops-danger'
-  if (v >= 80) return 'ops-warning'
-  return 'ops-success'
-})
-
 const memPercentValue = computed<number | null>(() => {
   const v = systemMetrics.value?.memory_usage_percent
   return typeof v === 'number' && Number.isFinite(v) ? v : null
-})
-
-const memPercentClass = computed(() => {
-  const v = memPercentValue.value
-  if (v == null) return ''
-  if (v >= 95) return 'ops-danger'
-  if (v >= 85) return 'ops-warning'
-  return 'ops-success'
 })
 
 const dbConnActiveValue = computed<number | null>(() => {
@@ -696,16 +649,11 @@ const dbMiddleLabel = computed(() => {
   return t('admin.ops.noData')
 })
 
-const dbMiddleClass = computed(() => {
-  if (systemMetrics.value?.db_ok === false) return 'ops-danger'
-  if (dbUsagePercent.value != null) {
-    if (dbUsagePercent.value >= 90) return 'ops-danger'
-    if (dbUsagePercent.value >= 70) return 'ops-warning'
-    return 'ops-success'
-  }
-  if (systemMetrics.value?.db_ok === true) return 'ops-success'
-  return ''
-})
+function poolTone(ok: boolean | null | undefined, usage: number | null): Tone {
+  if (ok === false) return 'danger'
+  if (usage == null && ok) return 'success'
+  return limitTone(usage, 90, 70)
+}
 
 const redisConnTotalValue = computed<number | null>(() => {
   const v = systemMetrics.value?.redis_conn_total
@@ -739,17 +687,6 @@ const redisMiddleLabel = computed(() => {
   return t('admin.ops.noData')
 })
 
-const redisMiddleClass = computed(() => {
-  if (systemMetrics.value?.redis_ok === false) return 'ops-danger'
-  if (redisUsagePercent.value != null) {
-    if (redisUsagePercent.value >= 90) return 'ops-danger'
-    if (redisUsagePercent.value >= 70) return 'ops-warning'
-    return 'ops-success'
-  }
-  if (systemMetrics.value?.redis_ok === true) return 'ops-success'
-  return ''
-})
-
 const goroutineCountValue = computed<number | null>(() => {
   const v = systemMetrics.value?.goroutine_count
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -758,51 +695,14 @@ const goroutineCountValue = computed<number | null>(() => {
 const goroutinesWarnThreshold = 8_000
 const goroutinesCriticalThreshold = 15_000
 
-const goroutineStatus = computed<'ok' | 'warning' | 'critical' | 'unknown'>(() => {
-  const n = goroutineCountValue.value
-  if (n == null) return 'unknown'
-  if (n >= goroutinesCriticalThreshold) return 'critical'
-  if (n >= goroutinesWarnThreshold) return 'warning'
-  return 'ok'
-})
-
-const goroutineStatusLabel = computed(() => {
-  switch (goroutineStatus.value) {
-    case 'ok':
-      return t('admin.ops.ok')
-    case 'warning':
-      return t('common.warning')
-    case 'critical':
-      return t('common.critical')
-    default:
-      return t('admin.ops.noData')
-  }
-})
-
-const goroutineStatusClass = computed(() => {
-  switch (goroutineStatus.value) {
-    case 'ok':
-      return 'ops-success'
-    case 'warning':
-      return 'ops-warning'
-    case 'critical':
-      return 'ops-danger'
-    default:
-      return ''
-  }
-})
+function statusLabel(tone: Tone) {
+  if (tone === 'success') return t('admin.ops.ok')
+  if (tone === 'warning') return t('common.warning')
+  if (tone === 'danger') return t('common.critical')
+  return t('admin.ops.noData')
+}
 
 const jobHeartbeats = computed(() => overview.value?.job_heartbeats ?? [])
-
-const jobsStatus = computed<'ok' | 'warn' | 'unknown'>(() => {
-  const list = jobHeartbeats.value
-  if (!list.length) return 'unknown'
-  for (const hb of list) {
-    if (!hb) continue
-    if (hb.last_error_at && (!hb.last_success_at || hb.last_error_at > hb.last_success_at)) return 'warn'
-  }
-  return 'ok'
-})
 
 const jobsWarnCount = computed(() => {
   let warn = 0
@@ -813,26 +713,52 @@ const jobsWarnCount = computed(() => {
   return warn
 })
 
-const jobsStatusLabel = computed(() => {
-  switch (jobsStatus.value) {
-    case 'ok':
-      return t('admin.ops.ok')
-    case 'warn':
-      return t('common.warning')
-    default:
-      return t('admin.ops.noData')
-  }
-})
-
-const jobsStatusClass = computed(() => {
-  switch (jobsStatus.value) {
-    case 'ok':
-      return 'ops-success'
-    case 'warn':
-      return 'ops-warning'
-    default:
-      return ''
-  }
+const resources = computed(() => {
+  const sm = systemMetrics.value
+  const cpu = cpuPercentValue.value
+  const memory = memPercentValue.value
+  const routines = limitTone(goroutineCountValue.value, goroutinesCriticalThreshold, goroutinesWarnThreshold)
+  const jobs = !jobHeartbeats.value.length ? 'neutral' : jobsWarnCount.value ? 'warning' : 'success'
+  return [
+    {
+      icon: 'cpu', label: 'CPU', tone: limitTone(cpu, 95, 80), usage: cpu,
+      value: cpu == null ? '-' : `${cpu.toFixed(1)}%`,
+      details: [`${t('common.warning')} 80% · ${t('common.critical')} 95%`]
+    },
+    {
+      icon: 'layers', label: t('admin.ops.memory'), tone: limitTone(memory, 95, 85), usage: memory,
+      value: memory == null ? '-' : `${memory.toFixed(1)}%`,
+      details: [sm?.memory_used_mb == null || sm.memory_total_mb == null ? '-' : `${formatMemorySizeMB(sm.memory_used_mb)} / ${formatMemorySizeMB(sm.memory_total_mb)}`]
+    },
+    {
+      icon: 'database', label: t('admin.ops.db'), tone: poolTone(sm?.db_ok, dbUsagePercent.value),
+      usage: sm?.db_ok === false ? null : dbUsagePercent.value, value: dbMiddleLabel.value,
+      details: [
+        `${t('admin.ops.conns')} ${dbConnOpenValue.value ?? '-'} / ${dbMaxOpenConnsValue.value ?? '-'}`,
+        `${t('admin.ops.active')} ${dbConnActiveValue.value ?? '-'} · ${t('admin.ops.idle')} ${dbConnIdleValue.value ?? '-'} · ${t('admin.ops.waiting')} ${dbConnWaitingValue.value ?? '-'}`
+      ]
+    },
+    {
+      icon: 'server', label: 'Redis', tone: poolTone(sm?.redis_ok, redisUsagePercent.value),
+      usage: sm?.redis_ok === false ? null : redisUsagePercent.value, value: redisMiddleLabel.value,
+      details: [
+        `${t('admin.ops.conns')} ${redisConnTotalValue.value ?? '-'} / ${redisPoolSizeValue.value ?? '-'}`,
+        `${t('admin.ops.active')} ${redisConnActiveValue.value ?? '-'} · ${t('admin.ops.idle')} ${redisConnIdleValue.value ?? '-'}`
+      ]
+    },
+    {
+      icon: 'bolt', label: t('admin.ops.goroutines'), tone: routines, usage: null, value: statusLabel(routines),
+      details: [
+        `${t('admin.ops.current')} ${goroutineCountValue.value ?? '-'} · ${t('admin.ops.queue')} ${sm?.concurrency_queue_depth ?? '-'}`,
+        `${t('common.warning')} ${goroutinesWarnThreshold} · ${t('common.critical')} ${goroutinesCriticalThreshold}`
+      ]
+    },
+    {
+      icon: 'listChecks', label: t('admin.ops.jobs'), tone: jobs, usage: null, value: statusLabel(jobs),
+      details: [`${t('common.total')} ${jobHeartbeats.value.length} · ${t('common.warning')} ${jobsWarnCount.value}`],
+      action: openJobsDetails
+    }
+  ] as const
 })
 
 const showJobsDetails = ref(false)
@@ -847,11 +773,13 @@ function handleToolbarRefresh() {
 }
 
 const realtimeOptions = computed(() => availableRealtimeWindows.value.map(value => ({ value, label: value })))
-const healthTone = computed<Tone>(() => isSystemIdle.value || healthScoreValue.value == null ? 'neutral' : healthScoreValue.value >= 90 ? 'success' : healthScoreValue.value >= 60 ? 'warning' : 'danger')
 const durationDetails = computed(() => [ ['P95', durationP95Ms.value], ['P90', durationP90Ms.value], ['P50', durationP50Ms.value], ['Avg', durationAvgMs.value], ['Max', durationMaxMs.value] ] as const)
 const ttftDetails = computed(() => [ ['P95', ttftP95Ms.value], ['P90', ttftP90Ms.value], ['P50', ttftP50Ms.value], ['Avg', ttftAvgMs.value], ['Max', ttftMaxMs.value] ] as const)
-function formatMetric(value: number | null | undefined) { return typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '-' }
-function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'critical' ? 'danger' : type === 'warning' ? 'warning' : 'info' }
+function formatMetric(value: number | null | undefined, unit = '') {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+  return value.toLocaleString(undefined, { maximumFractionDigits: 2 }) + unit
+}
+function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'critical' ? 'danger' : type === 'warning' ? 'warning' : 'neutral' }
 </script>
 
 <template>
@@ -887,11 +815,23 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
     <PInlineAlert v-if="groupsError" tone="warning" :title="t('admin.ops.groupLoadFailed')"><template #actions><PButton variant="ghost" @click="loadGroups">{{ t('common.retry') }}</PButton></template></PInlineAlert>
 
     <template v-if="overview">
-      <div class="ops-health-traffic">
-        <section class="ops-health">
-          <div class="ops-section-heading"><h2>{{ t('admin.ops.health') }}</h2><PBadge :tone="healthTone">{{ isSystemIdle ? t('admin.ops.idleStatus') : healthScoreValue == null ? t('admin.ops.noData') : healthScoreValue >= 90 ? t('admin.ops.healthyStatus') : t('admin.ops.riskyStatus') }}</PBadge></div>
-          <strong class="ops-health-score" :class="healthScoreClass">{{ healthScoreValue == null ? '-' : formatMetric(healthScoreValue) }}<small>/ 100</small></strong>
-          <PProgress v-if="healthScoreValue != null" :value="Math.min(100, Math.max(0, healthScoreValue))" :label="t('admin.ops.health')" :tone="healthTone" />
+      <div class="ops-summary-grid">
+        <section class="ops-health ops-panel">
+          <div class="ops-health-reading">
+            <div class="ops-health-gauge" :data-tone="healthTone"
+              v-bind="gaugeValue == null ? {} : { role: 'meter', 'aria-label': t('admin.ops.health'), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': gaugeValue }">
+              <svg viewBox="0 0 112 112" aria-hidden="true" fill="none" stroke-width="8">
+                <circle cx="56" cy="56" r="50" stroke="var(--p-color-surface-muted)" />
+                <circle v-if="gaugeValue" cx="56" cy="56" r="50" stroke="currentColor" stroke-linecap="round"
+                  pathLength="100" stroke-dasharray="100" :stroke-dashoffset="100 - gaugeValue" transform="rotate(-90 56 56)" />
+              </svg>
+              <strong class="ops-health-score">{{ formatMetric(healthScoreValue) }}<small>/ 100</small></strong>
+            </div>
+            <div class="ops-health-label">
+              <h2>{{ t('admin.ops.healthCondition') }}</h2>
+              <PBadge :tone="healthTone">{{ healthScoreValue == null ? t('admin.ops.noData') : isSystemIdle ? t('admin.ops.idleStatus') : healthScoreValue >= 90 ? t('admin.ops.healthyStatus') : t('admin.ops.riskyStatus') }}</PBadge>
+            </div>
+          </div>
           <details class="ops-disclosure">
             <summary>{{ t('admin.ops.diagnosis.title') }}</summary>
             <div class="ops-diagnosis">
@@ -899,60 +839,121 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
             </div>
           </details>
         </section>
-        <section class="ops-traffic" :aria-busy="realtimeTrafficLoading">
+        <section class="ops-traffic ops-panel" :aria-busy="realtimeTrafficLoading">
           <div class="ops-section-heading"><h2>{{ t('admin.ops.realtime.title') }}</h2><PSegmentedControl v-model="realtimeWindow" :options="realtimeOptions" :label="t('admin.ops.timeRangeLabel')" /></div>
           <PInlineAlert v-if="realtimeTrafficError" tone="warning" :title="t('admin.ops.trafficLoadFailed')"><template #actions><PButton variant="ghost" @click="loadRealtimeTrafficSummary">{{ t('common.retry') }}</PButton></template></PInlineAlert>
           <div class="ops-live-metrics"><PStat label="QPS" :value="displayRealTimeQps" /><PStat :label="t('admin.ops.tps')" :value="displayRealTimeTps" /></div>
-          <dl class="ops-traffic-summary"><div><dt>{{ t('admin.ops.peak') }} QPS</dt><dd>{{ realtimeQpsPeakLabel }}</dd></div><div><dt>{{ t('admin.ops.average') }} QPS</dt><dd>{{ realtimeQpsAvgLabel }}</dd></div><div><dt>{{ t('admin.ops.peak') }} {{ t('admin.ops.tps') }}</dt><dd>{{ realtimeTpsPeakLabel }}</dd></div><div><dt>{{ t('admin.ops.average') }} {{ t('admin.ops.tps') }}</dt><dd>{{ realtimeTpsAvgLabel }}</dd></div></dl>
+          <dl class="ops-traffic-summary">
+            <div><dt>{{ t('admin.ops.peak') }} QPS</dt><dd>{{ realtimeQpsPeakLabel }}</dd></div>
+            <div><dt>{{ t('admin.ops.peak') }} {{ t('admin.ops.tps') }}</dt><dd>{{ realtimeTpsPeakLabel }}</dd></div>
+            <div><dt>{{ t('admin.ops.average') }} QPS</dt><dd>{{ realtimeQpsAvgLabel }}</dd></div>
+            <div><dt>{{ t('admin.ops.average') }} {{ t('admin.ops.tps') }}</dt><dd>{{ realtimeTpsAvgLabel }}</dd></div>
+          </dl>
         </section>
-      </div>
-      <div class="ops-metric-grid">
-        <section class="ops-metric">
-          <div class="ops-section-heading"><h2>{{ t('admin.ops.requestsTitle') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.requestDetails.title')" @click="openDetails({ title: t('admin.ops.requestDetails.title') })" /></div>
-          <PStat :label="t('admin.ops.requests')" :value="totalRequestsLabel" />
-          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.tokens') }}</dt><dd>{{ totalTokensLabel }}</dd></div><div><dt>{{ t('admin.ops.avgQps') }}</dt><dd>{{ qpsAvgLabel }}</dd></div><div><dt>{{ t('admin.ops.avgTps') }}</dt><dd>{{ tpsAvgLabel }}</dd></div></dl>
-        </section>
-        <section class="ops-metric">
-          <div class="ops-section-heading"><h2>{{ t('admin.ops.sla') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.requestDetails.title')" @click="openDetails({ title: t('admin.ops.requestDetails.title'), kind: 'error' })" /></div>
-          <strong class="ops-value" :class="getThresholdColorClass(getSLAThresholdLevel(slaPercent))">{{ slaPercent == null ? '-' : slaPercent.toFixed(3) + '%' }}</strong>
-          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.exceptions') }}</dt><dd>{{ formatNumber((overview.request_count_sla ?? 0) - (overview.success_count ?? 0)) }}</dd></div></dl>
-          <PButton v-if="!fullscreen" variant="ghost" @click="emit('openSlaSummary')">{{ t('admin.ops.errorDetails.slaSummaryButton') }}</PButton>
-        </section>
-        <section class="ops-metric">
-          <div class="ops-section-heading"><h2>{{ t('admin.ops.requestErrors') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.errorDetails.requestErrors')" @click="openErrorDetails('request')" /></div>
-          <strong class="ops-value" :class="getThresholdColorClass(getRequestErrorRateThresholdLevel(errorRatePercent))">{{ errorRatePercent == null ? '-' : errorRatePercent.toFixed(2) + '%' }}</strong>
-          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.errorCount') }}</dt><dd>{{ formatNumber(overview.error_count_sla ?? 0) }}</dd></div><div><dt>{{ t('admin.ops.businessLimited') }}</dt><dd>{{ formatNumber(overview.business_limited_count ?? 0) }}</dd></div></dl>
-        </section>
-        <section class="ops-metric">
-          <div class="ops-section-heading"><h2>{{ t('admin.ops.upstreamErrors') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.errorDetails.upstreamErrors')" @click="openErrorDetails('upstream')" /></div>
-          <strong class="ops-value" :class="getThresholdColorClass(getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent))">{{ upstreamErrorRatePercent == null ? '-' : upstreamErrorRatePercent.toFixed(2) + '%' }}</strong>
-          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.errorCount') }}</dt><dd>{{ formatNumber(overview.upstream_error_count_excl_429_529 ?? 0) }}</dd></div><div><dt>429 / 529</dt><dd>{{ formatNumber(overview.upstream_429_count ?? 0) }} / {{ formatNumber(overview.upstream_529_count ?? 0) }}</dd></div></dl>
-          <PButton v-if="!fullscreen" variant="ghost" @click="emit('openUpstreamSummary')">{{ t('admin.ops.errorDetails.summaryButton') }}</PButton>
-        </section>
-        <section class="ops-metric">
-          <div class="ops-section-heading"><h2>{{ t('admin.ops.latencyDuration') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.latencyDuration')" @click="openDetails({ title: t('admin.ops.latencyDuration'), sort: 'duration_desc' })" /></div>
-          <strong class="ops-value">{{ formatMetric(durationP99Ms) }}<small>ms (P99)</small></strong>
-          <dl class="ops-submetrics"><div v-for="[name, value] in durationDetails" :key="name"><dt>{{ name }}</dt><dd>{{ formatMetric(value) }} ms</dd></div></dl>
-        </section>
-        <section class="ops-metric">
-          <div class="ops-section-heading"><h2>TTFT</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.ttftLabel')" @click="openDetails({ title: t('admin.ops.ttftLabel'), kind: 'success', sort: 'ttft_desc' })" /></div>
-          <strong class="ops-value" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP99Ms))">{{ formatMetric(ttftP99Ms) }}<small>ms (P99)</small></strong>
-          <dl class="ops-submetrics"><div v-for="[name, value] in ttftDetails" :key="name"><dt>{{ name }}</dt><dd :class="getThresholdColorClass(getTTFTThresholdLevel(value))">{{ formatMetric(value) }} ms</dd></div></dl>
-        </section>
-        <section class="ops-metric" data-testid="output-tps-card">
-          <div class="ops-section-heading"><h2>{{ t('admin.ops.outputTps') }}</h2></div>
-          <div class="ops-value"><strong data-testid="output-tps-p50">{{ overview.output_tps?.p50?.toFixed(1) ?? '—' }}</strong><small>tok/s (P50)</small></div>
-          <dl class="ops-submetrics"><div v-for="metric in ['p5', 'p10', 'avg'] as const" :key="metric"><dt>{{ metric.toUpperCase() }}</dt><dd :data-testid="'output-tps-' + metric">{{ overview.output_tps?.[metric]?.toFixed(1) ?? '—' }}</dd></div></dl>
-          <p class="ops-muted" data-testid="output-tps-samples">{{ t('admin.ops.outputTpsSamples', { count: overview.output_tps == null ? '—' : formatNumber(overview.output_tps.sample_count) }) }}</p>
-        </section>
+        <div class="ops-metric-grid">
+          <section class="ops-metric">
+            <div class="ops-section-heading">
+              <h2>{{ t('admin.ops.requests') }}</h2>
+              <PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.requestDetails.title')" @click="openDetails({ title: t('admin.ops.requestDetails.title') })" />
+            </div>
+            <strong class="ops-value">{{ totalRequestsLabel }}</strong>
+            <dl class="ops-submetrics">
+              <div><dt>{{ t('admin.ops.tokens') }}</dt><dd>{{ totalTokensLabel }}</dd></div>
+              <div><dt>{{ t('admin.ops.avgQps') }}</dt><dd>{{ qpsAvgLabel }}</dd></div>
+              <div><dt>{{ t('admin.ops.avgTps') }}</dt><dd>{{ tpsAvgLabel }}</dd></div>
+            </dl>
+          </section>
+          <section class="ops-metric ops-sla">
+            <div class="ops-section-heading">
+              <h2>{{ t('admin.ops.sla') }}</h2>
+              <PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.requestDetails.title')" @click="openDetails({ title: t('admin.ops.requestDetails.title'), kind: 'error' })" />
+            </div>
+            <OpsReading class="ops-value" :tone="slaTone(slaPercent)">{{ slaPercent == null ? '—' : slaPercent.toFixed(3) + '%' }}</OpsReading>
+            <dl class="ops-submetrics">
+              <div><dt>{{ t('admin.ops.exceptions') }}</dt><dd>{{ formatNumber((overview.request_count_sla ?? 0) - (overview.success_count ?? 0)) }}</dd></div>
+            </dl>
+            <PButton v-if="!fullscreen" variant="ghost" @click="emit('openSlaSummary')">{{ t('admin.ops.errorDetails.slaSummaryButton') }}</PButton>
+          </section>
+          <section class="ops-metric ops-request-errors">
+            <div class="ops-section-heading">
+              <h2>{{ t('admin.ops.requestErrors') }}</h2>
+              <PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.errorDetails.requestErrors')" @click="openErrorDetails('request')" />
+            </div>
+            <OpsReading class="ops-value" :tone="limitTone(errorRatePercent, thresholds?.request_error_rate_percent_max)">
+              {{ errorRatePercent == null ? '—' : errorRatePercent.toFixed(2) + '%' }}
+            </OpsReading>
+            <dl class="ops-submetrics">
+              <div><dt>{{ t('admin.ops.errorCount') }}</dt><dd>{{ formatNumber(overview.error_count_sla ?? 0) }}</dd></div>
+              <div><dt>{{ t('admin.ops.businessLimited') }}</dt><dd>{{ formatNumber(overview.business_limited_count ?? 0) }}</dd></div>
+            </dl>
+          </section>
+          <section class="ops-metric ops-upstream-errors">
+            <div class="ops-section-heading">
+              <h2>{{ t('admin.ops.upstreamErrors') }}</h2>
+              <PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.errorDetails.upstreamErrors')" @click="openErrorDetails('upstream')" />
+            </div>
+            <OpsReading class="ops-value" :tone="limitTone(upstreamErrorRatePercent, thresholds?.upstream_error_rate_percent_max)">
+              {{ upstreamErrorRatePercent == null ? '—' : upstreamErrorRatePercent.toFixed(2) + '%' }}
+            </OpsReading>
+            <dl class="ops-submetrics">
+              <div><dt>{{ t('admin.ops.errorCount') }}</dt><dd>{{ formatNumber(overview.upstream_error_count_excl_429_529 ?? 0) }}</dd></div>
+              <div><dt>429 / 529</dt><dd>{{ formatNumber(overview.upstream_429_count ?? 0) }} / {{ formatNumber(overview.upstream_529_count ?? 0) }}</dd></div>
+            </dl>
+            <PButton v-if="!fullscreen" variant="ghost" @click="emit('openUpstreamSummary')">{{ t('admin.ops.errorDetails.summaryButton') }}</PButton>
+          </section>
+        </div>
+        <div class="ops-latency-grid">
+          <section class="ops-metric">
+            <div class="ops-section-heading">
+              <h2>{{ t('admin.ops.latencyDuration') }}</h2>
+              <PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.latencyDuration')" @click="openDetails({ title: t('admin.ops.latencyDuration'), sort: 'duration_desc' })" />
+            </div>
+            <strong class="ops-value">{{ formatMetric(durationP99Ms) }}<small>{{ durationP99Ms == null ? 'P99' : 'ms (P99)' }}</small></strong>
+            <dl class="ops-submetrics">
+              <div v-for="[name, value] in durationDetails" :key="name"><dt>{{ name }}</dt><dd>{{ formatMetric(value, ' ms') }}</dd></div>
+            </dl>
+          </section>
+          <section class="ops-metric ops-ttft">
+            <div class="ops-section-heading">
+              <h2>TTFT</h2>
+              <PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.ttftLabel')" @click="openDetails({ title: t('admin.ops.ttftLabel'), kind: 'success', sort: 'ttft_desc' })" />
+            </div>
+            <OpsReading class="ops-value" :tone="limitTone(ttftP99Ms, thresholds?.ttft_p99_ms_max)">
+              {{ formatMetric(ttftP99Ms) }}
+              <template #unit><small>{{ ttftP99Ms == null ? 'P99' : 'ms (P99)' }}</small></template>
+            </OpsReading>
+            <dl class="ops-submetrics">
+              <div v-for="[name, value] in ttftDetails" :key="name">
+                <dt>{{ name }}</dt><dd :data-tone="limitTone(value, thresholds?.ttft_p99_ms_max)">{{ formatMetric(value, ' ms') }}</dd>
+              </div>
+            </dl>
+          </section>
+          <section class="ops-metric" data-testid="output-tps-card">
+            <div class="ops-section-heading"><h2>{{ t('admin.ops.outputTps') }}</h2></div>
+            <div class="ops-value">
+              <strong data-testid="output-tps-p50">{{ overview.output_tps?.p50?.toFixed(1) ?? '—' }}</strong>
+              <small>{{ overview.output_tps?.p50 == null ? 'P50' : 'tok/s (P50)' }}</small>
+            </div>
+            <dl class="ops-submetrics">
+              <div v-for="metric in ['p5', 'p10', 'avg'] as const" :key="metric">
+                <dt>{{ metric.toUpperCase() }}</dt><dd :data-testid="'output-tps-' + metric">{{ overview.output_tps?.[metric]?.toFixed(1) ?? '—' }}</dd>
+              </div>
+            </dl>
+            <p class="ops-muted" data-testid="output-tps-samples">{{ t('admin.ops.outputTpsSamples', { count: overview.output_tps == null ? '—' : formatNumber(overview.output_tps.sample_count) }) }}</p>
+          </section>
+        </div>
       </div>
       <div class="ops-resources">
-        <section><h2>CPU</h2><strong :class="cpuPercentClass">{{ cpuPercentValue == null ? '-' : cpuPercentValue.toFixed(1) + '%' }}</strong><p>{{ t('common.warning') }} 80% · {{ t('common.critical') }} 95%</p></section>
-        <section><h2>{{ t('admin.ops.memory') }}</h2><strong :class="memPercentClass">{{ memPercentValue == null ? '-' : memPercentValue.toFixed(1) + '%' }}</strong><p>{{ systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null ? '-' : formatMemorySizeMB(systemMetrics.memory_used_mb) + ' / ' + formatMemorySizeMB(systemMetrics.memory_total_mb) }}</p></section>
-        <section><h2>{{ t('admin.ops.db') }}</h2><strong :class="dbMiddleClass">{{ dbMiddleLabel }}</strong><p>{{ t('admin.ops.conns') }} {{ dbConnOpenValue ?? '-' }} / {{ dbMaxOpenConnsValue ?? '-' }}</p><p>{{ t('admin.ops.active') }} {{ dbConnActiveValue ?? '-' }} · {{ t('admin.ops.idle') }} {{ dbConnIdleValue ?? '-' }} · {{ t('admin.ops.waiting') }} {{ dbConnWaitingValue ?? '-' }}</p></section>
-        <section><h2>Redis</h2><strong :class="redisMiddleClass">{{ redisMiddleLabel }}</strong><p>{{ t('admin.ops.conns') }} {{ redisConnTotalValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}</p><p>{{ t('admin.ops.active') }} {{ redisConnActiveValue ?? '-' }} · {{ t('admin.ops.idle') }} {{ redisConnIdleValue ?? '-' }}</p></section>
-        <section><h2>{{ t('admin.ops.goroutines') }}</h2><strong :class="goroutineStatusClass">{{ goroutineStatusLabel }}</strong><p>{{ t('admin.ops.current') }} {{ goroutineCountValue ?? '-' }} · {{ t('admin.ops.queue') }} {{ systemMetrics?.concurrency_queue_depth ?? '-' }}</p><p>{{ t('common.warning') }} {{ goroutinesWarnThreshold }} · {{ t('common.critical') }} {{ goroutinesCriticalThreshold }}</p></section>
-        <section><div class="ops-section-heading"><h2>{{ t('admin.ops.jobs') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.jobs')" @click="openJobsDetails" /></div><strong :class="jobsStatusClass">{{ jobsStatusLabel }}</strong><p>{{ t('common.total') }} {{ jobHeartbeats.length }} · {{ t('common.warning') }} {{ jobsWarnCount }}</p></section>
+        <section v-for="resource in resources" :key="resource.icon" class="ops-panel">
+          <div class="ops-section-heading">
+            <h2><PIcon :name="resource.icon" size="small" />{{ resource.label }}</h2>
+            <PIconButton v-if="!fullscreen && 'action' in resource" icon="arrowRight" :label="resource.label" @click="resource.action" />
+          </div>
+          <OpsReading :tone="resource.tone">{{ resource.value }}</OpsReading>
+          <PProgress v-if="resource.usage != null" :value="Math.max(0, Math.min(100, resource.usage))"
+            :tone="resource.tone" :label="resource.label" :value-text="resource.value" />
+          <p v-for="detail in resource.details" :key="detail">{{ detail }}</p>
+        </section>
       </div>
       <p v-if="systemMetrics?.created_at" class="ops-collected-at">{{ t('admin.ops.collectedAt') }} {{ formatTimeShort(systemMetrics.created_at) }} · {{ t('admin.ops.window') }} {{ systemMetrics.window_minutes }} min</p>
     </template>
@@ -979,57 +980,113 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
   </section>
 </template>
 
+<style scoped src="./ops-overview-grid.css"></style>
 <style scoped>
 .ops-overview {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   min-width: 0;
   container-type: inline-size;
+  color: var(--p-color-text);
+}
+.ops-overview > .p-page-header { margin-block-end: 0; }
+.ops-panel, .ops-metric {
+  min-width: 0;
   padding: 16px;
   border: 1px solid var(--p-color-border-subtle);
   border-radius: var(--p-radius-surface);
   background: var(--p-color-surface);
-  color: var(--p-color-text);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--p-color-text) 4%, transparent);
+  font-variant-numeric: tabular-nums;
 }
 .ops-toolbar, .ops-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.ops-toolbar { padding-block-end: 12px; border-bottom: 1px solid var(--p-color-border-subtle); }
+.ops-section-heading { min-height: 24px; gap: 4px; }
+.ops-section-heading:has(.p-icon-button) { flex-wrap: nowrap; }
+.ops-section-heading .p-icon-button { margin: -6px -6px -6px 0; flex-shrink: 0; color: var(--p-color-text-secondary); }
 .ops-filters { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.3fr) minmax(130px, 1fr); gap: 8px; max-width: 100%; }
 .ops-filters > * { min-width: 0; }
 .ops-refresh-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; color: var(--p-color-text-secondary); }
-.ops-health-traffic { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); border-bottom: 1px solid var(--p-color-border-subtle); }
-.ops-health, .ops-traffic { display: grid; align-content: start; gap: 16px; padding: 20px 0; min-width: 0; }
-.ops-traffic { padding-left: 24px; margin-left: 24px; border-left: 1px solid var(--p-color-border-subtle); }
-.ops-section-heading h2, .ops-resources h2 { margin: 0; font-size: 13px; font-weight: 600; }
-.ops-health-score { font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ops-health-score small, .ops-value small { font-size: 12px; font-weight: 400; margin-left: 8px; color: var(--p-color-text-secondary); }
-.ops-live-metrics, .ops-traffic-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.ops-health, .ops-traffic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ops-health { grid-template-rows: 1fr auto; }
+.ops-health-reading { display: flex; align-items: center; justify-content: center; gap: 24px; }
+.ops-health-gauge { position: relative; width: 112px; flex-shrink: 0; }
+.ops-health-gauge svg { display: block; width: 100%; }
+.ops-health-gauge[data-tone=neutral] svg { color: var(--p-color-border-control); }
+.ops-health-label { display: grid; justify-items: start; gap: 8px; }
+.ops-health .ops-disclosure { border-top: 1px solid var(--p-color-border-subtle); }
+.ops-health .ops-disclosure summary { padding-bottom: 0; }
+.ops-health-score { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 30px; line-height: 1.15; font-weight: 600; }
+.ops-health-score small, .ops-value small { font-size: 12px; font-weight: 400; color: var(--p-color-text-secondary); white-space: nowrap; }
+.ops-health-score small { margin-top: 4px; }
+.ops-value small { margin-inline-start: 6px; }
+.ops-traffic { align-content: space-between; }
+.ops-section-heading h2, .ops-health-label h2 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; text-wrap: balance; }
+.ops-live-metrics, .ops-traffic-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+.ops-live-metrics { padding-block: 4px 12px; border-bottom: 1px solid var(--p-color-border-subtle); overflow-wrap: anywhere; }
 .ops-traffic-summary, .ops-submetrics { margin: 0; font-size: 12px; }
-.ops-traffic-summary > div, .ops-submetrics > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.ops-traffic-summary > div, .ops-submetrics > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; }
 .ops-traffic-summary dt, .ops-submetrics dt, .ops-muted { color: var(--p-color-text-secondary); }
 .ops-traffic-summary dd, .ops-submetrics dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ops-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.ops-metric { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding-bottom: 16px; border-bottom: 1px solid var(--p-color-border-subtle); }
-.ops-metric .p-button { align-self: start; margin-top: auto; }
-.ops-submetrics { display: grid; gap: 6px; }
-.ops-value { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ops-metric { display: flex; flex-direction: column; gap: 8px; }
+.ops-metric > .p-button { align-self: start; margin: auto 0 -6px -8px; font-size: 12px; }
+.ops-submetrics { display: grid; gap: 4px; line-height: 18px; }
+.ops-value { display: block; font-size: 24px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .ops-value strong { font-weight: inherit; }
 .ops-metric > p { margin: 0; font-size: 12px; }
-.ops-resources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.ops-resources > section { display: grid; align-content: start; gap: 8px; min-width: 0; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: 8px 16px; }
-.ops-resources strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ops-resources p { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.ops-resources > section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; }
+.ops-resources h2, .ops-resources strong { display: flex; align-items: center; gap: 6px; }
+.ops-resources h2 .p-icon { color: var(--p-color-text-secondary); }
+.ops-resources strong { font-size: 20px; line-height: 26px; font-weight: 600; }
+.ops-resources progress { margin: 2px 0 4px; }
+.ops-resources p { margin: 0; font-size: 12px; line-height: 16px; color: var(--p-color-text-secondary); overflow-wrap: anywhere; text-wrap: balance; }
 .ops-collected-at { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); }
-.ops-success { color: var(--p-color-success); }.ops-warning { color: var(--p-color-warning); }.ops-danger { color: var(--p-color-danger); }
-.ops-disclosure summary { cursor: pointer; font-size: 13px; padding: 8px 0; }
+.ops-disclosure summary { cursor: pointer; font-size: 13px; padding: 8px 0; color: var(--p-color-text-secondary); }
+.ops-disclosure summary:hover { color: var(--p-color-text); }
 .ops-disclosure summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
 .ops-diagnosis, .ops-range-form { display: grid; gap: 12px; }
+.ops-diagnosis { margin-top: 12px; }
 .ops-diagnosis p { margin: 0; }
 .ops-dialog-actions { display: flex; justify-content: end; gap: 8px; }
 .ops-job { display: grid; gap: 12px; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: 16px; }
 .ops-job h3 { font-size: 14px; overflow-wrap: anywhere; }
-.ops-overview[data-fullscreen=true] { padding: 24px; }
-@container (max-width: 1000px) { .ops-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (max-width: 720px) { .ops-metric-grid, .ops-resources { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ops-health-traffic { grid-template-columns: 1fr; } .ops-traffic { margin: 0; padding-left: 0; border-left: 0; border-top: 1px solid var(--p-color-border-subtle); } .ops-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } }
-@container (max-width: 420px) { .ops-overview { padding: 12px; } .ops-filters { grid-template-columns: 1fr; } .ops-metric-grid { gap: 16px; } .ops-traffic .ops-section-heading { display: grid; } .ops-live-metrics { gap: 12px; } }
-@media (pointer: coarse) { .ops-disclosure summary { min-height: 44px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ops-health-gauge circle { transition: stroke-dashoffset 240ms ease-out, color 160ms ease; }
+}
+@container (max-width: 790px) {
+  .ops-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .ops-panel, .ops-metric { padding: 12px; }
+  .ops-health-reading { gap: 16px; }
+  .ops-value { font-size: 21px; }
+}
+@container (max-width: 630px) {
+  .ops-overview > .p-page-header { align-items: center; gap: 4px; }
+  .ops-overview > .p-page-header :deep([data-page-actions]) { width: auto; gap: 2px; }
+  .ops-health { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 16px; align-items: center; }
+  .ops-health-reading { display: contents; }
+  .ops-health-label { display: flex; align-items: center; flex-wrap: wrap; }
+  .ops-health-gauge { width: 84px; grid-row: 1 / 3; }
+  .ops-health .ops-disclosure { border: 0; }
+  .ops-health .ops-disclosure summary { padding: 10px 0; }
+  .ops-health:has(details[open]) .ops-health-gauge { grid-row: 1; }
+  .ops-health .ops-disclosure[open] { grid-column: 1 / -1; }
+  .ops-health-score { font-size: 22px; }
+  .ops-latency-grid > :last-child .ops-submetrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ops-latency-grid > :last-child .ops-submetrics > div { flex-direction: column; }
+  .ops-value small { display: inline-block; margin-inline-start: 4px; }
+  .ops-refresh-state { gap: 4px 8px; }
+}
+@container (max-width: 390px) {
+  .ops-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-filters > :last-child { grid-column: 1 / -1; }
+  .ops-metric, .ops-resources > section { padding: 10px; }
+  .ops-value { font-size: 19px; }
+  .ops-latency-grid > :not(:last-child) .ops-value small { display: block; margin: 2px 0 0; }
+  .ops-traffic .ops-section-heading { gap: 8px; }
+  .ops-metric-grid .ops-section-heading { min-height: 36px; }
+}
+@media (pointer: coarse) {
+  .ops-disclosure summary { min-height: 44px; }
+  .ops-section-heading { min-height: 32px; }
+}
 </style>

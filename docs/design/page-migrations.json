@@ -4947,6 +4947,7 @@
             "PButton",
             "PDialog",
             "PFormField",
+            "PIcon",
             "PIconButton",
             "PInlineAlert",
             "PInput",
@@ -4958,6 +4959,15 @@
             "PStatusBadge",
             "PTooltip"
           ]
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsReading.vue",
+          "styleGuard": true,
+          "publicComponents": ["PIcon"]
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/ops-overview-grid.css",
+          "styleGuard": true
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsDashboardSkeleton.vue",
@@ -5216,6 +5226,7 @@
       ],
       "compatibility": [
         "保留原 API、指标口径、阈值、URL 条件、全屏模式与刷新周期",
+        "健康评分环、请求与时延指标、资源卡和并发状态使用运维专用红绿语义；预警为琥珀色，待机和缺失读数为中性，实测零值保留。",
         "筛选切换清除上一条件的实时值，延迟响应不覆盖当前条件，同条件刷新失败保留可用值",
         "后台任务和自定义时段使用公共弹窗；不触发真实写入或上游调用",
         "日志清理保留原过滤语义，运行配置保留全部字段与校验；仅使用合成响应验证写入",

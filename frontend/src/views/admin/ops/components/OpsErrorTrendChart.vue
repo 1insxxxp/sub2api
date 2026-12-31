@@ -60,8 +60,8 @@ const chartData = computed(() => {
       {
         label: t('admin.ops.errorsSla'),
         data: props.points.map((p) => p.error_count_sla ?? 0),
-        borderColor: colors.value.red,
-        backgroundColor: colors.value.redAlpha,
+        borderColor: colors.value.error,
+        backgroundColor: colors.value.errorFill,
         fill: true,
         tension: 0.15,
         pointRadius: 0,
@@ -70,8 +70,8 @@ const chartData = computed(() => {
       {
         label: t('admin.ops.upstreamExcl429529'),
         data: props.points.map((p) => p.upstream_error_count_excl_429_529 ?? 0),
-        borderColor: colors.value.purple,
-        backgroundColor: colors.value.purpleAlpha,
+        borderColor: colors.value.warning,
+        backgroundColor: colors.value.warningFill,
         fill: true,
         tension: 0.15,
         pointRadius: 0,
