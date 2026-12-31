@@ -603,7 +603,6 @@ const errorSortBy = ref('created_at')
 const errorSortOrder = ref<'asc' | 'desc'>('desc')
 const errorTotal = ref(0)
 const usageAnalyticsExpanded = ref(false)
-const usageAnalyticsStorageKey = 'user-usage-analytics-expanded'
 const errorFilter = ref<{ model: string | null; category: string; api_key_id: number | null; status_code: number | null }>({
   model: '',
   category: '',
@@ -1639,11 +1638,6 @@ const onErrorPageSize = (pageSize: number) => {
 const toggleUsageAnalytics = () => {
   usageAnalyticsExpanded.value = !usageAnalyticsExpanded.value
   ensureAnalytics()
-  try {
-    localStorage.setItem(usageAnalyticsStorageKey, usageAnalyticsExpanded.value ? '1' : '0')
-  } catch {
-    // Restricted storage should not block the page interaction.
-  }
 }
 
 const formatMoney = (value: number) => `$${Number(value || 0).toFixed(6)}`
@@ -1651,11 +1645,6 @@ const formatTokenCount = (value: number) => Number(value || 0).toLocaleString()
 const formatDateTime = (value: string) => new Date(value).toLocaleString()
 
 onMounted(() => {
-  try {
-    usageAnalyticsExpanded.value = localStorage.getItem(usageAnalyticsStorageKey) === '1'
-  } catch {
-    usageAnalyticsExpanded.value = false
-  }
   loadSavedColumns()
   loadSavedErrColumns()
   document.addEventListener('click', handleColumnClickOutside)

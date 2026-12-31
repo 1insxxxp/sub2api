@@ -201,6 +201,13 @@ function mountUsageView() {
   })
 }
 
+async function mountWithAnalytics() {
+  const wrapper = mountUsageView()
+  await wrapper.get('.usage-chart-toggle').trigger('click')
+  await flushPromises()
+  return wrapper
+}
+
 describe('user UsageView', () => {
   beforeEach(() => {
     localStorage.removeItem('user-usage-analytics-expanded')
@@ -310,9 +317,7 @@ describe('user UsageView', () => {
   })
 
   it('reuses pending and empty lists, resets errors once and refreshes only recent empty responses', async () => {
-    localStorage.setItem('user-usage-analytics-expanded', '1')
-    const wrapper = mountUsageView()
-    await flushPromises()
+    const wrapper = await mountWithAnalytics()
     const [logs, errors, empty] = wrapper.findAll('[data-testid="usage-record-tabs"] button')
     let resolveFirst!: (result: unknown) => void
     listMyErrorRequests.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
@@ -443,9 +448,7 @@ describe('user UsageView', () => {
   })
 
   it('invalidates the summary when the key changes and recovers on refresh', async () => {
-    localStorage.setItem('user-usage-analytics-expanded', '1')
-    const wrapper = mountUsageView()
-    await flushPromises()
+    const wrapper = await mountWithAnalytics()
     const cards = () => wrapper.findComponent({ name: 'UsageStatsCards' })
     expect(cards().props('stats').total_actual_cost).toBe(0.08)
 
@@ -496,10 +499,8 @@ describe('user UsageView', () => {
   })
 
   it('retries failed records in isolation and keeps the selected summary', async () => {
-    localStorage.setItem('user-usage-analytics-expanded', '1')
     query.mockRejectedValueOnce(new Error('Unavailable'))
-    const wrapper = mountUsageView()
-    await flushPromises()
+    const wrapper = await mountWithAnalytics()
     const retry = wrapper.get('.usage-records-section .p-error-state button')
     expect(wrapper.get('.usage-records-section').text()).toContain('Failed to load')
     await retry.trigger('click')
@@ -510,10 +511,8 @@ describe('user UsageView', () => {
     wrapper.unmount()
   })
 
-  it('loads logs, stats, model stats, and snapshot when analytics start expanded', async () => {
-    localStorage.setItem('user-usage-analytics-expanded', '1')
-    const wrapper = mountUsageView()
-    await flushPromises()
+  it('loads logs, stats, model stats, and snapshot after expanding analytics', async () => {
+    const wrapper = await mountWithAnalytics()
 
 	expect(wrapper.get('[data-testid="usage-stats-grid"]')).toBeTruthy()
 	expect(wrapper.findComponent(UsageTable).props('showUsageDiagnostics')).toBe(false)
@@ -533,8 +532,8 @@ describe('user UsageView', () => {
     expect(getAvailable).toHaveBeenCalled()
   })
 
-  it('collapses summary and charts together and restores the saved expansion', async () => {
-    localStorage.removeItem('user-usage-analytics-expanded')
+  it('starts collapsed on every visit, even with a legacy saved expansion', async () => {
+    localStorage.setItem('user-usage-analytics-expanded', '1')
     const wrapper = mountUsageView()
     await flushPromises()
 
@@ -548,6 +547,9 @@ describe('user UsageView', () => {
     expect(wrapper.get('.usage-records-section').isVisible()).toBe(true)
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(panel.classes()).not.toContain('usage-analytics-expanded')
+    expect(getStats).not.toHaveBeenCalled()
+    expect(getDashboardModels).not.toHaveBeenCalled()
+    expect(getDashboardSnapshotV2).not.toHaveBeenCalled()
 
     await toggle.trigger('click')
     await flushPromises()
@@ -555,7 +557,10 @@ describe('user UsageView', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(panel.classes()).toContain('usage-analytics-expanded')
     expect(content.element.style.display).not.toBe('none')
-    expect(localStorage.getItem('user-usage-analytics-expanded')).toBe('1')
+    await toggle.trigger('click')
+    expect(content.element.style.display).toBe('none')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
 
     wrapper.unmount()
 
@@ -563,11 +568,10 @@ describe('user UsageView', () => {
     await flushPromises()
     const restoredToggle = restoredWrapper.get('.usage-chart-toggle')
     const restoredContent = restoredWrapper.get<HTMLElement>('#usage-analytics-content')
-    expect(restoredToggle.attributes('aria-expanded')).toBe('true')
-    expect(restoredContent.element.style.display).not.toBe('none')
-    await restoredToggle.trigger('click')
+    expect(restoredToggle.attributes('aria-expanded')).toBe('false')
     expect(restoredContent.element.style.display).toBe('none')
-    expect(localStorage.getItem('user-usage-analytics-expanded')).toBe('0')
+    expect(getStats).toHaveBeenCalledTimes(1)
+    expect(getDashboardSnapshotV2).toHaveBeenCalledTimes(1)
     restoredWrapper.unmount()
     localStorage.removeItem('user-usage-analytics-expanded')
   })
@@ -725,9 +729,7 @@ describe('user UsageView', () => {
   })
 
   it('propagates and resets the native compaction filter across page requests', async () => {
-    localStorage.setItem('user-usage-analytics-expanded', '1')
-    const wrapper = mountUsageView()
-    await flushPromises()
+    const wrapper = await mountWithAnalytics()
 
     expect((wrapper.vm as any).compactionOptions).toEqual([
       { value: null, label: 'All Requests' },

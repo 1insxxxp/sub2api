@@ -35,7 +35,7 @@ describe('Passion UI appearance', () => {
     }
   })
 
-  it('defaults to blue light mode without a saved preference and persists changes', async () => {
+  it('defaults to dark without a saved preference and persists changes', async () => {
     const storage = { getItem: vi.fn(() => null), setItem: vi.fn((_key: string, _value: string) => undefined) }
     let state!: ReturnType<typeof ui.usePassionTheme>
     const wrapper = mount(defineComponent({ setup() {
@@ -43,11 +43,11 @@ describe('Passion UI appearance', () => {
       return () => null
     } }))
     expect(state.palette.value).toBe('blue')
-    expect(state.mode.value).toBe('light')
+    expect(state.mode.value).toBe('dark')
     state.palette.value = 'coral'
-    state.mode.value = 'dark'
+    state.mode.value = 'light'
     await nextTick()
-    expect(JSON.parse(storage.setItem.mock.calls.at(-1)![1])).toEqual({ palette: 'coral', mode: 'dark' })
+    expect(JSON.parse(storage.setItem.mock.calls.at(-1)![1])).toEqual({ palette: 'coral', mode: 'light' })
     wrapper.unmount()
   })
 
@@ -59,19 +59,19 @@ describe('Passion UI appearance', () => {
       return () => null
     } }))
     expect(state.palette.value).toBe('blue')
-    expect(state.mode.value).toBe('light')
+    expect(state.mode.value).toBe('dark')
     wrapper.unmount()
   })
 
-  it('restores a valid local selection without writing it again on mount', () => {
-    const storage = { getItem: () => '{"palette":"teal","mode":"dark"}', setItem: vi.fn() }
+  it.each(['light', 'dark'])('restores a saved %s selection without writing it on mount', mode => {
+    const storage = { getItem: () => JSON.stringify({ palette: 'teal', mode }), setItem: vi.fn() }
     let state!: ReturnType<typeof ui.usePassionTheme>
     const wrapper = mount(defineComponent({ setup() {
       state = ui.usePassionTheme({ storage })
       return () => null
     } }))
     expect(state.palette.value).toBe('teal')
-    expect(state.mode.value).toBe('dark')
+    expect(state.mode.value).toBe(mode)
     expect(storage.setItem).not.toHaveBeenCalled()
     wrapper.unmount()
   })

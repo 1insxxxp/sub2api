@@ -185,6 +185,17 @@ describe('KeyUsageView daily detail', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps the global dark theme even when the device prefers light', () => {
+    document.documentElement.classList.add('dark')
+    const wrapper = renderView()
+    try {
+      expect(document.documentElement.classList.contains('dark')).toBe(true)
+    } finally {
+      wrapper.unmount()
+      document.documentElement.classList.remove('dark')
+    }
+  })
+
   it('shows a neutral empty state before the first key query', () => {
     const wrapper = renderView()
 

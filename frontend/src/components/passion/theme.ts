@@ -23,7 +23,7 @@ export function usePassionTheme(options: { storage?: ThemeStorage; key?: string 
     typeof saved.palette === 'string' && Object.prototype.hasOwnProperty.call(tokens.palettes, saved.palette)
       ? saved.palette : 'blue'
   )
-  const mode = ref<ThemeMode>(saved.mode === 'dark' ? 'dark' : 'light')
+  const mode = ref<ThemeMode>(saved.mode === 'light' ? 'light' : 'dark')
   watch([palette, mode], () => {
     try { storage?.setItem(key, JSON.stringify({ palette: palette.value, mode: mode.value })) }
     catch { /* Keep the current session usable when persistence is blocked. */ }
