@@ -43,13 +43,14 @@
 .user-workspace :is(.workspace-toolbar, .usage-records-toolbar) :is(.btn-secondary, .select-trigger, .date-picker-trigger),
 .dark .user-workspace :is(.workspace-toolbar, .usage-records-toolbar) :is(.btn-secondary, .select-trigger, .date-picker-trigger) {
   min-height: var(--p-size-control-default);
-  border: 1px solid var(--workspace-rule);
   border-radius: var(--p-radius-control);
   background: var(--workspace-control);
   color: var(--workspace-ink);
   box-shadow: none;
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
+.user-workspace :is(.workspace-toolbar, .usage-records-toolbar) :is(.select-trigger, .date-picker-trigger) { border: 1px solid var(--p-color-input-border); }
+.user-workspace :is(.workspace-toolbar, .usage-records-toolbar) .btn-secondary { border: 1px solid var(--p-color-button-border); }
 .user-workspace :is(.workspace-toolbar, .usage-records-toolbar) .btn-primary {
   min-height: var(--p-size-control-default);
   border: 1px solid transparent;
@@ -125,7 +126,7 @@
 }
 
 @media (hover: hover) {
-  .user-workspace :is(.workspace-toolbar, .usage-records-toolbar) :is(.btn-secondary, .select-trigger, .date-picker-trigger):hover { border-color: var(--p-color-input-focus); }
+  .user-workspace :is(.workspace-toolbar, .usage-records-toolbar) :is(.btn-secondary, .select-trigger, .date-picker-trigger):hover { border-color: var(--p-color-input-hover); }
 }
 
 @media (prefers-reduced-motion: reduce) {

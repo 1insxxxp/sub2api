@@ -23,7 +23,7 @@ const { t } = useI18n()
 
 const statusMap: Record<OrderStatus, { key: string; tone: Tone; class: string }> = {
   PENDING: { key: 'payment.status.pending', tone: 'warning', class: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' },
-  PAID: { key: 'payment.status.paid', tone: 'info', class: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' },
+  PAID: { key: 'payment.status.paid', tone: 'success', class: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
   RECHARGING: { key: 'payment.status.recharging', tone: 'info', class: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' },
   COMPLETED: { key: 'payment.status.completed', tone: 'success', class: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
   EXPIRED: { key: 'payment.status.expired', tone: 'neutral', class: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400' },

@@ -460,7 +460,7 @@ h1 { grid-area: title; max-width: 444px; font-size: 4rem; line-height: 1; font-w
 .capability-reveal > span::before { content: attr(data-prefix) ' '; visibility: hidden; }
 .capabilities .capability-reveal[aria-hidden="false"] { grid-template-rows: 1fr; opacity: 1; }
 .capabilities.exploring button[aria-expanded="false"] { color: var(--p-color-text-secondary); }
-.capabilities button:focus-visible { outline: 2px solid var(--p-color-brand); outline-offset: 2px; }
+.capabilities button:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
 .subtitle { white-space: pre-line; }
 .cta { grid-area: buttons; gap: var(--p-space-12); margin-top: var(--p-space-32); flex-wrap: wrap; }
 .cta a { min-height: max(40px, var(--p-target)); padding-inline: var(--p-space-12); border-radius: var(--p-radius-round); font-size: 1rem; line-height: 1.5; }

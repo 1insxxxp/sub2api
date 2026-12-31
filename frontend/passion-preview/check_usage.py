@@ -178,11 +178,11 @@ def check(browser, args, width, theme):
                       parseFloat(style.paddingLeft) >= parseFloat(face.left);
                 }'''), ('compact icon surface', width, theme)
         if mobile_light:
-            expected_group = 'rgb(255, 255, 255)'
-            expect(page.locator('.app-header-shell')).to_have_css('background-color', expected_group)
+            expected_header = light_color('canvas')
+            expect(page.locator('.app-header-shell')).to_have_css('background-color', expected_header)
             expect(page.locator('.app-header-shell')).to_have_css('height', '56px')
-            expect(records).to_have_css('background-color', expected_group)
-            expect(root.locator('.date-picker-trigger')).to_have_css('border-color', light_color('borderControl'))
+            expect(records).to_have_css('background-color', light_color('surface'))
+            expect(root.locator('.date-picker-trigger')).to_have_css('border-color', light_color('inputBorder'))
             expect(root.locator('.usage-chart-toggle')).to_have_css('background-color', light_color('primary'))
             assert root.locator('.usage-range-bar button').evaluate_all('''buttons => buttons.every(button => {
               const r = button.getBoundingClientRect();
@@ -190,7 +190,7 @@ def check(browser, args, width, theme):
                 document.elementFromPoint(r.left + r.width / 2, y)?.closest('button') === button);
             })'''), ('Toolbar touch area', width)
         assert tab_styles == {
-            'groupSurface': expected_group,
+            'groupSurface': light_color('surface') if mobile_light else expected_group,
             'groupBorder': expected_border,
             'activeBackground': expected_active,
             'activeColor': expected_text,
@@ -279,16 +279,18 @@ def check(browser, args, width, theme):
                 assert control.bounding_box()['height'] >= 44, (width, theme, control.bounding_box(), control.evaluate('el => el.outerHTML.slice(0, 450)'))
         focus_control = selects.nth(1)
         focus_control.focus()
-        expected_focus = 'rgb(82, 82, 91)' if theme == 'light' else 'rgb(212, 212, 216)'
+        expected_focus = 'rgb(149, 149, 149)' if theme == 'light' else 'rgb(163, 163, 163)'
         focus_wrapper = focus_control.locator('xpath=..')
         expect(focus_wrapper).to_have_css('border-color', expected_focus)
         focus_style = focus_wrapper.evaluate('''el => ({
           borderColor: getComputedStyle(el).borderColor,
           boxShadow: getComputedStyle(el, innerWidth < 768 ? '::before' : null).boxShadow,
         })''')
-        expected_shadow_color = 'rgba(0, 0, 0, 0.48)' if theme == 'light' else 'rgba(255, 255, 255, 0.7)'
+        expected_shadow_color = 'rgba(0, 0, 0, 0.14)' if theme == 'light' else 'rgba(255, 255, 255, 0.18)'
         assert focus_style['borderColor'] == expected_focus, (theme, focus_style)
-        assert expected_shadow_color in focus_style['boxShadow'], (theme, focus_style)
+        assert focus_style['boxShadow'] == expected_shadow_color + ' 0px 0px 0px 3px', (theme, focus_style)
+        expect(focus_control).to_have_css('box-shadow', 'none')
+        expect(focus_control).to_have_css('outline-style', 'none')
         focus_control.evaluate('el => el.blur()')
         records.locator('.p-error-state button').click()
         expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
@@ -445,16 +447,28 @@ def check(browser, args, width, theme):
         snapshot('records')
         for label, amount in [('Token 明细', '450'), ('费用明细', '$0.02600000')]:
             action = records.get_by_role('button', name=label, exact=True).first
+            expect(action).to_have_css('border-width', '0px')
             if width < 1024:
                 assert action.bounding_box()['height'] >= 44, (width, label, action.bounding_box())
                 action.tap()
             else:
                 action.hover()
+                expect(action).to_have_css('box-shadow', 'none')
                 expect(page.get_by_role('tooltip').filter(has_text=amount)).to_be_visible()
                 action.press('Enter')
-            breakdown = page.get_by_role('dialog', name=label)
+            breakdown = page.locator('.usage-breakdown-preview.is-pinned')
+            expect(breakdown).to_contain_text(label)
             expect(breakdown).to_contain_text(amount)
-            assert breakdown.locator('.p-dialog-body').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (width, label)
+            if width >= 1024:
+                expected_focus = 'rgb(136, 136, 136)' if theme == 'light' else 'rgb(163, 163, 163)'
+                expect(action).to_have_css('outline-style', 'solid')
+                expect(action).to_have_css('outline-width', '2px')
+                expect(action).to_have_css('outline-color', expected_focus)
+            else:
+                expect(action).to_have_css('outline-style', 'none')
+            expect(action).to_have_css('box-shadow', 'none')
+            expect(action).to_have_css('border-width', '0px')
+            assert breakdown.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (width, label)
             snapshot('token-detail' if amount == '450' else 'cost-detail')
             page.keyboard.press('Escape')
             expect(breakdown).to_have_count(0)

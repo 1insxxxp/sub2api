@@ -5,7 +5,7 @@
 
 const STATUS_BADGE_MAP: Record<string, string> = {
   PENDING: 'badge-warning',
-  PAID: 'badge-info',
+  PAID: 'badge-success',
   RECHARGING: 'badge-info',
   COMPLETED: 'badge-success',
   EXPIRED: 'badge-secondary',

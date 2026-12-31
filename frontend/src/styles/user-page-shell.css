@@ -264,7 +264,7 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is
   textarea,
   select
 ):not(:where(.p-input > input)) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-border);
   border-radius: var(--p-radius-control);
   background: var(--p-color-surface);
   color: var(--p-color-text);
@@ -285,7 +285,7 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is
  * utilities. Keep the workspace controls on the Vercel-inspired neutral edge
  * contract while preserving danger borders for invalid fields. */
 html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.select-trigger, .date-picker-trigger, .select-trigger-open):not(.select-trigger-error):not([aria-invalid='true']) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-border);
   box-shadow: none;
 }
 
@@ -439,7 +439,7 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is
   .status-content-embedded .model-row:hover,
   .status-content-embedded .model-row:focus-within
 ) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-border-subtle);
   background: var(--user-page-surface);
 }
 

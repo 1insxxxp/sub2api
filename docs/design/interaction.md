@@ -78,11 +78,11 @@ type AsyncState = 'initial' | 'loading' | 'ready' | 'empty' | 'error' | 'refresh
 | readonly 与 invalid | 保留焦点、选择和复制，错误文字可见，不允许修改。只读控件无需弱化成看不见。 |
 | loading 与 invalid | 保留错误和输入，加载标识只表示当前工作。是否允许继续编辑由实际流程明确，不能对所有表单全量禁用。 |
 | selected 与 hover | 保留选中标识，悬停只能调整选中表面，不能消除勾选或当前页语义。 |
-| invalid 与 focus-visible | 错误边界与外侧焦点环并存，焦点不能被错误色覆盖。 |
+| invalid 与 focus-visible | 保留红色错误边界和错误说明，不能被普通字段焦点覆盖。 |
 | pressed 与 loading | 动作开始后维持尺寸与名称，防止重复动作，不叠加缩放或位移。 |
 | 不适用状态 | 不添加 tabindex、role 或假 hover。静态 Badge 不能为了拥有 selected 变成按钮。 |
 
-颜色默认使用 surface/text/borderControl，中性控件 hover 使用 hover，按下使用 active。primary 使用 primary/onPrimary，悬停和按下使用 primaryHover/onPrimary。危险实心控件保持 danger/onDanger，按下增加内侧轮廓，不能将浅色 active 与 onDanger 组合。选择使用 brandSoft/brand。禁用使用 surfaceMuted/textDisabled，不对整个容器统一降低透明度。焦点为 2px focus 环、偏移 2px。控件 invalid 边框使用 danger 并配错误文字。每个组件的状态矩阵进一步限定。
+颜色默认使用 surface/text，字段使用 inputBorder、次按钮使用 buttonBorder，中性控件 hover 使用 hover，按下使用 active。primary 使用 primary/onPrimary，悬停和按下使用 primaryHover/onPrimary。危险实心控件保持 danger/onDanger。禁用使用 surfaceMuted/textDisabled，不对整个容器统一降低透明度。键盘焦点采用中性提示，字段只在外壳上绘制一次贴边灰影。控件 invalid 边框使用 danger 并配错误文字。每个组件的状态矩阵进一步限定。
 
 ## 浮层定位与输入方式
 

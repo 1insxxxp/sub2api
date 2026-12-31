@@ -75,6 +75,16 @@ def check(browser, args, width, theme):
     opener.click()
     panel = page.get_by_role('dialog', name='测试账号连接', exact=True)
     expect(panel).to_be_visible()
+    page.mouse.move(0, 0)
+    expected_field_edge = 'rgb(232, 232, 232)' if theme == 'light' else 'rgb(56, 56, 56)'
+    expected_button_edge = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(51, 51, 51)'
+    expect(panel.locator('.p-select-trigger').first).to_have_css('border-color', expected_field_edge)
+    secondary_button = panel.locator('.batch-test-actions .p-button[data-variant="secondary"]').first
+    button_edge = secondary_button.evaluate('''el => ({
+      border: getComputedStyle(el).borderColor,
+      token: getComputedStyle(el.closest('.passion-ui')).getPropertyValue('--p-color-button-border').trim(),
+    })''')
+    assert button_edge['border'] == expected_button_edge, (expected_button_edge, button_edge)
     expect(panel.get_by_text('准备测试。点击"开始测试"按钮开始...')).to_be_visible()
     assert not probes
     for button in panel.locator('.batch-test-actions button').all():
@@ -85,6 +95,11 @@ def check(browser, args, width, theme):
     panel.get_by_role('button', name='测试全部模型', exact=True).click()
     expect(panel.locator('.batch-test-result')).to_have_count(3)
     expect(panel.locator('progress')).to_have_attribute('value', '3')
+    success = panel.locator('.batch-test-result [data-tone="success"]')
+    expect(success).to_have_count(2)
+    for badge in success.all():
+        expect(badge).to_have_css('color', 'rgb(5, 116, 73)' if theme == 'light' else 'rgb(74, 222, 153)')
+        expect(badge.locator('span').first).to_have_css('background-color', badge.evaluate('el => getComputedStyle(el).color'))
     expect(panel.locator('.batch-test-error')).to_contain_text('Synthetic upstream failure')
     assert len(probes) == 3
     panel.locator('.modal-body').evaluate('el => el.scrollTop = el.scrollHeight')

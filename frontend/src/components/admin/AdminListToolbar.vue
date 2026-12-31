@@ -86,8 +86,8 @@ async function closeFilters(event: KeyboardEvent) {
 .admin-list-filters { display: flex; flex-wrap: wrap; gap: var(--p-space-8); align-items: center; padding-top: var(--p-space-12); border-top: 1px solid var(--workspace-divider); }
 .admin-list-secondary { min-width: 0; }
 .admin-list-filter-toggle { display: none; align-items: center; justify-content: center; gap: var(--p-space-6); min-height: var(--p-size-control-default); padding: 0 var(--p-space-12); border: 1px solid var(--workspace-rule); border-radius: var(--p-radius-control); color: var(--workspace-muted); background: var(--workspace-control); font: var(--p-type-label); font-weight: 500; transition: color var(--p-motion-feedback), border-color var(--p-motion-feedback), background-color var(--p-motion-feedback); }
-.admin-list-filter-toggle.is-active { color: var(--p-color-text); border-color: var(--p-color-border-control); background: var(--p-color-active); }
-.admin-list-filter-toggle:focus-visible { outline: 2px solid rgb(var(--brand-rgb) / 50%); outline-offset: 2px; }
+.admin-list-filter-toggle.is-active { color: var(--p-color-text); border-color: var(--p-color-button-border); background: var(--p-color-active); }
+.admin-list-filter-toggle:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
 .admin-list-filter-count { display: inline-flex; min-width: 1.125rem; height: 1.125rem; align-items: center; justify-content: center; border-radius: 4px; background: var(--p-color-active); color: var(--p-color-text); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 1024px) {
   .admin-list-toolbar-inline { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.625rem; }

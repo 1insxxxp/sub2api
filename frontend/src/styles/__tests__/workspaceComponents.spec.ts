@@ -63,6 +63,7 @@ describe('workspace component adapters', () => {
 
   it('uses the login input focus shadow for direct and composite controls', () => {
     expect(passionSource).toContain('var(--p-color-input-focus)')
+    expect(passionSource).toContain('.passion-ui .p-button:not([data-variant="primary"]):not([data-variant="danger"]):not([data-variant="ghost"])')
     expect(pickerSource).toContain('var(--p-color-input-focus)')
     expect(source).toContain('border-color: var(--p-color-input-focus);')
     expect(source).not.toContain('focus:ring-primary-500/25')
@@ -70,15 +71,17 @@ describe('workspace component adapters', () => {
     expect(passionSource).toContain('box-shadow: var(--p-control-focus-shadow);')
     expect(pickerSource).toContain('box-shadow: var(--p-control-focus-shadow);')
     expect(source).toContain('box-shadow: var(--p-control-focus-shadow);')
-    expect(passionTokensSource).toContain('--p-public-entry-input-shadow-focus: 0 0 0 1px rgb(0 0 0 / 48%);')
-    expect(passionTokensSource).toContain('--p-public-entry-input-shadow-focus: 0 0 0 1px rgb(255 255 255 / 70%);')
+    expect(passionTokensSource).toContain('--p-public-entry-input-shadow-focus: 0 0 0 3px var(--p-color-input-focus-ring);')
+    expect(passionTokensSource).toContain('--p-color-input-border: #e8e8e8;')
+    expect(passionTokensSource).toContain('--p-color-button-border: #ebebeb;')
     expect(source).not.toContain('p-color-input-focus-ring')
     expect(source).toContain(":is(.input-error, .select-trigger-error, [aria-invalid='true'])")
   })
 
   it('overrides Tailwind dark universal borders on shared Passion controls', () => {
     expect(source).toContain('.passion-workspace-shell .passion-ui :is(.p-input, .p-textarea, .p-select-trigger)')
-    expect(source).toContain('border-color: var(--p-color-border-control);')
+    expect(source).toContain('border-color: var(--p-color-input-border);')
+    expect(source).toContain('border-color: var(--p-color-input-hover);')
     expect(source).toContain(".passion-ui .p-button:not([data-variant='primary']):not([data-variant='danger'])")
     expect(source).toContain(".passion-ui .p-button[data-variant='primary']")
   })
@@ -87,7 +90,7 @@ describe('workspace component adapters', () => {
     const focusedControl = source.match(/html\.workspace-console-theme\.passion-ui \.passion-workspace-shell \.passion-ui :is\(\.p-input, \.p-textarea, \.p-select-trigger\):is\(:focus, :focus-visible, :focus-within\)\s*\{([^}]*)\}/)?.[1]
     expect(focusedControl).toContain('border-color: var(--p-color-input-focus);')
     expect(focusedControl).toContain('box-shadow: var(--p-control-focus-shadow);')
-    const normalizedSelector = source.match(/(html\.workspace-console-theme\.passion-ui \.passion-workspace-shell \.passion-ui :is\(\.p-input, \.p-textarea, \.p-select-trigger\)[^{]+)\s*\{\s*border-color: var\(--p-color-border-control\);/)?.[1]
+    const normalizedSelector = source.match(/(html\.workspace-console-theme\.passion-ui \.passion-workspace-shell \.passion-ui :is\(\.p-input, \.p-textarea, \.p-select-trigger\)[^{]+)\s*\{\s*border-color: var\(--p-color-input-border\);/)?.[1]
     expect(normalizedSelector).toContain(":not([aria-invalid='true']):not(:has([aria-invalid='true']))")
     expect(normalizedSelector).toContain(':not(:focus):not(:focus-visible):not(:focus-within)')
   })
@@ -100,7 +103,7 @@ describe('workspace component adapters', () => {
 
   it('keeps legacy field hover borders neutral across palettes', () => {
     const block = source.match(/:is\(\.input, \.textarea, \.select-trigger, \.date-picker-trigger, \.search-input\):hover[^{}]*\{([^}]*)\}/)?.[1]
-    expect(block).toContain('border-color: var(--p-color-input-focus);')
+    expect(block).toContain('border-color: var(--p-color-input-hover);')
     expect(block).not.toContain('var(--p-color-brand)')
   })
 

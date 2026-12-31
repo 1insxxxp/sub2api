@@ -1647,7 +1647,7 @@ onBeforeUnmount(() => {
 .sidebar-account-subpanel-back:focus-visible,
 .sidebar-account-subpanel-reset:focus-visible,
 .sidebar-account-subpanel-close:focus-visible {
-  outline: 2px solid var(--p-color-focus, #2563eb);
+  outline: 2px solid var(--p-color-focus, #888888);
   outline-offset: 2px;
 }
 

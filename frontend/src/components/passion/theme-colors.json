@@ -23,11 +23,15 @@
       "brandSoft": "#edf4ff",
       "hover": "#f2f2f2",
       "active": "#ebeaeb",
-      "focus": "#2459c4",
-      "inputFocus": "#52525b",
-      "inputFocusRing": "transparent",
-      "success": "#2459c4",
-      "successSoft": "#edf4ff",
+      "focus": "#888888",
+      "buttonBorder": "#ebebeb",
+      "inputBorder": "#e8e8e8",
+      "inputHover": "#d1d1d1",
+      "inputFocus": "#959595",
+      "inputFocusRing": "rgb(0 0 0 / 14%)",
+      "success": "#057449",
+      "successSoft": "#e8f7ef",
+      "onSuccess": "#ffffff",
       "opsHealthy": "#057449",
       "opsHealthySoft": "#e8f7ef",
       "opsCritical": "#bf2636",
@@ -77,11 +81,15 @@
       "brandSoft": "#253113",
       "hover": "#171717",
       "active": "#262626",
-      "focus": "#b6f542",
-      "inputFocus": "#d4d4d8",
-      "inputFocusRing": "transparent",
-      "success": "#b6f542",
-      "successSoft": "#253113",
+      "focus": "#a3a3a3",
+      "buttonBorder": "#333333",
+      "inputBorder": "#383838",
+      "inputHover": "#555555",
+      "inputFocus": "#a3a3a3",
+      "inputFocusRing": "rgb(255 255 255 / 18%)",
+      "success": "#4ade99",
+      "successSoft": "#102e21",
+      "onSuccess": "#0a0a0a",
       "opsHealthy": "#4ade99",
       "opsHealthySoft": "#102e21",
       "opsCritical": "#ff7e83",
@@ -121,7 +129,6 @@
         "onBrand": "#ffffff",
         "brandRgb": "0 108 98",
         "brandSoft": "#e7f5f1",
-        "focus": "#00786e",
         "chart1": "#007d71"
       },
       "dark": {
@@ -130,7 +137,6 @@
         "onBrand": "#08221d",
         "brandRgb": "99 225 200",
         "brandSoft": "#163b34",
-        "focus": "#72e9d1",
         "chart1": "#63e1c8"
       }
     },
@@ -141,7 +147,6 @@
         "onBrand": "#ffffff",
         "brandRgb": "172 61 80",
         "brandSoft": "#fff0f2",
-        "focus": "#ac3d50",
         "chart1": "#ac3d50"
       },
       "dark": {
@@ -150,7 +155,6 @@
         "onBrand": "#36131c",
         "brandRgb": "255 163 177",
         "brandSoft": "#44242e",
-        "focus": "#ffa3b1",
         "chart1": "#ffa3b1"
       }
     },
@@ -161,7 +165,6 @@
         "onBrand": "#ffffff",
         "brandRgb": "67 77 92",
         "brandSoft": "#edf0f4",
-        "focus": "#434d5c",
         "chart1": "#526276"
       },
       "dark": {
@@ -170,7 +173,6 @@
         "onBrand": "#1b2129",
         "brandRgb": "197 205 217",
         "brandSoft": "#323a46",
-        "focus": "#c5cdd9",
         "chart1": "#c5cdd9"
       }
     }

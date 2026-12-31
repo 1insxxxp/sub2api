@@ -119,7 +119,7 @@ html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
 
 html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
   :is([class~='border-primary-500'], [class~='border-primary-600'], [class~='border-primary-700']) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-border-subtle);
 }
 
 html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
@@ -165,7 +165,7 @@ html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-conten
 
 html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
   :is([class~='dark:border-primary-500'], [class~='dark:border-primary-600'], [class~='dark:border-primary-700']) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-border-subtle);
 }
 
 html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)

@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-project-control-states",
+      "source": "https://vercel.com/passion-f6d0",
+      "observed": ["Clicked Search Projects, tabbed to Filter and Sort Projects, and opened its menu with the pointer", "Reference screenshots: #e8e8e8 input edge, #959595 focused edge and 3px #d7d7d7 spread on #fafafa; secondary button edge about #ebebeb"],
+      "passionRule": "Use one shared neutral field edge, including mobile and dialogs. Keep keyboard feedback neutral instead of the reference's blue Tab outline. Ghost buttons have no visible border or pressed inset stroke.",
+      "patterns": ["SurfaceField", "WorkspaceShell"],
+      "components": ["PInput", "PTextarea", "PSelect", "PSearchInput", "PButton", "PIconButton"],
+      "implementation": ["frontend/src/components/passion/passion.css", "frontend/src/styles/workspace-components.css"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/inputs.md", "docs/design/specs/actions.md", "frontend/passion-preview/check_account_test.py", "frontend/passion-preview/check_usage.py"]
+    },
+    {
       "id": "vercel-mobile-light-workspace",
       "source": "https://vercel.com/passion-f6d0",
       "observed": ["User-provided 440px mobile reference: white header and work surfaces on a #fafafa canvas", "32px outlined segmented track with a #f2f2f2 inset selection", "Small outlined icon above the empty message"],

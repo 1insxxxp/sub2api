@@ -170,8 +170,8 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :where(.user-us
 .usage-filter-grid > div { width: 100%; min-width: 0; }
 .usage-filter-grid .input-label { display: block; margin-block-end: 6px; color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .usage-column-control { position: relative; }
-.usage-column-control > button { display: grid; place-items: center; width: max(var(--p-target), 36px); min-height: max(var(--p-target), 36px); border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
-.usage-column-control > button[aria-expanded='true'] { border-color: var(--p-color-border-control); color: var(--p-color-text); background: var(--p-color-active); }
+.usage-column-control > button { display: grid; place-items: center; width: max(var(--p-target), 36px); min-height: max(var(--p-target), 36px); border: 1px solid var(--p-color-button-border); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
+.usage-column-control > button[aria-expanded='true'] { border-color: var(--p-color-button-border); color: var(--p-color-text); background: var(--p-color-active); }
 .usage-column-menu { position: absolute; z-index: var(--p-layer-popover); inset-block-start: calc(100% + 6px); inset-inline-end: 0; width: min(240px, calc(100vw - 32px)); max-height: 320px; overflow: auto; padding: 4px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-raised); box-shadow: var(--p-color-shadow-popover); }
 .usage-column-menu > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: max(var(--p-target), 36px); padding: 8px; border-radius: var(--p-radius-small); font: var(--p-type-label); }
 .usage-column-menu > button:hover { background: var(--p-color-hover); }

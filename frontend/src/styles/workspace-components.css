@@ -72,8 +72,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is([class*='te
 }
 
 /* Legacy green utility classes are status accents in older pages. Keep them
- * aligned with the active Passion accent: blue in light mode and fluorescent
- * green in dark mode. */
+ * aligned with the shared semantic success color in both themes. */
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(
   [class*='text-green-'], [class*='text-emerald-'], [class*='text-lime-']
 ) {
@@ -105,7 +104,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is([class*='fo
  * the base Passion controls and can leave them blue-gray. Workspace controls
  * use the explicit neutral tokens in both color modes. */
 html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui :is(.p-input, .p-textarea, .p-select-trigger):not(:focus):not(:focus-visible):not(:focus-within):not([aria-invalid='true']):not(:has([aria-invalid='true'])) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-border);
 }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui :is(.p-input, .p-textarea, .p-select-trigger):is(:focus, :focus-visible, :focus-within) {
@@ -115,8 +114,9 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui :is
 }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui .p-button:not([data-variant='primary']):not([data-variant='danger']) {
-  border-color: var(--p-color-border-subtle);
+  border-color: var(--p-color-button-border);
 }
+html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui .p-button[data-variant='ghost'] { border-color: transparent; }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui .p-button[data-variant='primary'] {
   border-color: transparent;
@@ -276,7 +276,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(input[type=
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(input:not([type]), input[type='text'], input[type='email'], input[type='password'], input[type='number'], input[type='search'], input[type='url'], input[type='tel'], input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month'], input[type='week'], select, textarea):not(.input):not(.search-input):not(:where(.p-input > input, .p-textarea)) {
   min-height: var(--workspace-control-height);
-  border: 1px solid var(--p-color-border-control);
+  border: 1px solid var(--p-color-input-border);
   border-radius: var(--workspace-radius);
   background: var(--p-color-surface);
   color: var(--p-color-text);
@@ -301,14 +301,14 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .btn:focus-visi
 }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.input, .textarea, .select-trigger, .date-picker-trigger, .search-input) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-border);
   background: var(--p-color-surface);
   color: var(--p-color-text);
   box-shadow: none;
 }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.input, .textarea, .select-trigger, .date-picker-trigger, .search-input):hover:not(:disabled):not([aria-disabled='true']) {
-  border-color: var(--p-color-input-focus);
+  border-color: var(--p-color-input-hover);
   background: var(--p-color-surface);
 }
 
@@ -342,14 +342,14 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-primary:ho
 }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-secondary {
-  border-color: var(--p-color-border-subtle);
+  border-color: var(--p-color-button-border);
   background: var(--p-color-surface);
   color: var(--p-color-text);
   box-shadow: none;
 }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-secondary:hover:not(:disabled) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-hover);
   background: var(--p-color-hover);
 }
 
@@ -370,7 +370,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn-danger
 }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-danger { background: var(--p-color-danger); }
-html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-success { background: var(--p-color-success); color: #fff; }
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-success { background: var(--p-color-success); color: var(--p-color-on-success); }
 html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-warning { background: var(--p-color-warning); color: #fff; }
 
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn-sm, .btn-icon) {

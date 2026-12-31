@@ -115,9 +115,9 @@
 ### 状态和动效
 
 - 每个公共组件至少登记 default、hover、focus-visible、pressed、disabled、loading 或 invalid 中适用的状态。
-- 输入聚焦只强化中性边界，不显示外扩光圈或改变尺寸；按钮、菜单项等非输入控件保留独立键盘焦点指示。
+- 2026-12-31 对照 Projects：点击 Search Projects，Tab 至 Filter and Sort Projects，再点击打开菜单。浅色边界按用户原图取样：输入 `#e8e8e8`，按钮约 `#ebebeb`；聚焦 `#959595`，贴边 3px 中性灰影。按本站要求，按钮键盘提示用中性色替代参考页蓝框，鼠标按下不描边。
 - 动效使用现有 `tokens.json` 的短促过渡和统一缓动，不通过缩放控件造成布局抖动。
-- `prefers-reduced-motion` 下直接显示最终状态。输入的 hover 和 focus 仅改变中性边界，不显示光圈且不改变尺寸。
+- `prefers-reduced-motion` 下直接显示最终状态。输入的 hover 和 focus 不改变尺寸，组合输入只由外壳绘制一次边界和灰影。
 - 触屏不依赖 hover。需要展示详情时使用点按、键盘或显式入口，滚动期间不阻止页面惯性滚动。
 
 ### 响应式

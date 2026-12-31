@@ -346,7 +346,7 @@ const submitJump = () => {
 .pagination-compact .pagination-mobile-controls > button:disabled,
 .pagination-compact nav > button:disabled { opacity: 0.35; box-shadow: none; }
 .pagination-compact .pagination-mobile-controls > button:focus-visible,
-.pagination-compact nav > button:focus-visible { outline: 2px solid rgb(var(--brand-rgb) / 0.6); outline-offset: 2px; }
+.pagination-compact nav > button:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
 .pagination-compact nav > button[aria-current="page"] {
   border-color: var(--pagination-rule);
   background: var(--pagination-surface);

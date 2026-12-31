@@ -34,8 +34,8 @@ type Methods = FocusMethods
 | --- | --- |
 | default | variant 对应当前色盘的实心主操作、边框、透明或独立危险实心。 |
 | hover | 主按钮 primaryHover/onPrimary，中性按钮 hover/text，危险按钮保持 danger/onDanger。 |
-| focus-visible | 独立外环，不改变宽度。 |
-| pressed | 中性使用 active/text，主按钮 primaryHover/onPrimary，危险按钮保持 danger/onDanger 并加内侧轮廓。不缩放或移动。 |
+| focus-visible | 键盘使用中性提示，鼠标点击不保留轮廓，不改变宽度。 |
+| pressed | 次按钮使用 buttonBorder 与 active/text，主按钮 primaryHover/onPrimary，危险按钮保持 danger/onDanger。无内侧描边，不缩放或移动。 |
 | selected | 仅 pressed 属性为真时 aria-pressed=true，不能与展开混淆。 |
 | disabled | 原生禁用，不发 click，说明保留在旁。浅色主按钮（含兼容的 `.btn-primary`）保持 primary 黑底，不降低按钮整体透明度。前景色按 onPrimary 65% 与 primary 35% 混合，保留禁用光标。深色及其他变体沿用原有状态。 |
 | readonly | 不适用。 |
@@ -95,7 +95,7 @@ type Methods = FocusMethods
 | --- | --- |
 | default | ghost 为透明，图标 textSecondary，其他 variant 遵循 PButton。 |
 | hover | ghost/secondary 使用 hover 底色和 text 图标，primary/danger 保持 PButton 对应色对。 |
-| focus-visible | 外环与相同说明提示。 |
+| focus-visible | 中性焦点与相同说明提示。行内明细图标以底色和图标深浅反馈，不绘制方框。 |
 | pressed | 中性使用 active/text，primary/danger 遵循 PButton，不旋转或位移按钮。 |
 | selected | pressed 或 expanded 分别提供正确语义与 brandSoft 标记。 |
 | disabled | 原生禁用，原因由旁边说明入口提供。 |

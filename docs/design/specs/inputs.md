@@ -41,9 +41,9 @@ label/help/error 独立用法可组合字段层，外层已经 PFormField 时不
 
 | 状态 | 规则 |
 | --- | --- |
-| default | surface、text、borderControl，placeholder 使用 textSecondary。 |
-| hover | 轻微边界变化，保持 1px。 |
-| focus-visible | 所有单行输入、搜索、文本域、日期和选择控件使用 `--p-control-focus-shadow` 强化 Passion 中性灰边界，不显示外扩光圈。颜色按浅深主题取灰阶，但不随蓝、青绿、珊瑚或石墨主题色盘改变。鼠标与键盘聚焦保持一致的 1px 边界，不改变高度。 |
+| default | surface、text、inputBorder，placeholder 使用 textSecondary。 |
+| hover | 未禁用的字段使用 inputHover，保持 1px。 |
+| focus-visible | 单行输入、搜索、文本域、日期和选择控件使用 inputFocus 与 `--p-control-focus-shadow`。浅色 1px 灰边紧贴 3px 中性灰影，深色使用对应灰阶；不叠加内层输入轮廓。移动端只在可见表面绘制，不改变触控区域。 |
 | pressed | 不适用，原生光标定位。 |
 | selected | 原生文本选择，不自定义成条目选中。 |
 | disabled | 原生禁用，值保留，不发修改事件。 |
@@ -87,7 +87,7 @@ label/help/error 独立用法可组合字段层，外层已经 PFormField 时不
 | --- | --- |
 | 默认状态 | 使用主题输入表面和 1px 中性内侧边界。 |
 | 悬停状态 | 增强中性边界，不改变尺寸；禁用或错误状态不覆盖各自状态。 |
-| 聚焦状态 | 使用 `--p-control-focus-shadow` 只强化中性边界，不显示外扩光圈，焦点变化不移动周边字段。 |
+| 聚焦状态 | 使用 `--p-control-focus-shadow` 绘制贴边灰影，焦点变化不移动周边字段。 |
 | 错误状态 | 1px danger 边界；聚焦时保持 danger 边界且不显示外扩光圈，错误文字由字段层展示。 |
 | 自动填充状态 | 覆盖 `:autofill` 和 `:-webkit-autofill` 的浏览器默认底色、文字和光标颜色，匹配当前主题输入表面，避免蓝灰填充块或色带。 |
 | 禁用与只读状态 | 保持 `PInput` 原生语义与基础规范，不因认证主题恢复可编辑状态。 |
@@ -390,7 +390,7 @@ type Methods = FocusMethods
 
 ### 视觉与状态
 
-方框 16，圆角 4，图文间距 8，点击 label 及周围占位最小 44。选中实色 brand 配可辨勾号，部分选中为横线。
+方框 16，圆角 4，图文间距 8，点击 label 及周围占位最小 44。选中实色 primary 配可辨勾号，部分选中为横线。
 
 | 状态 | 规则 |
 | --- | --- |

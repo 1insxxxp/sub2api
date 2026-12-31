@@ -997,7 +997,7 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
 }
 
 .auth-verify-action:focus-visible {
-  outline: 2px solid var(--p-color-brand);
+  outline: 2px solid var(--p-color-focus);
   outline-offset: 2px;
   border-radius: 4px;
 }

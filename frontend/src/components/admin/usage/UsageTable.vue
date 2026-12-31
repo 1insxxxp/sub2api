@@ -881,7 +881,10 @@ const formatDuration = (ms: number | null | undefined): string => {
 </script>
 
 <style scoped>
-.usage-detail-trigger { flex: none; color: var(--p-color-text-secondary); }
+.usage-detail-trigger { flex: none; border: 0 !important; color: var(--p-color-text-secondary); box-shadow: none !important; outline: none; }
+.usage-detail-trigger::before { content: none !important; }
+.usage-detail-trigger:hover, .usage-detail-trigger[aria-expanded='true'] { border: 0 !important; background: var(--p-color-hover); color: var(--p-color-text); box-shadow: none !important; }
+.usage-detail-trigger:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: -3px; box-shadow: none !important; }
 @media (max-width: 1023px) {
   .usage-detail-trigger.p-icon-button { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
 }

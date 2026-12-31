@@ -82,7 +82,7 @@ check(tokens.layers.popover < tokens.layers.modalBase && tokens.layers.modalBase
 check(new Set(tokens.spacing).size === tokens.spacing.length && tokens.spacing.every((value, index, list) => index === 0 || value > list[index - 1]), 'Spacing scale must be unique and sorted')
 check(JSON.stringify(Object.keys(tokens.themes.light).sort()) === JSON.stringify(Object.keys(tokens.themes.dark).sort()), 'Theme keys differ')
 check(tokens.defaultPalette === 'blue' && tokens.palettes?.blue, 'Default palette must retain the blue compatibility key')
-const paletteKeys = ['brand', 'brandHover', 'onBrand', 'brandRgb', 'brandSoft', 'focus', 'chart1']
+const paletteKeys = ['brand', 'brandHover', 'onBrand', 'brandRgb', 'brandSoft', 'chart1']
 for (const [name, palette] of Object.entries(tokens.palettes)) {
   check(/^[a-z]+$/.test(name), `Invalid palette id ${name}`)
   check(JSON.stringify(Object.keys(palette.light).sort()) === JSON.stringify(Object.keys(palette.dark).sort()), `Palette keys differ for ${name}`)
@@ -106,6 +106,7 @@ for (const [name, theme] of variants) {
   pair('onBrand', 'brand', 4.5)
   pair('onBrand', 'brandHover', 4.5)
   pair('onDanger', 'danger', 4.5)
+  pair('onSuccess', 'success', 4.5)
   pair('onPrimary', 'primary', 4.5)
   pair('onPrimary', 'primaryHover', 4.5)
   for (const background of ['surface', 'canvas', 'brandSoft', 'surfaceRaised', 'hover']) pair('brand', background, 4.5)

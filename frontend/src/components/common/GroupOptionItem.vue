@@ -170,8 +170,8 @@ const peakRateTitle = computed(() => {
 
 .select-option-focused .group-option,
 :focus-visible > .group-option {
-  border-color: var(--p-color-input-focus, #52525b);
-  outline: 2px solid var(--p-color-input-focus, #52525b);
+  border-color: var(--p-color-input-focus, #959595);
+  outline: 2px solid var(--p-color-input-focus, #959595);
   outline-offset: 1px;
 }
 

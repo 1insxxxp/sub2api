@@ -20,10 +20,12 @@ html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(
   color: var(--p-color-text);
   box-shadow: none;
 }
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .btn-secondary:not(:disabled) { border-color: var(--p-color-button-border); }
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.input, .select-trigger, .date-picker-trigger):hover:not(:disabled):not(.input-error, .select-trigger-error, [aria-invalid='true']) { border-color: var(--p-color-input-hover); }
 html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.p-input, .p-textarea):is(:focus, :focus-visible, :focus-within):not(:has([aria-invalid='true'])) {
   border-color: var(--p-color-input-focus);
   outline: none;
-  box-shadow: none;
+  box-shadow: var(--p-control-focus-shadow);
 }
 html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.p-input, .p-textarea):has([aria-invalid='true']):is(:focus, :focus-visible, :focus-within),
 html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .p-textarea[aria-invalid='true']:is(:focus, :focus-visible, :focus-within) {
@@ -35,7 +37,7 @@ html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .p-t
 html.admin-console-theme.passion-ui :is(.app-shell-content.passion-ui, .modal-overlay.passion-ui) :is(.p-input, .p-textarea):is(:focus, :focus-visible, :focus-within):not(:has([aria-invalid='true'])) {
   border-color: var(--p-color-input-focus);
   outline: none;
-  box-shadow: none;
+  box-shadow: var(--p-control-focus-shadow);
 }
 html.admin-console-theme.passion-ui :is(.app-shell-content.passion-ui, .modal-overlay.passion-ui) :is(.p-input, .p-textarea):has([aria-invalid='true']):is(:focus, :focus-visible, :focus-within),
 html.admin-console-theme.passion-ui :is(.app-shell-content.passion-ui, .modal-overlay.passion-ui) .p-textarea[aria-invalid='true']:is(:focus, :focus-visible, :focus-within) {
@@ -44,7 +46,7 @@ html.admin-console-theme.passion-ui :is(.app-shell-content.passion-ui, .modal-ov
   box-shadow: none;
 }
 html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.input, .select-trigger, .date-picker-trigger):not(.input-error, .select-trigger-error, [aria-invalid='true']) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-border);
 }
 html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .btn-primary {
   border-radius: var(--p-radius-control);
@@ -64,12 +66,12 @@ html.admin-console-theme.passion-ui :is(.admin-action-menu, .dropdown, .select-d
 html.admin-console-theme.passion-ui .select-option-selected { color: var(--p-color-text); background: var(--p-color-hover); }
 html.admin-console-theme.passion-ui .select-option-focused { background: var(--p-color-hover); }
 html.admin-console-theme.passion-ui :is(.select-trigger, .date-picker-trigger, .select-trigger-open):not(.select-trigger-error):not([aria-invalid='true']) {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-border);
   box-shadow: none;
 }
 html.admin-console-theme.passion-ui :is(.select-trigger, .date-picker-trigger, .select-trigger-open):not(.select-trigger-error):not([aria-invalid='true']):is(:focus, :focus-visible, :focus-within, .select-trigger-open) {
   border-color: var(--p-color-input-focus);
-  box-shadow: none;
+  box-shadow: var(--p-control-focus-shadow);
   outline: none;
 }
 html.admin-console-theme.passion-ui .modal-overlay {

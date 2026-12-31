@@ -54,17 +54,21 @@ test('keeps light model status signals independent of the accent palette', () =>
   )
 })
 
-test('keeps neutral input focus consistent across accent palettes', () => {
-  assert.equal(tokens.themes.light.inputFocus, '#52525b')
-  assert.equal(tokens.themes.dark.inputFocus, '#d4d4d8')
+test('keeps neutral field and button edges and green success independent of accents', () => {
+  const { inputBorder, inputHover, buttonBorder, inputFocus, inputFocusRing } = tokens.themes.light
+  assert.deepEqual([inputBorder, inputHover, buttonBorder, inputFocus, inputFocusRing],
+    ['#e8e8e8', '#d1d1d1', '#ebebeb', '#959595', 'rgb(0 0 0 / 14%)'])
+  assert.equal(tokens.public.entry.light.inputShadowFocus, '0 0 0 3px var(--p-color-input-focus-ring)')
+  assert.equal(tokens.public.entry.dark.inputShadowFocus, '0 0 0 3px var(--p-color-input-focus-ring)')
   for (const mode of ['light', 'dark']) {
-    assert.equal(tokens.themes[mode].inputFocusRing, 'transparent')
-    for (const palette of Object.values(tokens.palettes)) assert.equal(palette[mode].inputFocus, undefined)
+    const theme = tokens.themes[mode]
+    assert.equal(theme.success, mode === 'light' ? '#057449' : '#4ade99')
+    assert.match(theme.focus, /^#([\da-f]{2})\1\1$/)
+    for (const key of ['focus', 'inputFocus', 'inputFocusRing', 'inputBorder', 'inputHover', 'buttonBorder', 'success', 'successSoft', 'onSuccess']) {
+      assert.ok(theme[key])
+      for (const palette of Object.values(tokens.palettes)) assert.equal(palette[mode][key], undefined)
+    }
   }
-  const css = styles(tokens)
-  assert.match(css, /--p-color-input-focus: #52525b;/)
-  assert.match(css, /--p-color-input-focus: #d4d4d8;/)
-  assert.match(css, /--p-public-entry-input-shadow-focus: 0 0 0 1px rgb\(0 0 0 \/ 48%\)/)
 })
 
 test('generates explicit light and dark palette selectors inside Passion UI only', () => {

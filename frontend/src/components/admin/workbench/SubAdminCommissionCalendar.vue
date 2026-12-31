@@ -354,7 +354,7 @@ watch(visibleDayRows, (rows) => {
 .calendar-cell[data-level="2"] { --heat: 13%; }
 .calendar-cell[data-level="3"] { --heat: 20%; }
 .calendar-cell[data-level="4"] { --heat: 28%; }
-.calendar-cell[data-inspected=true] { box-shadow: inset 0 0 0 1.5px var(--metric); }
+.calendar-cell[data-inspected=true] { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .calendar-cell:disabled { color: var(--p-color-text-secondary); }
 .day-snapshot { border-top: 1px solid var(--p-color-border-subtle); margin-top: var(--p-space-12); padding-top: var(--p-space-12); }
 .day-snapshot time { font: var(--p-type-label); }

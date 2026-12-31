@@ -95,7 +95,7 @@
 .profile-summary .p-stat + .p-stat { border-inline-start: 1px solid var(--p-color-border-subtle); padding-inline-start: 16px; }
 .profile-form { display: grid; gap: 16px; min-width: 0; }
 .profile-form .p-input {
-  border-color: var(--p-color-border-control);
+  border-color: var(--p-color-input-border);
   background: var(--p-color-surface);
   box-shadow: none;
   transition: background-color var(--p-motion-control), border-color var(--p-motion-control), box-shadow var(--p-motion-control);
@@ -106,6 +106,7 @@
   box-shadow: var(--p-control-focus-shadow);
   outline: none;
 }
+.profile-form .p-input:hover:not(:focus-within):not(:has([aria-invalid='true'])) { border-color: var(--p-color-input-hover); }
 .profile-form .p-input > input {
   border: 0;
   background: transparent;
@@ -171,7 +172,7 @@
   width: 100%;
   min-width: 0;
   height: 44px;
-  border: 1px solid var(--p-color-border-control);
+  border: 1px solid var(--p-color-input-border);
   border-radius: var(--p-radius-control);
   background: var(--p-color-surface);
   color: var(--p-color-text);
@@ -180,6 +181,7 @@
   text-align: center;
 }
 .profile-otp input:focus { border-color: var(--p-color-input-focus); outline: none; box-shadow: var(--p-control-focus-shadow); }
+.profile-otp input:hover:not(:focus):not(:disabled) { border-color: var(--p-color-input-hover); }
 
 @media (min-width: 1024px) {
   .user-settings-layout {
