@@ -1858,7 +1858,7 @@ func availableModelsForAccounts(accounts []Account, platform string) []string {
 
 		mapping := acc.GetModelMapping()
 		if len(mapping) > 0 {
-			for model := range mapping {
+			for model, mapped := range mapping {
 				// Accounts pulled in through mixed scheduling only contribute the
 				// models that belong to the listing platform (e.g. an antigravity
 				// account's claude-* mappings must not surface on a gemini group).
@@ -1866,6 +1866,9 @@ func availableModelsForAccounts(accounts []Account, platform string) []string {
 					continue
 				}
 				hasAnyMapping = true
+				if strings.TrimSpace(mapped) == "" {
+					continue
+				}
 				if shouldHideUnavailableProviderModel(&acc, model) {
 					continue
 				}

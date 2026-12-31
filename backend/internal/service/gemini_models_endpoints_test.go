@@ -38,6 +38,41 @@ func decodeGeminiModelNames(t *testing.T, body []byte) []string {
 	return names
 }
 
+func TestGeminiDeclaredModelIDsOmitsEmptyMappingTargets(t *testing.T) {
+	groupID := int64(8)
+	accounts := []Account{{
+		Platform: PlatformGemini,
+		Credentials: map[string]any{
+			"model_mapping": map[string]any{
+				"ms/gemini-4-neon":     "",
+				"ms/gemini-4-carbon":   "gemini-4-carbon",
+				"ms/gemini-4-hydrogen": "  ",
+			},
+		},
+	}}
+	svc := newGeminiModelsEndpointsTestService(accounts, nil)
+
+	models, err := svc.DeclaredModelIDs(context.Background(), &groupID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"ms/gemini-4-carbon"}, models)
+}
+
+func TestGeminiDeclaredModelIDsKeepsEmptyCatalogWhenAllMappingsAreUnroutable(t *testing.T) {
+	groupID := int64(8)
+	accounts := []Account{{
+		Platform: PlatformGemini,
+		Credentials: map[string]any{
+			"model_mapping": map[string]any{"ms/gemini-4-neon": ""},
+		},
+	}}
+	svc := newGeminiModelsEndpointsTestService(accounts, nil)
+
+	models, err := svc.DeclaredModelIDs(context.Background(), &groupID)
+	require.NoError(t, err)
+	require.NotNil(t, models, "a configured but unroutable mapping must not fall through to a raw upstream catalog")
+	require.Empty(t, models)
+}
+
 func TestSelectAccountForModelsEndpoints_VertexServiceAccountOnlyGroup(t *testing.T) {
 	groupID := int64(8)
 	vertex := *vertexModelSyncTestAccount(nil)
