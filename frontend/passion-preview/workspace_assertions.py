@@ -48,6 +48,20 @@ def light_color(token):
     return 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(_LIGHT[token].removeprefix('#')))
 
 
+def assert_mobile_button_surfaces(buttons):
+    """The hit box extends past the rounded face, but its fill must not."""
+    assert buttons.count() > 0
+    failures = buttons.evaluate_all('''items => items.flatMap(button => {
+        const style = getComputedStyle(button), face = getComputedStyle(button, '::before');
+        const inset = {compact: 6, default: 4, comfortable: 2}[button.dataset.size];
+        if (button.offsetHeight >= 44 && button.offsetWidth >= 44 && style.backgroundClip === 'content-box' &&
+            parseFloat(face.top) === inset && parseFloat(face.bottom) === inset &&
+            parseFloat(style.paddingTop) >= inset && parseFloat(style.paddingBottom) >= inset) return [];
+        return [{label: button.innerText, padding: style.padding, inset: face.inset, clip: style.backgroundClip}];
+    })''')
+    assert not failures, failures
+
+
 def assert_placeholder_typography(field):
     actual = field.evaluate('''el => {
         const style = getComputedStyle(el, '::placeholder')

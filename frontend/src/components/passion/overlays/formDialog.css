@@ -186,10 +186,13 @@
   --p-height: var(--p-size-control-compact);
   min-height: var(--p-target);
   max-width: 100%;
-  padding-block: 0;
   font: 500 0.875rem/1.25rem var(--p-font-sans);
   border-radius: var(--p-radius-control);
   white-space: normal;
+}
+/* PButton uses its padding to keep the mobile fill inside the rounded face. */
+.p-form-dialog:not([data-side], .p-confirm-dialog) > .p-form-panel > footer :is(button, .btn):not(.p-button) {
+  padding-block: 0;
 }
 .p-form-dialog:not([data-side], .p-confirm-dialog) > .p-form-panel > footer > button:last-child,
 .p-form-dialog:not([data-side], .p-confirm-dialog) > .p-form-panel > footer > div:only-child > button:nth-child(2):last-child {

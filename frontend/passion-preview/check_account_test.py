@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 from check_admin import ADMIN, mock_api
 from check_operations import MOCKS
 from check_public import intercept
+from workspace_assertions import assert_mobile_button_surfaces
 
 
 MODELS = [dict(id='gpt-first', display_name='GPT-' + 'long-model-name-' * 6),
@@ -87,6 +88,8 @@ def check(browser, args, width, theme):
     assert button_edge['border'] == expected_button_edge, (expected_button_edge, button_edge)
     expect(panel.get_by_text('准备测试。点击"开始测试"按钮开始...')).to_be_visible()
     assert not probes
+    if width < 768:
+        assert_mobile_button_surfaces(panel.locator('.batch-test-actions .p-button'))
     for button in panel.locator('.batch-test-actions button').all():
         expect(button).to_be_in_viewport(ratio=0.99)
         if width < 1024:

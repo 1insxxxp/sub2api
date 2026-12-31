@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from check_public import intercept
+from workspace_assertions import assert_mobile_button_surfaces
 
 
 USER = dict(id=23, role='user', username='Fixture', email='fixture@example.invalid', status='active')
@@ -76,7 +77,8 @@ def check(browser, args, width, theme):
     expect(root.locator('.order-amount').first).to_contain_text('$2.00')
     if width < 640:
         strip = root.locator('.orders-switch')
-        expect(root).to_have_css('row-gap', '8px')
+        # The mobile workspace overrides the default section spacing in light mode.
+        expect(root).to_have_css('row-gap', '16px' if theme == 'light' else '24px')
         expect(root.locator('.order-results')).to_have_css('border-top-width', '0px')
         assert root.locator('.p-toolbar .p-controls').evaluate('''row => {
           const controls = [...row.querySelectorAll('button')];
@@ -194,6 +196,8 @@ def check(browser, args, width, theme):
     cancel_dialog = page.get_by_role('dialog', name='取消订单')
     cancel.press('Enter')
     expect(cancel_dialog).to_contain_text('#1')
+    if width < 768:
+        assert_mobile_button_surfaces(cancel_dialog.locator('footer .p-button'))
     page.keyboard.press('Escape')
     expect(cancel_dialog).to_have_count(0)
     assert not mutations
@@ -206,6 +210,8 @@ def check(browser, args, width, theme):
     submit = refund_dialog.locator('footer button').last
     refund_dialog.locator('textarea').fill('   ')
     expect(submit).to_be_disabled()
+    if width < 768:
+        assert_mobile_button_surfaces(refund_dialog.locator('footer .p-button'))
     refund_dialog.locator('textarea').fill('  fixture  ')
     submit.click()
     expect(refund_dialog).to_have_count(0)
