@@ -127,6 +127,11 @@ describe('workspace component adapters', () => {
     expect(passionSource).not.toContain('.p-switch[aria-checked="true"] > span { background: var(--p-color-brand); }')
   })
 
+  it('keeps visible gaps between mobile check-in calendar tiles', () => {
+    expect(checkinPageSource.match(/\.checkin-calendar-grid \{ padding-inline: var\(--p-space-4\); gap: var\(--p-space-4\); \}/g))
+      .toHaveLength(2)
+  })
+
   it('keeps browser text selection separate from neutral control selection', () => {
     expect(workspaceShellSource).not.toContain('--brand-selection-bg:')
     expect(workspaceShellSource).not.toContain('--brand-selection-text:')
