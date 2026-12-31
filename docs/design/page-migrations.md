@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 2026-12-31 桌面搜索动效
+
+[SidebarSearch](specs/navigation.md) 的面板与输入行从侧栏按钮原位展开，背景及搜索结果分别淡入，不改变搜索与权限逻辑。`check_keys.py` 的共享侧栏检查覆盖开场、中间帧、终态及减少动态设置，用户和管理导航共用。
+
 ## 2026-12-31 账户浮层
 
 [SidebarAccountPopover](specs/navigation.md#工作区账户浮层) 将头像保留在触发器，顶部身份链接打开个人资料，菜单图标右对齐，退出使用中性分区。窄屏限制在抽屉内，入口显隐保留二级面板。回归入口：`check_account_navigation.py --panel-only`、`check_sidebar_balance.py`。

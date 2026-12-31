@@ -12,6 +12,7 @@ const emit = defineEmits<{ navigate: [path: string] }>()
 const { t } = useI18n()
 const route = useRoute()
 const listId = useId()
+const trigger = ref<HTMLButtonElement>()
 const panel = ref<HTMLDialogElement>()
 const field = ref<InstanceType<typeof PSearchInput>>()
 const list = ref<HTMLElement>()
@@ -21,7 +22,11 @@ const active = ref(0)
 const results = computed(() => sidebarSearchResults(props.sections, query.value))
 
 async function open() {
-  if (opened.value) return
+  if (opened.value || !trigger.value || !panel.value) return
+  const bounds = trigger.value.getBoundingClientRect()
+  for (const key of ['left', 'top', 'width', 'height'] as const) {
+    panel.value.style.setProperty(`--find-${key}`, `${bounds[key]}px`)
+  }
   opened.value = true
   await nextTick()
   if (!opened.value) return
@@ -76,7 +81,7 @@ function selectActive() {
 </script>
 
 <template>
-  <button type="button" class="sidebar-find" aria-haspopup="dialog" aria-keyshortcuts="F"
+  <button ref="trigger" type="button" class="sidebar-find" aria-haspopup="dialog" aria-keyshortcuts="F"
     :aria-label="t('nav.findPage')" :aria-expanded="opened" @click="open">
     <PIcon name="search" />
     <span>{{ t('nav.findPage') }}</span>
@@ -142,6 +147,8 @@ kbd {
   font: 400 12px/16px var(--p-font-sans);
 }
 .sidebar-find-panel {
+  --find-list-height: min(296px, calc(100dvh - var(--p-size-header) - 64px));
+  --find-expand-duration: 220ms;
   position: fixed;
   inset: calc(var(--p-size-header) - 4px) auto auto 2px;
   width: min(388px, calc(100vw - 8px));
@@ -166,7 +173,7 @@ kbd {
 .sidebar-find-panel button { padding: var(--p-space-6) 0; }
 .sidebar-find-panel button:hover kbd { background: var(--p-color-hover); }
 .find-list {
-  max-height: min(296px, calc(100dvh - var(--p-size-header) - 64px));
+  max-height: var(--find-list-height);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -188,7 +195,39 @@ kbd {
 .find-label > :first-child { font-weight: 500; color: var(--p-color-text); }
 .sidebar-find-panel p { padding: var(--p-space-24); text-align: center; color: var(--p-color-text-secondary); }
 @media (prefers-reduced-motion: no-preference) {
-  .sidebar-find-panel[open] { animation: find-open var(--p-motion-overlay-enter) var(--p-motion-easing); }
-  @keyframes find-open { from { opacity: 0; transform: translateY(-3px); } }
+  .sidebar-find-panel[open] {
+    animation: find-expand var(--find-expand-duration) var(--p-motion-easing);
+  }
+  .sidebar-find-panel[open]::backdrop {
+    animation: find-fade var(--p-motion-overlay-enter) ease-out;
+  }
+  .sidebar-find-panel[open] .p-query :deep(.p-input) {
+    animation: find-field var(--find-expand-duration) var(--p-motion-easing);
+  }
+  .sidebar-find-panel[open] .find-list {
+    animation: find-results var(--p-motion-overlay-enter) var(--p-motion-easing) 16ms backwards;
+  }
+  @keyframes find-expand {
+    from {
+      left: var(--find-left);
+      top: var(--find-top);
+      width: var(--find-width);
+      max-height: var(--find-height);
+      border-radius: var(--p-radius-control);
+      box-shadow: none;
+    }
+    to { max-height: calc(52px + var(--find-list-height)); }
+  }
+  @keyframes find-field {
+    from {
+      height: calc(var(--find-height) - 2px);
+      padding-inline: var(--p-space-12) var(--p-space-6);
+      border-bottom-color: transparent;
+    }
+  }
+  @keyframes find-fade { from { opacity: 0; } }
+  @keyframes find-results {
+    from { opacity: 0; transform: translateY(calc(-1 * var(--p-motion-max-translate))); }
+  }
 }
 </style>

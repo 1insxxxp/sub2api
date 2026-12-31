@@ -42,6 +42,45 @@ def mock_api(route, port):
     route.fulfill(json=dict(code=0, message='ok', data=data))
 
 
+def check_search_motion(page, trigger, panel):
+    page.emulate_media(reduced_motion='no-preference')
+    # Pause on the first frame after a real click so timing does not depend on the test runner.
+    trigger.evaluate('''button => {
+      button.addEventListener('click', () => requestAnimationFrame(() => {
+        const dialog = button.nextElementSibling;
+        for (const animation of dialog.getAnimations({ subtree: true })) animation.pause();
+      }), { once: true });
+    }''')
+    trigger.click()
+    frames = panel.evaluate('''async dialog => {
+      await new Promise(requestAnimationFrame);
+      const rect = el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [x, y, width, height];
+      };
+      const start = rect(dialog.previousElementSibling);
+      const list = dialog.querySelector('[role=listbox]');
+      const animations = dialog.getAnimations({ subtree: true });
+      const sample = time => {
+        for (const animation of animations) animation.currentTime = time;
+        return { box: rect(dialog), results: +getComputedStyle(list).opacity,
+          shade: +getComputedStyle(dialog, '::backdrop').opacity,
+          focus: document.activeElement === dialog.querySelector('input') };
+      };
+      const frames = [start, sample(0), sample(60), sample(300)];
+      for (const animation of animations) animation.finish();
+      return frames;
+    }''')
+    start, first, middle, last = frames
+    assert all(abs(a - b) < 1 for a, b in zip(start, first['box'])), frames
+    assert all(first['box'][i] < middle['box'][i] < last['box'][i] for i in (2, 3)), frames
+    assert all(first[k] < middle[k] < last[k] for k in ('results', 'shade')), frames
+    assert all(frame['focus'] for frame in (first, middle, last))
+    page.keyboard.press('Escape')
+    expect(panel).not_to_be_visible()
+    page.emulate_media(reduced_motion='reduce')
+
+
 def check_sidebar_search(page, width, *, admin=False):
     trigger = page.locator('#app-sidebar .sidebar-find')
     panel = page.locator('#app-sidebar .sidebar-find-panel')
@@ -51,7 +90,10 @@ def check_sidebar_search(page, width, *, admin=False):
         return
 
     expect(trigger).to_be_visible()
+    if width == 1440:
+        check_search_motion(page, trigger, panel)
     trigger.click()
+    expect(panel).to_have_css('animation-name', 'none')
     query = panel.get_by_role('combobox')
     options = panel.get_by_role('option')
     expect(query).to_be_focused()
