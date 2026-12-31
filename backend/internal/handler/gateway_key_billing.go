@@ -70,7 +70,14 @@ func (h *GatewayHandler) KeyBillingInfo(c *gin.Context) {
 		}
 		resolution, err := h.apiKeyService.ResolveCategoryDefaultGroupModel(c.Request.Context(), apiKey, model)
 		if err != nil || resolution == nil || resolution.APIKey == nil {
-			h.errorResponse(c, http.StatusForbidden, "permission_error", "此模型尚未发布或当前账号无权使用")
+			status, _, message := CategoryDefaultRuntimeError(c, model, err)
+			errorType := "invalid_request_error"
+			if status == http.StatusForbidden {
+				errorType = "permission_error"
+			} else if status >= http.StatusInternalServerError {
+				errorType = "service_unavailable_error"
+			}
+			h.errorResponse(c, status, errorType, message)
 			return
 		}
 		apiKey = resolution.APIKey

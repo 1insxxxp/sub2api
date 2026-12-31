@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
-	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -80,11 +80,8 @@ func categoryDefaultGroupTargetMiddleware(keys categoryDefaultGroupModelResolver
 		}
 		resolution, err := keys.ResolveCategoryDefaultGroupModel(c.Request.Context(), key, model)
 		if err != nil {
-			status := infraerrors.Code(err)
-			if status < 400 || status > 599 {
-				status = http.StatusServiceUnavailable
-			}
-			writeCategoryDefaultError(c, status, infraerrors.Reason(err), categoryDefaultRuntimeErrorMessage(err))
+			status, code, message := handler.CategoryDefaultRuntimeError(c, model, err)
+			writeCategoryDefaultError(c, status, code, message)
 			return
 		}
 		if resolution == nil || resolution.APIKey == nil || resolution.APIKey.Group == nil || resolution.APIKey.User == nil || resolution.APIKey.GroupID == nil || resolution.EntryGroupID != key.Group.ID || *resolution.APIKey.GroupID != resolution.APIKey.Group.ID || resolution.APIKey.Group.IsCategoryDefault || strings.TrimSpace(resolution.SourceModel) == "" {
@@ -166,7 +163,9 @@ func canonicalCategoryDefaultModelBody(body []byte, model string) ([]byte, error
 }
 
 func writeCategoryDefaultError(c *gin.Context, status int, code, message string) {
-	service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalModelConfiguration)
+	if status < http.StatusInternalServerError || status == http.StatusNotImplemented {
+		service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalModelConfiguration)
+	}
 	path := ""
 	if c.Request != nil && c.Request.URL != nil {
 		path = c.Request.URL.Path
@@ -176,22 +175,14 @@ func writeCategoryDefaultError(c *gin.Context, status int, code, message string)
 		c.Abort()
 		return
 	}
-	writeSystemCustomRootError(c, status, "invalid_request_error", code, message)
-}
-
-func categoryDefaultRuntimeErrorMessage(err error) string {
-	switch {
-	case errors.Is(err, service.ErrCategoryDefaultModelConflict):
-		return "模型调用名重名冲突，请联系管理员调整关联来源"
-	case errors.Is(err, service.ErrCategoryDefaultPendingSync):
-		return "此模型的路由配置尚未在当前实例生效，请稍后重试或联系管理员"
-	case errors.Is(err, service.ErrCategoryDefaultSourceUnavailable):
-		return "来源分组暂不可用，请稍后重试或联系管理员"
-	case errors.Is(err, service.ErrCategoryDefaultNotFound):
-		return "默认分组已关闭或不存在，请使用具体分组调用"
-	default:
-		return "此模型当前不在关联来源的有效清单中，或当前账号无权使用，请联系管理员检查默认分组配置"
+	errorType := "invalid_request_error"
+	if status == http.StatusServiceUnavailable {
+		errorType = "server_error"
+		if systemCustomUsesAnthropicEnvelope(path) {
+			errorType = "api_error"
+		}
 	}
+	writeSystemCustomRootError(c, status, errorType, code, message)
 }
 
 func rejectCategoryDefaultCompositeAmbiguity(c *gin.Context, key *service.APIKey, decision service.CompositeRouteDecision) bool {

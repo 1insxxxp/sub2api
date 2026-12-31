@@ -19,6 +19,7 @@ var (
 	ErrCategoryDefaultStalePreview        = infraerrors.Conflict("CATEGORY_DEFAULT_STALE_PREVIEW", "配置已变更，请重新预览后再保存")
 	ErrCategoryDefaultPendingSync         = infraerrors.ServiceUnavailable("CATEGORY_DEFAULT_PENDING_SYNC", "当前模型的路由配置正在生效，请稍后重试")
 	ErrCategoryDefaultModelNotAllowed     = infraerrors.Forbidden("CATEGORY_DEFAULT_MODEL_NOT_ALLOWED", "该模型尚未发布或无权通过分类默认分组访问")
+	ErrCategoryDefaultNoCapacity          = infraerrors.ServiceUnavailable("CATEGORY_DEFAULT_NO_CAPACITY", "该模型当前暂无可用服务账号，请稍后重试")
 	ErrCategoryDefaultSourceUnavailable   = infraerrors.ServiceUnavailable("CATEGORY_DEFAULT_SOURCE_UNAVAILABLE", "当前模型的来源暂不可用，请稍后重试")
 	ErrCategoryDefaultEndpointUnsupported = infraerrors.New(501, "CATEGORY_DEFAULT_ENDPOINT_UNSUPPORTED", "此接口请使用具体分组调用")
 )

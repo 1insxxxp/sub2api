@@ -95,6 +95,39 @@ func TestCategoryDefaultAutoFollowConflictIsGlobalAndRecovers(t *testing.T) {
 	require.Empty(t, models)
 }
 
+func TestCategoryDefaultEmptySourceIsUnavailableOnlyForAuthorizedPublishedModel(t *testing.T) {
+	ctx := context.Background()
+	const model = "ais/gemini-3.8-flash"
+	source := categoryDefaultSource(1, "source", map[string]any{model: "gemini-3.8-flash"})
+	svc, store := categoryDefaultPublishSource(t, source, "gemini")
+	user := &User{ID: 2, Status: StatusActive}
+	resolve := func(name string) error {
+		route, err := svc.ResolveForUser(ctx, 100, user, name)
+		if err != nil {
+			require.Nil(t, route)
+		} else {
+			require.Equal(t, source.Group.ID, route.SourceGroup.ID)
+		}
+		return err
+	}
+	require.NoError(t, resolve(model))
+	store.sources[0].Accounts = nil
+	require.ErrorIs(t, resolve("AIS/Gemini-3.8-flash"), ErrCategoryDefaultNoCapacity)
+	require.ErrorIs(t, resolve("made-up"), ErrCategoryDefaultModelNotAllowed)
+	user.RestrictPublicGroups = true
+	require.ErrorIs(t, resolve(model), ErrCategoryDefaultModelNotAllowed)
+	user.RestrictPublicGroups = false
+	source.Group.ModelAllowlist = GroupModelAllowlist{Enabled: true, Models: []string{"another"}}
+	require.ErrorIs(t, resolve(model), ErrCategoryDefaultModelNotAllowed)
+	source.Group.ModelAllowlist = GroupModelAllowlist{}
+	store.sources[0].Accounts = source.Accounts
+	require.NoError(t, resolve(model))
+	store.sources[0].Accounts[0].Schedulable = false
+	require.ErrorIs(t, resolve(model), ErrCategoryDefaultNoCapacity)
+	store.config.SourceGroupIDs = nil
+	require.ErrorIs(t, resolve(model), ErrCategoryDefaultModelNotAllowed)
+}
+
 func TestCategoryDefaultAutoFollowEmptyAccountPoolDoesNotInventModels(t *testing.T) {
 	ctx := context.Background()
 	svc, store := categoryDefaultPublishSource(t, categoryDefaultSource(1, "source", map[string]any{"old": "gemini-2.5-flash"}), "gemini")

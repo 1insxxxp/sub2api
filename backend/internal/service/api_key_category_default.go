@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"fmt"
+	"errors"
 )
 
 type categoryDefaultGroupResolver interface {
@@ -30,6 +30,9 @@ func (s *APIKeyService) categoryDefaultUser(ctx context.Context, key *APIKey) (*
 		return nil, ErrGroupNotAllowed
 	}
 	user, err := s.userRepo.GetByID(ctx, key.UserID)
+	if err != nil && !errors.Is(err, ErrUserNotFound) {
+		return nil, ErrCategoryDefaultSourceUnavailable.WithCause(err)
+	}
 	if err != nil || user == nil || user.ID != key.UserID || user.Status != StatusActive {
 		return nil, ErrGroupNotAllowed
 	}
@@ -73,7 +76,7 @@ func (s *APIKeyService) ResolveCategoryDefaultGroupModel(ctx context.Context, ke
 	if s.userGroupRateRepo != nil {
 		override, loadErr := s.userGroupRateRepo.GetRPMOverrideByUserAndGroup(ctx, user.ID, source.ID)
 		if loadErr != nil {
-			return nil, fmt.Errorf("load category source rpm: %w", loadErr)
+			return nil, ErrCategoryDefaultSourceUnavailable.WithCause(loadErr)
 		}
 		userClone.UserGroupRPMOverride = override
 	}

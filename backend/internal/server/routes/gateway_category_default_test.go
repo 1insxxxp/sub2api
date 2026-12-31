@@ -21,6 +21,7 @@ type categoryDefaultRouteResolverStub struct {
 	resolution *service.CategoryDefaultGroupModelResolution
 	err        error
 	calls      int
+	opsModel   string
 }
 
 func (s *categoryDefaultRouteResolverStub) ResolveCategoryDefaultGroupModel(context.Context, *service.APIKey, string) (*service.CategoryDefaultGroupModelResolution, error) {
@@ -37,6 +38,8 @@ func TestCategoryDefaultRuntimeErrorsExplainRequiredAction(t *testing.T) {
 		{service.ErrCategoryDefaultModelConflict, http.StatusConflict, "模型调用名重名冲突"},
 		{service.ErrCategoryDefaultPendingSync, http.StatusServiceUnavailable, "路由配置尚未在当前实例生效"},
 		{service.ErrCategoryDefaultSourceUnavailable, http.StatusServiceUnavailable, "来源分组暂不可用"},
+		{service.ErrCategoryDefaultModelNotAllowed, http.StatusForbidden, "当前密钥"},
+		{context.DeadlineExceeded, http.StatusServiceUnavailable, "查询失败"},
 	} {
 		t.Run(tt.message, func(t *testing.T) {
 			resolver := &categoryDefaultRouteResolverStub{err: tt.err}
@@ -58,10 +61,37 @@ func categoryDefaultMiddlewareFixture(t *testing.T, resolver *categoryDefaultRou
 	source := &service.APIKey{ID: 7, UserID: 3, GroupID: &sourceID, CategoryDefaultGroupID: &entryID, User: &service.User{ID: 3}, Group: &service.Group{ID: sourceID, Platform: service.PlatformGemini, Hydrated: true, Status: service.StatusActive}}
 	resolver.resolution = &service.CategoryDefaultGroupModelResolution{APIKey: source, EntryGroupID: entryID, PublicModel: "gemini-public", SourceModel: "gemini-public", GeminiNative: true}
 	r := gin.New()
-	r.Use(func(c *gin.Context) { c.Set(string(middleware.ContextKeyAPIKey), original); c.Next() })
+	r.Use(func(c *gin.Context) {
+		c.Set(string(middleware.ContextKeyAPIKey), original)
+		c.Next()
+		resolver.opsModel = c.GetString("ops_model")
+	})
 	r.Use(categoryDefaultGroupTargetMiddleware(resolver))
 	r.Use(middleware.GroupModelAllowlist())
 	return r, original, source
+}
+
+func TestCategoryDefaultRejectionRecordsRequestedModel(t *testing.T) {
+	for _, tc := range []struct{ path, url, body string }{
+		{"/v1beta/models/*modelAction", "/v1beta/models/ais/gemini-3.8-flash:generateContent", "{}"},
+		{"/v1/chat/completions", "/v1/chat/completions", `{"model":"ais/gemini-3.8-flash"}`},
+		{"/v1/messages", "/v1/messages", `{"model":"ais/gemini-3.8-flash"}`},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			resolver := &categoryDefaultRouteResolverStub{err: service.ErrCategoryDefaultNoCapacity}
+			r, _, _ := categoryDefaultMiddlewareFixture(t, resolver)
+			r.POST(tc.path, func(c *gin.Context) { t.Fatal("empty source reached upstream") })
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, tc.url, bytes.NewBufferString(tc.body)))
+			require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+			require.Contains(t, rec.Body.String(), "暂无可用")
+			require.Equal(t, "ais/gemini-3.8-flash", resolver.opsModel)
+			if tc.path == "/v1/chat/completions" {
+				require.Equal(t, "CATEGORY_DEFAULT_NO_CAPACITY", gjson.Get(rec.Body.String(), "error.code").String())
+				require.Equal(t, "server_error", gjson.Get(rec.Body.String(), "error.type").String())
+			}
+		})
+	}
 }
 
 func TestCategoryDefaultRouteBindsSourceBeforePricingAndAllowlist(t *testing.T) {

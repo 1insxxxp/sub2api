@@ -37,9 +37,13 @@ func (f *categoryAPIKeyResolverFake) CanBind(ctx context.Context, id int64, user
 type categoryAPIKeyUserRepo struct {
 	UserRepository
 	user *User
+	err  error
 }
 
 func (r categoryAPIKeyUserRepo) GetByID(context.Context, int64) (*User, error) {
+	if r.err != nil {
+		return nil, r.err
+	}
 	u := *r.user
 	return &u, nil
 }
@@ -120,6 +124,16 @@ func TestCategoryDefaultAPIKeyClonePreservesIdentityAndSourcePolicies(t *testing
 	require.False(t, requestGeminiInputCountingEnabled(c, account, "gemini-test"), "resolved source groups use original input protection instead of the legacy account discount")
 	key.User.GroupAccountExclusions[sourceID][0] = 100
 	require.Equal(t, int64(27), exclusions[sourceID][0], "request clone must not mutate shared exclusions")
+}
+
+func TestCategoryDefaultUserLookupFailureIsNotPermissionDenied(t *testing.T) {
+	svc := &APIKeyService{userRepo: categoryAPIKeyUserRepo{err: context.DeadlineExceeded}}
+	_, err := svc.categoryDefaultUser(context.Background(), &APIKey{UserID: 2})
+	require.ErrorIs(t, err, ErrCategoryDefaultSourceUnavailable)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	svc.userRepo = categoryAPIKeyUserRepo{err: ErrUserNotFound}
+	_, err = svc.categoryDefaultUser(context.Background(), &APIKey{UserID: 2})
+	require.ErrorIs(t, err, ErrGroupNotAllowed)
 }
 
 func TestCategoryDefaultAPIKeyRejectsRevokedSourcePermission(t *testing.T) {

@@ -110,17 +110,19 @@ func buildCategoryDefaultCatalog(category string, sources []CategoryDefaultSourc
 	return models, conflicts, nil
 }
 
+func categoryDefaultHasEnabledAccount(source CategoryDefaultSourceSnapshot) bool {
+	for i := range source.Accounts {
+		if categoryDefaultAccountSchedulingEnabled(&source.Accounts[i]) {
+			return true
+		}
+	}
+	return false
+}
+
 func categoryDefaultSourceModels(source CategoryDefaultSourceSnapshot) ([]CategoryDefaultPublishedModel, error) {
 	source = categoryDefaultFreezeGrokDeclarations(source)
 	group := source.Group
-	hasSchedulingEnabledAccount := false
-	for i := range source.Accounts {
-		if categoryDefaultAccountSchedulingEnabled(&source.Accounts[i]) {
-			hasSchedulingEnabledAccount = true
-			break
-		}
-	}
-	if !hasSchedulingEnabledAccount {
+	if !categoryDefaultHasEnabledAccount(source) {
 		return []CategoryDefaultPublishedModel{}, nil
 	}
 	declared := make(map[string]string)

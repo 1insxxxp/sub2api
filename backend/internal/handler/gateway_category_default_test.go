@@ -61,6 +61,31 @@ func TestCategoryDefaultCodexManifestFollowsCurrentAssociatedDeclarations(t *tes
 	require.NotContains(t, recorder.Body.String(), "gemini-2.5-flash", "only the public model name reaches the client manifest")
 }
 
+func TestCategoryDefaultBillingUnavailableSourceIsNotPermissionDenied(t *testing.T) {
+	entryID, sourceID := int64(91), int64(12)
+	repo := &categoryDefaultModelsRepository{
+		config: service.CategoryDefaultGroupConfig{
+			GroupID: entryID, Category: "gemini", Enabled: true, SourceGroupIDs: []int64{sourceID},
+			Models: []service.CategoryDefaultPublishedModel{{PublicModel: "friendly-model", SourceGroupID: sourceID}},
+		},
+		sources: []service.CategoryDefaultSourceSnapshot{{
+			Group: &service.Group{ID: sourceID, Platform: service.PlatformGemini, Status: service.StatusActive, SubscriptionType: service.SubscriptionTypeStandard},
+		}},
+	}
+	h := newKeyBillingHandler(nil)
+	h.apiKeyService = service.NewAPIKeyService(nil, categoryDefaultModelsUserRepository{}, nil, nil, nil, nil, nil)
+	h.apiKeyService.SetCategoryDefaultGroupService(service.NewCategoryDefaultGroupService(repo, nil))
+	key := &service.APIKey{ID: 2, UserID: 3, GroupID: &entryID, Group: &service.Group{ID: entryID, IsCategoryDefault: true, Platform: service.PlatformComposite}}
+	for name, status := range map[string]int{"friendly-model": http.StatusServiceUnavailable, "unknown": http.StatusForbidden} {
+		c, recorder := newKeyBillingContext(key)
+		c.Request.URL.RawQuery = "model=" + name
+		h.KeyBillingInfo(c)
+		require.Equal(t, status, recorder.Code, name)
+		require.Equal(t, status == http.StatusServiceUnavailable, isOpsRoutingCapacityLimited(c))
+		require.NotContains(t, recorder.Body.String(), "group_rate_multiplier")
+	}
+}
+
 func TestCategoryDefaultBillingInfoRequiresModel(t *testing.T) {
 	entryID := int64(91)
 	key := &service.APIKey{GroupID: &entryID, Group: &service.Group{ID: entryID, Platform: service.PlatformComposite, IsCategoryDefault: true, RateMultiplier: 1}}

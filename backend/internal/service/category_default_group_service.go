@@ -235,6 +235,7 @@ func (s *CategoryDefaultGroupService) currentConfig(ctx context.Context, categor
 type categoryDefaultRuntime struct {
 	config      *CategoryDefaultGroupConfig
 	current     map[string]CategoryDefaultPublishedModel
+	savedModels []CategoryDefaultPublishedModel
 	conflicts   map[string]bool
 	invalidated map[string]bool
 	groups      map[int64]*Group
@@ -249,7 +250,12 @@ func (s *CategoryDefaultGroupService) runtime(ctx context.Context, entryID int64
 	if snapshot == nil || snapshot.Config == nil || snapshot.Config.GroupID != entryID || !snapshot.Config.Enabled {
 		return nil, ErrCategoryDefaultSourceUnavailable
 	}
-	return projectCategoryDefaultCatalog(snapshot)
+	runtime, err := projectCategoryDefaultCatalog(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	runtime.savedModels = snapshot.Config.Models
+	return runtime, nil
 }
 
 func categoryDefaultUserCanUse(user *User, group *Group) bool {
@@ -267,6 +273,17 @@ func (s *CategoryDefaultGroupService) ResolveForUser(ctx context.Context, entryI
 	}
 	current, exists := runtime.current[key]
 	if !exists {
+		// Saved names are diagnostic only. Never route or grant access from a stale manifest.
+		for _, saved := range runtime.savedModels {
+			if categoryDefaultModelKey(saved.PublicModel) != key {
+				continue
+			}
+			source, linked := runtime.sources[saved.SourceGroupID]
+			if linked && categoryDefaultUserCanUse(user, source.Group) &&
+				source.Group.EffectiveModelAllowlist().Allows(saved.PublicModel) && !categoryDefaultHasEnabledAccount(source) {
+				return nil, ErrCategoryDefaultNoCapacity
+			}
+		}
 		return nil, ErrCategoryDefaultModelNotAllowed
 	}
 	group := runtime.groups[current.SourceGroupID]
