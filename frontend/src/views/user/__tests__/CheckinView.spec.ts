@@ -141,9 +141,16 @@ describe('CheckinView calendar', () => {
     const checkedDay = wrapper.findAll('.checkin-calendar-day').find((day) => day.find('.checkin-day-number').text() === '16')
     expect(checkedDay).toBeDefined()
     expect(checkedDay!.find('.checkin-day-check').exists()).toBe(false)
-    expect(wrapper.find('.checkin-calendar-legend .p-icon').exists()).toBe(true)
+    const legend = wrapper.get('.checkin-calendar-legend')
+    expect(legend.find('svg').exists()).toBe(false)
+    expect(legend.get('.checkin-legend-checked').attributes('aria-hidden')).toBe('true')
+    expect(legend.get('.checkin-legend-today').attributes('aria-hidden')).toBe('true')
     await checkedDay!.trigger('click')
 
+    expect(checkedDay!.classes()).toEqual(expect.arrayContaining(['is-checked', 'is-selected']))
+    expect(checkedDay!.get('.checkin-day-reward').text()).toBe('$1.75')
+    expect(wrapper.get('[aria-current="date"] .checkin-day-number').text()).toBe('17')
+    expect(wrapper.get('[aria-current="date"] .checkin-day-today-dot').exists()).toBe(true)
     expect(wrapper.find('.checkin-selection').exists()).toBe(false)
   })
 

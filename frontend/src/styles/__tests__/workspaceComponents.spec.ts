@@ -127,9 +127,18 @@ describe('workspace component adapters', () => {
     expect(passionSource).not.toContain('.p-switch[aria-checked="true"] > span { background: var(--p-color-brand); }')
   })
 
-  it('keeps visible gaps between mobile check-in calendar tiles', () => {
-    expect(checkinPageSource.match(/\.checkin-calendar-grid \{ padding-inline: var\(--p-space-4\); gap: var\(--p-space-4\); \}/g))
-      .toHaveLength(2)
+  it('keeps the calendar spacing consistent at every breakpoint', () => {
+    const grids = [...checkinPageSource.matchAll(/\.checkin-calendar-grid\s*\{([^}]*)\}/g)]
+    expect(grids).toHaveLength(1)
+    expect(grids[0][1]).toContain('padding: var(--p-space-8);')
+    expect(grids[0][1]).toContain('gap: 5px;')
+  })
+
+  it('marks a selected day without overriding its check-in surface or reward color', () => {
+    const selection = checkinPageSource.match(/\.checkin-calendar-day\.is-selected\s*\{([^}]*)\}/)?.[1]
+    expect(selection).toContain('box-shadow: inset 0 0 0 1px var(--calendar-selection);')
+    expect(selection).not.toMatch(/background|color:/)
+    expect(checkinPageSource).not.toContain('.is-selected .checkin-day-reward')
   })
 
   it('keeps browser text selection separate from neutral control selection', () => {
@@ -139,8 +148,6 @@ describe('workspace component adapters', () => {
     expect(globalSource).toContain('--brand-selection-bg: #ededed;')
     expect(keyPageSource).toContain(".keys-group-provider-filter[aria-pressed='true'] {\n  background: var(--p-color-active);\n  color: var(--p-color-text);")
     expect(keyPageSource).toContain('tr[data-row-id]:has(input:checked) td) { background: var(--p-color-active); }')
-    expect(checkinPageSource).toContain('.checkin-calendar-day.is-selected { background: var(--p-color-active); color: var(--p-color-text);')
-    expect(checkinPageSource).not.toContain('.checkin-calendar-day.is-selected { background: var(--p-color-brand);')
   })
 
   it('excludes composite Passion fields from legacy input chrome in default and focus states', () => {
