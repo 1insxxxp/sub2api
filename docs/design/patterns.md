@@ -17,7 +17,7 @@
 | PT-09 | 注册与认证 | 登录、注册、找回密码、验证、OAuth、授权、新账号补全 | PFormField、PInput、PButton、PErrorState |
 | PT-10 | 审核与风控 | 签到、试用、返利、转赠审核、邀请记录、风险控制 | PFilterPanel、PDataTable、PConfirmDialog |
 | PT-11 | 欢迎与助手 | 新用户欢迎、试用引导、蛋黄、客服 | PDialog、PButton、受控领域气泡 |
-| PT-12 | 媒体工作区 | Image Studio、批量图片、抽奖专用场景 | PFileUpload、领域canvas、PProgress |
+| PT-12 | 媒体工作区 | Image Studio、批量图片 | PFileUpload、领域canvas、PProgress |
 | PT-13 | 内容与系统边缘 | 首页、自定义页、法律页、404、安装向导、文档 | PAppShell、PPageHeader、PCodeBlock、PErrorState |
 
 一个路由允许组合多个模板，例如账号列表使用 PT-01，编辑用 PT-02，验收用 PT-07。不是每个页面都必须出现指标栏、筛选、分页和面包屑，不为填满布局添加无业务意义的信息。
@@ -156,7 +156,7 @@ OAuth回调显示进行中、成功跳转、安全失败，返回路径经既有
 
 生成任务各自状态、计费和取消沿用后端，关闭预览不取消/重新生成。结果可下载且保留文件类型，失败预览提供替代。已有就地失败面板与重试动作时，不再用 Toast 重复同一失败；批次部分成功时才用 Toast 说明未完成项。object URL、纹理、WebGL上下文与事件释放责任明确。
 
-抽奖保留手动触发和机会来源记录，不因动效自动消费次数。动画跳过不影响实际结果，减少动态时直接呈现最终结果。高成本3D只在已授权场景按需加载，失败有完整可用二维流程。
+高成本3D只在已授权场景按需加载，失败有完整可用二维流程。
 
 ## PT-13 首页、内容与系统边缘
 

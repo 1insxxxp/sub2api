@@ -11,7 +11,6 @@ from playwright.sync_api import expect, sync_playwright
 
 from check_image_studio import CONFIG, MODEL, QUALITIES
 from check_keys import USER, mock_api
-from check_lottery import ACTIVITY, PRIZES
 from check_model_status import report
 from check_orders import BASE, ROWS
 from check_plaza import catalog
@@ -24,7 +23,7 @@ ROUTES = {
     'model-plaza': '.plaza-group', 'keys': '.keys-usage', 'images': '.image-studio-workspace',
     'usage': '.usage-records-surface', 'model-status': '.status-group',
     'subscriptions': '.subscription', 'purchase': '.purchase-grid', 'orders': '.order-results',
-    'redeem': '.redeem-form', 'lottery': '.lottery-draw-panel', 'affiliate': '.affiliate-stats',
+    'redeem': '.redeem-form', 'affiliate': '.affiliate-stats',
     'settings': '.profile-account-shell',
     'model-ranking': '.model-ranking-identity',
     'checkin': '.checkin-calendar-panel',
@@ -138,7 +137,7 @@ def check(browser, args, width, theme):
     errors = []
     settings = dict(site_name='PassionAPI', registration_enabled=True, model_plaza_enabled=True,
                     image_studio_enabled=True, subscription_enabled=True, payment_enabled=True,
-                    lottery_enabled=True, affiliate_enabled=True, custom_endpoints=[])
+                    affiliate_enabled=True, custom_endpoints=[])
     user = dict(USER, balance_redeem_code_enabled=True, concurrency=4)
     group = dict(id=9, name='Studio', platform='openai', models=[MODEL], qualities=QUALITIES, prices=[])
     empty = dict(items=[], total=0, page=1, page_size=10, pages=1)
@@ -164,8 +163,7 @@ def check(browser, args, width, theme):
             recent_records=checkin_records),
         'user/images/config': CONFIG, 'user/images/options': dict(enabled=True, groups=[group], default_group_id=9),
         'user/images': empty, 'usage/model-ranking': dict(range='day', items=RANKS),
-        'lottery/state': dict(activity=ACTIVITY, prizes=PRIZES, attempts_remaining=3, attempts_used=0),
-        'lottery/history': empty, 'user/aff': dict(aff_code='DEMO', aff_count=6, qualified_invitee_count=3,
+        'user/aff': dict(aff_code='DEMO', aff_count=6, qualified_invitee_count=3,
             aff_history_quota=24, aff_quota=12, aff_frozen_quota=0, tiers=[], rewards=[], invitees=[]),
         'redeem/generated': empty,
         'payment/checkout-info': dict(plans=[], methods={}, payment_options=[], balance_disabled=False,

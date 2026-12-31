@@ -205,7 +205,6 @@ func TestCheckinPostgresSharedReadProducesCompleteOldOrNewPolicy(t *testing.T) {
 		service.SettingKeyCheckinEnabled, service.SettingKeyCheckinWhitelist,
 		service.SettingKeyCheckinMinTotalUsageUSD,
 		service.SettingKeyCheckinMinTotalRechargeUSD,
-		service.SettingKeyCheckinRewardConfig,
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
@@ -215,7 +214,6 @@ func TestCheckinPostgresSharedReadProducesCompleteOldOrNewPolicy(t *testing.T) {
 			service.SettingKeyCheckinEnabled, service.SettingKeyCheckinWhitelist,
 			service.SettingKeyCheckinMinTotalUsageUSD,
 			service.SettingKeyCheckinMinTotalRechargeUSD,
-			service.SettingKeyCheckinRewardConfig,
 		} {
 			if value, ok := oldSettings[key]; ok {
 				_ = baseRepo.Set(cleanupCtx, key, value)
@@ -226,10 +224,8 @@ func TestCheckinPostgresSharedReadProducesCompleteOldOrNewPolicy(t *testing.T) {
 	})
 
 	_, err = svc.UpdateConfig(ctx, service.CheckinConfig{
-		Enabled:           true,
-		StreakRewardEndAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339),
-		StreakEnabled:     true,
-		StreakRules:       []service.CheckinStreakRule{{Day: 1, LotteryAttempts: 1}},
+		Enabled:          true,
+		MinTotalUsageUSD: 0.25,
 	})
 	require.NoError(t, err)
 
@@ -258,10 +254,8 @@ func TestCheckinPostgresSharedReadProducesCompleteOldOrNewPolicy(t *testing.T) {
 	updateResult := make(chan error, 1)
 	go func() {
 		_, updateErr := svc.UpdateConfig(ctx, service.CheckinConfig{
-			Enabled:           true,
-			StreakRewardEndAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339),
-			StreakEnabled:     true,
-			StreakRules:       []service.CheckinStreakRule{{Day: 1, LotteryAttempts: 3}},
+			Enabled:          true,
+			MinTotalUsageUSD: 0.75,
 		})
 		updateResult <- updateErr
 	}()
@@ -276,7 +270,7 @@ func TestCheckinPostgresSharedReadProducesCompleteOldOrNewPolicy(t *testing.T) {
 	require.NotNil(t, oldResult)
 	require.Equal(t, 0.1, oldResult.BaseRewardAmount)
 	require.Zero(t, oldResult.BonusRewardAmount)
-	require.Equal(t, 1, oldResult.LotteryAttemptsReward)
+	require.Equal(t, 0.25, oldResult.MinTotalUsageUSD)
 	require.Equal(t, 0.15, oldResult.TotalRewardAmount)
 	require.NoError(t, <-updateResult)
 	blockingRepo.stopBlocking()
@@ -285,7 +279,7 @@ func TestCheckinPostgresSharedReadProducesCompleteOldOrNewPolicy(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 0.1, newResult.BaseRewardAmount)
 	require.Zero(t, newResult.BonusRewardAmount)
-	require.Equal(t, 3, newResult.LotteryAttemptsReward)
+	require.Equal(t, 0.75, newResult.MinTotalUsageUSD)
 	require.Equal(t, 0.15, newResult.TotalRewardAmount)
 }
 
@@ -330,7 +324,6 @@ func TestCheckinPostgresConcurrentSameUserDateAwardsExactlyOnce(t *testing.T) {
 		service.SettingKeyCheckinEnabled, service.SettingKeyCheckinWhitelist,
 		service.SettingKeyCheckinMinTotalUsageUSD,
 		service.SettingKeyCheckinMinTotalRechargeUSD,
-		service.SettingKeyCheckinRewardConfig,
 	}
 	oldSettings, err := baseRepo.GetMultiple(ctx, settingsKeys)
 	require.NoError(t, err)

@@ -63,7 +63,6 @@ func TestCheckinConfigSerializesConcurrentUpdates(t *testing.T) {
 		service.SettingKeyCheckinEnabled, service.SettingKeyCheckinWhitelist,
 		service.SettingKeyCheckinMinTotalUsageUSD,
 		service.SettingKeyCheckinMinTotalRechargeUSD,
-		service.SettingKeyCheckinRewardConfig,
 	}
 	previous, err := baseRepo.GetMultiple(ctx, settingKeys)
 	require.NoError(t, err)

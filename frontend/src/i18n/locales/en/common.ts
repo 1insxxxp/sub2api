@@ -214,8 +214,6 @@ export default {
     modelRanking: 'Model Ranking',
     adminUsage: 'Global Usage',
     redeem: 'Redeem',
-    lottery: 'Lottery',
-    lotteryManagement: 'Lottery Management',
     affiliate: 'Affiliate Rebates',
     affiliateManagement: 'Affiliate Management',
     affiliateSummary: 'Invite Summary',

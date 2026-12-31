@@ -34,16 +34,14 @@ MOCKS = {
                                              ignored_error_categories=[], refresh_interval_seconds=60),
     '/admin/checkins/risk/reviews': paged(),
     '/admin/checkins/config': dict(
-        enabled=True, min_total_usage_usd=5, min_total_recharge_usd=20, whitelist=['checkin@example.invalid'],
-        streak_enabled=True, streak_rules=[dict(day=7, lottery_attempts=1), dict(day=30, lottery_attempts=3)],
-        streak_reward_end_at='2027-01-01T00:00:00+08:00'),
+        enabled=True, min_total_usage_usd=5, min_total_recharge_usd=20, whitelist=['checkin@example.invalid']),
     '/admin/checkins/stats': dict(today_count=12, today_reward_total=8.5, seven_day_count=120,
                                  seven_day_reward_total=85, thirty_day_count=480, thirty_day_reward_total=340,
                                  active_blacklist_count=1, current_checkin_day='2026-12-21'),
     '/admin/checkins/records': paged(dict(
         id=7, user_id=USER['id'], user_email=USER['email'], username='Example', checkin_date='2026-12-21',
         reward_amount=1.5, base_reward_amount=0.5, previous_day_usage_amount=10, usage_rebate_amount=0.8,
-        bonus_reward_amount=0.2, lottery_attempts_reward=1, reward_cap_adjustment=0, total_reward_amount=1.5,
+        bonus_reward_amount=0.2, reward_cap_adjustment=0, total_reward_amount=1.5,
         balance_before=10, balance_after=11.5, created_at=NOW)),
     '/admin/checkins/blacklist': paged(),
     '/admin/checkins/risk': {},
@@ -194,19 +192,23 @@ def check(browser, args, width, mode):
                 expect(tabs.nth(1)).to_have_attribute('aria-selected', 'true')
             if slug == 'checkins':
                 expect(root.locator('[data-test="checkin-reward-mode-settings"]')).to_have_count(0)
-                expect(root.locator('.checkins-streak-card')).to_have_count(2)
-                surfaces = root.locator('.checkins-stat-card, .checkins-streak-card')
+                expect(root.locator('.checkins-streak-card, [data-test="streak-reward-countdown"]')).to_have_count(0)
+                surfaces = root.locator('.checkins-stat-card')
                 assert surfaces.evaluate_all('els => els.every(el => getComputedStyle(el).backgroundImage === "none" && getComputedStyle(el).boxShadow === "none")'), 'Decorative check-in surface'
-                rows = root.locator('.checkins-streak-card > div')
-                assert rows.evaluate_all('els => els.every(el => el.scrollWidth <= el.clientWidth + 1)'), 'Reward row overflow'
-                if width < 1024:
-                    for action in root.locator('[data-test="remove-streak-rule"]').all():
-                        bounds = action.bounding_box()
-                        assert bounds['width'] >= 44 and bounds['height'] >= 44, ('Small reward action', bounds)
+                editor = root.locator('.checkins-editor-card')
+                expect(editor).to_have_count(1)
+                assert editor.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), 'Eligibility form overflow'
+                fields = editor.locator('input[type="number"]')
+                expect(fields).to_have_count(2)
+                first, second = (field.bounding_box() for field in fields.all())
+                assert first and second
+                if width >= 640:
+                    assert abs(first['y'] - second['y']) <= 1, (first, second)
+                else:
+                    assert second['y'] >= first['y'] + first['height'], (first, second)
                 if args.screenshots:
-                    for name, selector in [('rules', '.checkins-editor-card'), ('streak', '.checkins-streak-card')]:
-                        root.locator(selector).first.scroll_into_view_if_needed()
-                        page.screenshot(path=args.screenshots / f'checkins-{name}-{width}-{mode}.png', animations='disabled')
+                    editor.scroll_into_view_if_needed()
+                    page.screenshot(path=args.screenshots / f'checkins-rules-{width}-{mode}.png', animations='disabled')
                     page.evaluate('scrollTo(0, 0)')
             if slug == 'subscriptions':
                 expect(root.locator('.subscriptions-unlimited').first).to_be_visible()

@@ -421,7 +421,6 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		ModelPlazaRequireAuth:   settings.ModelPlazaRequireAuth,
 		PluginManagementEnabled: settings.PluginManagementEnabled,
 		ModelPlazaDescription:   settings.ModelPlazaDescription,
-		LotteryEnabled:          settings.LotteryEnabled,
 
 		AffiliateEnabled: settings.AffiliateEnabled,
 

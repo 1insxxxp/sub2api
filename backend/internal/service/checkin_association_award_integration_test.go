@@ -5,7 +5,6 @@ package service
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"os"
 	"sync"
@@ -48,14 +47,7 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 				require.NoError(t, e)
 			}
 			repo := &strictAwardTestRepository{checkinSettingRepoStub: newCheckinSettingRepoStub(), client: client}
-			config := CheckinConfig{Enabled: true}
-			setCheckinConfig(t, repo.checkinSettingRepoStub, config)
-			data, err := json.Marshal(config)
-			require.NoError(t, err)
-			repo.values[SettingKeyCheckinRewardConfig] = string(data)
-			repo.values[SettingKeyCheckinEnabled] = "true"
-			repo.values[SettingKeyCheckinMinTotalUsageUSD] = "0"
-			repo.values[SettingKeyCheckinMinTotalRechargeUSD] = "0"
+			setCheckinConfig(t, repo.checkinSettingRepoStub, CheckinConfig{Enabled: true})
 			repo.values[checkinModeKey] = "enforce"
 			repo.values[associationThresholdV2Key] = "2"
 			if scenario == "ip_invitation" {

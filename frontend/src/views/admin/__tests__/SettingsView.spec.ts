@@ -86,10 +86,9 @@ describe("admin SettingsView tab navigation", () => {
   });
 });
 
-describe("admin SettingsView lottery feature switch", () => {
-  it("renders the lottery toggle and includes it in the settings payload", () => {
-    expect(settingsViewSource).toContain('v-model="form.lottery_enabled"');
-    expect(settingsViewSource).toContain("lottery_enabled: form.lottery_enabled");
+describe("admin SettingsView retired features", () => {
+  it("omits the lottery toggle from the form and settings payload", () => {
+    expect(settingsViewSource).not.toContain("lottery_enabled");
   });
 });
 

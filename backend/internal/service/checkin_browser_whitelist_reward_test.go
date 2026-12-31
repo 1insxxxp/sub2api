@@ -35,7 +35,7 @@ func TestCheckinWhitelistSettlesSavedRewardsAndResolvesReviews(t *testing.T) {
  ($1,'legacy','2026-11-01','pending'),($1,'observation','2026-11-02','observed'),
  ($1,'approved','2026-11-03','approved'),(999,'other','2026-12-01','pending')`, userID)
 	require.NoError(t, err)
-	snapshot := checkinRiskRewardSnapshot{Calculation: checkinRewardCalculation{BaseReward: 1.5, TotalReward: 1.5}, StreakDay: 1, LotteryAttempts: 2}
+	snapshot := checkinRiskRewardSnapshot{Calculation: checkinRewardCalculation{BaseReward: 1.5, TotalReward: 1.5}, StreakDay: 1}
 	for _, date := range []string{"2026-12-01", "2026-12-02", "2026-12-03"} {
 		require.NoError(t, saveCheckinRiskReward(ctx, client, userID, date, snapshot))
 	}
@@ -50,7 +50,7 @@ func TestCheckinWhitelistSettlesSavedRewardsAndResolvesReviews(t *testing.T) {
 	require.Len(t, records, 3)
 	for _, record := range records {
 		require.Equal(t, 1.5, record.TotalRewardAmount)
-		require.Equal(t, 2, record.LotteryAttemptsReward)
+		require.Zero(t, record.LotteryAttemptsReward)
 		require.Contains(t, []string{"2026-12-01", "2026-12-02", "2026-12-03"}, record.CheckinDate)
 	}
 	count, err := client.RedeemCode.Query().Count(ctx)
@@ -58,7 +58,7 @@ func TestCheckinWhitelistSettlesSavedRewardsAndResolvesReviews(t *testing.T) {
 	require.Equal(t, 3, count)
 	count, err = client.LotteryAttemptLedger.Query().Count(ctx)
 	require.NoError(t, err)
-	require.Equal(t, 3, count)
+	require.Zero(t, count)
 	rows, err := client.QueryContext(ctx, `SELECT
  (SELECT count(*) FROM checkin_browser_reviews WHERE user_id=$1 AND status='pending'),
  (SELECT count(*) FROM checkin_browser_reviews WHERE user_id=$1 AND status='approved'),
@@ -100,7 +100,7 @@ func TestCheckinWhitelistRewardAndReviewsRollbackTogether(t *testing.T) {
 	_, err := client.ExecContext(ctx, `INSERT INTO checkin_browser_reviews(user_id,browser_hash,checkin_date,status) VALUES($1,'browser','2026-12-03','pending');
  CREATE TRIGGER fail_review_audit BEFORE INSERT ON checkin_browser_audit WHEN NEW.action='approved' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END`, userID)
 	require.NoError(t, err)
-	snapshot := checkinRiskRewardSnapshot{Calculation: checkinRewardCalculation{TotalReward: 2}, StreakDay: 1, LotteryAttempts: 2}
+	snapshot := checkinRiskRewardSnapshot{Calculation: checkinRewardCalculation{TotalReward: 2}, StreakDay: 1}
 	require.NoError(t, saveCheckinRiskReward(ctx, client, userID, "2026-12-03", snapshot))
 	require.ErrorContains(t, svc.SetBrowserWhitelist(ctx, "independent@example.com", true, userID, "verified"), "audit unavailable")
 	user, err := client.User.Get(ctx, userID)

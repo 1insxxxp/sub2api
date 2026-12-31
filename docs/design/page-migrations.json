@@ -130,15 +130,6 @@
       "unit": "admin-invoices"
     },
     {
-      "id": "main:/admin/lottery",
-      "route": "/admin/lottery",
-      "mode": "main",
-      "component": "frontend/src/views/admin/LotteryView.vue",
-      "shell": "passion-admin",
-      "status": "review",
-      "unit": "lottery"
-    },
-    {
       "id": "main:/admin/ops",
       "route": "/admin/ops",
       "mode": "main",
@@ -488,15 +479,6 @@
       "shell": "legacy",
       "status": "review",
       "unit": "auth-entry"
-    },
-    {
-      "id": "main:/lottery",
-      "route": "/lottery",
-      "mode": "main",
-      "component": "frontend/src/views/user/LotteryView.vue",
-      "shell": "passion-user",
-      "status": "review",
-      "unit": "lottery"
     },
     {
       "id": "main:/model-plaza",
@@ -1193,7 +1175,7 @@
         { "path": "frontend/src/composables/useActionConfirmation.ts" },
         { "path": "frontend/src/components/account/useAccountErrorCodes.ts" }
       ],
-      "regions": ["Account, group, plugin, lottery, settings, risk, user quota and balance transfer decisions"],
+      "regions": ["Account, group, plugin, settings, risk, user quota and balance transfer decisions"],
       "compatibility": ["Cancel on owner change. Preserve existing scope, access checks, step-up, refund and submission semantics."],
       "remaining": ["Physical devices, screen readers and real permission combinations remain to be verified."],
       "evidence": ["frontend/passion-preview/check_plugins.py", "frontend/src/composables/__tests__/useActionConfirmation.spec.ts", "frontend/src/views/admin/__tests__/PluginsView.spec.ts"]
@@ -1552,7 +1534,7 @@
       ],
       "compatibility": [
         "保留现有导航权限、主题/语言切换、公告已读、账户余额刷新、设置与退出行为",
-        "签到仅按北京时间前一日实际消费分档并返利，保留累计资格、连签、历史奖励和审核快照；日历读取最近 42 条记录"
+        "签到仅按北京时间前一日实际消费分档并返利，保留累计资格、连续天数统计、历史奖励和审核快照，不再发放连签奖励；日历读取最近 42 条记录"
       ],
       "remaining": [
         "真实登录账号下桌面与手机的交互、读屏及跨浏览器验收"
@@ -4144,84 +4126,6 @@
       ]
     },
     {
-      "id": "lottery",
-      "status": "review",
-      "sources": [
-        {
-          "path": "frontend/src/views/user/LotteryView.vue",
-          "publicComponents": [
-            "PBadge",
-            "PButton",
-            "PDialog",
-            "PEmptyState",
-            "PErrorState",
-            "PIcon",
-            "PIconButton",
-            "PIllustration",
-            "PPageHeader",
-            "PPagination",
-            "PSpinner",
-            "PStat"
-          ],
-          "styleGuard": true
-        },
-        {
-          "path": "frontend/src/views/admin/LotteryView.vue",
-          "publicComponents": [
-            "PBadge",
-            "PButton",
-            "PCheckbox",
-            "PDialog",
-            "PEmptyState",
-            "PErrorState",
-            "PFormField",
-            "PIcon",
-            "PIconButton",
-            "PInlineAlert",
-            "PInput",
-            "PPageHeader",
-            "PRecordCard",
-            "PSegmentedControl",
-            "PSelect",
-            "PSettingsSection",
-            "PSpinner",
-            "PTable",
-            "PTextarea"
-          ],
-          "styleGuard": true
-        },
-        {
-          "path": "frontend/src/components/lottery/LotterySlotMachine.vue",
-          "publicComponents": [
-            "PIcon"
-          ],
-          "styleGuard": true
-        },
-        {
-          "path": "frontend/src/components/support/FloatingSupport.vue"
-        }
-      ],
-      "regions": [
-        "用户剩余次数、滚轴、奖品说明、中奖记录与结果弹窗",
-        "管理员活动设置、指定或活跃用户发放、次数余额、奖品与库存、开奖记录"
-      ],
-      "compatibility": [
-        "保留服务端中奖结果、抽奖请求键、发放幂等键、扣次与余额刷新，减少动态下仍等待服务端结果",
-        "保留字段、权重、库存逐项选择及记录筛选分页，过期库存读取不覆盖当前奖品",
-        "结果弹窗关闭后恢复抽奖焦点，次数用完时聚焦次数区域，助手临时靠边"
-      ],
-      "remaining": [
-        "移动真机与读屏验收",
-        "真实抽奖、发放与库存写入尚未执行"
-      ],
-      "evidence": [
-        "frontend/src/views/user/__tests__/LotteryView.spec.ts",
-        "frontend/src/views/admin/__tests__/LotteryView.spec.ts",
-        "frontend/src/components/lottery/__tests__/LotterySlotMachine.spec.ts",
-        "frontend/passion-preview/check_lottery.py"
-      ]
-    },
-    {
       "id": "plugins",
       "status": "review",
       "sources": [
@@ -5323,9 +5227,6 @@
         },
         {
           "path": "frontend/src/views/user/RedeemView.vue"
-        },
-        {
-          "path": "frontend/src/views/user/LotteryView.vue"
         },
         {
           "path": "frontend/src/views/user/AffiliateView.vue"

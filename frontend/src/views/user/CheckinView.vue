@@ -24,12 +24,6 @@
               <strong v-if="rewardText" class="checkin-amount" data-test="checkin-overview-reward">{{ rewardText }}</strong>
               <strong v-else class="checkin-state">{{ canCheckin ? t('checkin.todayReady') : t('checkin.unavailable') }}</strong>
             </div>
-            <div class="checkin-overview-meta">
-              <p v-if="status.enabled && !status.blacklisted && status.streak_enabled !== false && status.next_streak_rule?.lottery_attempts" class="checkin-next-streak">
-                <PIcon name="sparkles" size="small" />
-                {{ t('checkin.nextStreakLottery', { day: status.next_streak_rule.day, count: status.next_streak_rule.lottery_attempts }) }}
-              </p>
-            </div>
             <PButton v-if="canCheckin" data-test="checkin-submit" variant="primary" size="comfortable"
               :loading="submitting" class="checkin-submit-button" @click="handleCheckin">
               <template #leading><PIcon name="calendar" /></template>
@@ -352,7 +346,7 @@ onMounted(() => void loadStatus())
 }
 .checkin-today {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--p-space-16);
   padding: var(--p-space-16) var(--inset);
@@ -376,22 +370,12 @@ onMounted(() => void loadStatus())
 .checkin-reward-icon :deep(svg) { width: 1.25rem; height: 1.25rem; }
 .checkin-detail-panel h2,
 .checkin-complete,
-.checkin-next-streak,
 .checkin-calendar-legend span { display: flex; align-items: center; gap: var(--p-space-6); }
 .checkin-overview h2 { font: var(--p-type-label); color: var(--muted); }
 .checkin-amount,
 .checkin-state { font: var(--p-type-page); }
 .checkin-amount { font-size: 1.875rem; line-height: 1.2; white-space: nowrap; }
-.checkin-overview-meta {
-  display: grid;
-  gap: var(--p-space-6);
-  color: var(--muted);
-  font: var(--p-type-label);
-  font-weight: 400;
-}
-.checkin-next-streak :deep(svg),
-.checkin-complete { color: var(--p-color-brand); }
-.checkin-complete { font: var(--p-type-label); white-space: nowrap; }
+.checkin-complete { color: var(--p-color-brand); font: var(--p-type-label); white-space: nowrap; }
 .checkin-submit-button { min-width: 8rem; }
 
 .checkin-workspace {
@@ -540,9 +524,7 @@ onMounted(() => void loadStatus())
   .checkin-detail-panel { padding: 0; border-left: 0; }
   .checkin-eligibility { padding-inline-end: var(--p-space-12); }
   .checkin-reward-rules h2 { min-height: 0; }
-  .checkin-today { grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-12); padding-block: var(--p-space-12); }
-  .checkin-overview-meta { grid-area: 2 / 1 / auto / -1; }
-  .checkin-overview-meta:empty { display: none; }
+  .checkin-today { gap: var(--p-space-12); padding-block: var(--p-space-12); }
   .checkin-state, .checkin-amount { font-size: 1.25rem; line-height: 1.25; }
   .checkin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-12); padding-block: var(--p-space-12); }
   .checkin-stats :deep(.p-stat:nth-child(odd)) { padding-left: 0; border-left: 0; }
@@ -571,9 +553,7 @@ onMounted(() => void loadStatus())
     .checkin-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-20); margin-top: var(--p-space-16); }
     .checkin-calendar-panel { padding-right: 0; }
     .checkin-detail-panel { padding: 0; border-left: 0; }
-    .checkin-today { grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-8); }
-    .checkin-overview-meta { grid-area: 2 / 1 / auto / -1; }
-    .checkin-overview-meta:empty { display: none; }
+    .checkin-today { gap: var(--p-space-8); }
     .checkin-state, .checkin-amount { font-size: 1rem; }
     .checkin-submit-button { min-width: 0; padding-inline: var(--p-space-12); }
     .checkin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-12); }

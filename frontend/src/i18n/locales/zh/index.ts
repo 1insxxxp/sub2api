@@ -9,7 +9,6 @@ import batchImage from './batchImage'
 import admin from './admin'
 import misc from './misc'
 import restored from './restored'
-import lottery from './lottery'
 import manager from './manager'
 import modelStatus from './modelStatus'
 import userSupport from './userSupport'
@@ -33,7 +32,6 @@ export default mergeMessages({
   ...batchImage,
   admin,
   ...misc,
-  ...lottery,
   ...manager,
   ...modelStatus,
 }, restored)

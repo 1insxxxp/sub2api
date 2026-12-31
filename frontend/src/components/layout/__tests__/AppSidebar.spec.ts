@@ -118,7 +118,7 @@ describe('AppSidebar shared shell structure', () => {
     expect(componentSource).toContain("{ path: '/purchase', label: t('payment.title'), icon: RechargeSubscriptionIcon, section: 'billing'")
     expect(componentSource).toContain("{ path: '/release-notes', label: t('nav.releaseNotes'), icon: ReleaseIcon, section: 'account'")
     expect(componentSource).not.toContain("{ path: '/redeem', label: t('nav.redeem')")
-    expect(componentSource).toContain("{ path: '/lottery', label: t('nav.lottery'), icon: GiftIcon")
+    expect(componentSource).not.toContain("path: '/lottery'")
     expect(componentSource).toContain("const AdminDashboardIcon = { render: () => h(Icon, { name: 'home' }) }")
     expect(componentSource).toContain("const AdminUsageIcon = { render: () => h(Icon, { name: 'dollar' }) }")
     expect(componentSource).toContain("const AffiliateRebateIcon = { render: () => h(Icon, { name: 'coins' }) }")
@@ -302,16 +302,16 @@ describe('AppSidebar admin entries', () => {
 
   it('distinguishes management destinations from the matching personal pages', () => {
     expect(componentSource).toContain("path: '/admin/usage', label: t('nav.adminUsage')")
-    expect(componentSource).toContain("path: '/admin/lottery', label: t('nav.lotteryManagement')")
+    expect(componentSource).not.toContain("path: '/admin/lottery'")
     expect(componentSource).toContain("path: '/admin/affiliates',\n      label: t('nav.affiliateManagement')")
     expect(componentSource).toContain("path: '/admin/orders', label: t('nav.orderList')")
 
     expect(zhCommonSource).toContain("adminUsage: '全站用量'")
-    expect(zhCommonSource).toContain("lotteryManagement: '抽奖管理'")
+    expect(zhCommonSource).not.toContain("lotteryManagement: '抽奖管理'")
     expect(zhCommonSource).toContain("affiliateManagement: '邀请管理'")
     expect(zhCommonSource).toContain("orderList: '订单列表'")
     expect(enCommonSource).toContain("adminUsage: 'Global Usage'")
-    expect(enCommonSource).toContain("lotteryManagement: 'Lottery Management'")
+    expect(enCommonSource).not.toContain("lotteryManagement: 'Lottery Management'")
     expect(enCommonSource).toContain("affiliateManagement: 'Affiliate Management'")
     expect(enCommonSource).toContain("orderList: 'Order List'")
   })

@@ -214,8 +214,6 @@ export default {
     modelRanking: '模型排行',
     adminUsage: '全站用量',
     redeem: '兑换',
-    lottery: '幸运抽奖',
-    lotteryManagement: '抽奖管理',
     affiliate: '邀请返利',
     affiliateManagement: '邀请管理',
     affiliateSummary: '邀请汇总',

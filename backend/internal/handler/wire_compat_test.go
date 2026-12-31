@@ -51,7 +51,6 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 	complianceHandler := &admin.ComplianceHandler{}
 	checkinHandler := &admin.CheckinHandler{}
 	auditLogHandler := &admin.AuditLogHandler{}
-	lotteryHandler := &admin.LotteryHandler{}
 	upstreamBillingProbe := &service.UpstreamBillingProbeService{}
 	upstreamAccountBalance := &service.UpstreamAccountBalanceService{}
 	ollamaCloudUsage := &service.OllamaCloudUsageService{}
@@ -105,7 +104,6 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 		complianceHandler,
 		checkinHandler,
 		auditLogHandler,
-		lotteryHandler,
 		nil, // invoice
 		nil, // release notes
 		upstreamBillingProbe,
@@ -158,5 +156,4 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 	require.Same(t, complianceHandler, got.Compliance)
 	require.Same(t, checkinHandler, got.Checkin)
 	require.Same(t, auditLogHandler, got.AuditLog)
-	require.Same(t, lotteryHandler, got.Lottery)
 }

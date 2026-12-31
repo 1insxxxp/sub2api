@@ -7031,24 +7031,6 @@
         </PSettingsSection>
 
         <PSettingsSection layout="panel"
-          :title="t('admin.settings.features.lottery.title')"
-          :description="t('admin.settings.features.lottery.description')">
-          <div class="space-y-5">
-            <div class="flex items-center justify-between gap-4">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('admin.settings.features.lottery.enabled') }}
-                </label>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.settings.features.lottery.enabledHint') }}
-                </p>
-              </div>
-              <Toggle v-model="form.lottery_enabled" />
-            </div>
-          </div>
-        </PSettingsSection>
-
-        <PSettingsSection layout="panel"
           :title="t('admin.settings.features.riskControl.title')"
           :description="t('admin.settings.features.riskControl.description')">
           <template #aside>
@@ -9860,8 +9842,6 @@ const form = reactive<SettingsForm>({
   model_plaza_description: '',
   // Plugin management menu visibility; plugin runtime is unaffected.
   plugin_management_enabled: false,
-  // Lottery feature switch; activity settings are configured separately.
-  lottery_enabled: false,
   // Affiliate (邀请返利) feature switch
   affiliate_enabled: false,
   // Allow user view error requests
@@ -10904,7 +10884,6 @@ const userSidebarOrderLabelKeys: Record<string, string> = {
   "/orders": "nav.myOrders",
   "/release-notes": "nav.releaseNotes",
   "/balance-transfer": "adminWorkbench.balanceTransfer.title",
-  "/lottery": "nav.lottery",
   "/affiliate": "nav.affiliate",
   "/profile": "nav.profile",
 };
@@ -12058,7 +12037,6 @@ async function saveSettings() {
       model_plaza_require_auth: form.model_plaza_require_auth,
       model_plaza_description: form.model_plaza_description,
       plugin_management_enabled: form.plugin_management_enabled,
-      lottery_enabled: form.lottery_enabled,
       // Affiliate (邀请返利) feature switch
       affiliate_enabled: form.affiliate_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,

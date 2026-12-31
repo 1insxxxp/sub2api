@@ -110,9 +110,6 @@ describe('Admin CheckinsView', () => {
       min_total_usage_usd: 5,
       min_total_recharge_usd: 20,
       whitelist: ['alice@example.com'],
-      streak_enabled: false,
-      streak_rules: [],
-      streak_reward_end_at: '2027-01-01T00:00:00+08:00',
     }
     getConfig.mockResolvedValue(config)
     updateConfig.mockImplementation(async (request) => ({ ...config, ...request }))
@@ -254,32 +251,6 @@ describe('Admin CheckinsView', () => {
     expect(wrapper.findAll('.admin-panel-header').length).toBeGreaterThan(0)
   })
 
-  it('keeps streak removal in the unsaved form through shared icon controls', async () => {
-    const config = await getConfig()
-    getConfig.mockResolvedValueOnce({
-      ...config,
-      streak_enabled: true,
-      streak_rules: [{ day: 7, lottery_attempts: 1 }, { day: 30, lottery_attempts: 3 }],
-    })
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
-    })
-    await flushPromises()
-
-    expect(wrapper.findAll('[data-test="remove-streak-rule"]')).toHaveLength(2)
-    await wrapper.findAll('[data-test="remove-streak-rule"]')[0].trigger('click')
-    expect(wrapper.findAll('[data-test="remove-streak-rule"]')).toHaveLength(1)
-    expect(updateConfig).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
   it('keeps check-in settings panels and picker rows on shared admin styles', () => {
     const source = readFileSync(checkinsViewPath, 'utf8')
 
@@ -322,6 +293,8 @@ describe('Admin CheckinsView', () => {
     getConfig.mockResolvedValueOnce({
       ...await getConfig(), reward_mode: 'legacy', scheduled_reward_mode: 'legacy',
       min_daily_usage_count: 5, tiers: [{ amount: 1, probability: 100 }],
+      streak_enabled: true, streak_rules: [{ day: 7, lottery_attempts: 2 }],
+      streak_reward_end_at: '2099-01-01T00:00:00+08:00',
     })
     const wrapper = mount(CheckinsView, {
       global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, DataTable: DataTableStub, Pagination: true, Icon: true } },
@@ -329,58 +302,17 @@ describe('Admin CheckinsView', () => {
     await flushPromises()
     expect(wrapper.find('[data-test="checkin-reward-mode-settings"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="remove-reward-tier"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="streak-reward-countdown"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="streak-lottery-attempts"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="record-lottery-attempts"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('admin.checkins.minDailyUsageCount')
     expect(wrapper.text()).toContain('checkin.rewardRuleRebateValue')
     await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
     await flushPromises()
     expect(updateConfig).toHaveBeenCalledWith({
       enabled: true, min_total_usage_usd: 5, min_total_recharge_usd: 20,
-      whitelist: ['alice@example.com'], streak_enabled: false, streak_rules: [],
-      streak_reward_end_at: '2027-01-01T00:00:00+08:00',
+      whitelist: ['alice@example.com'],
     })
-  })
-
-  it('shows the default streak reward countdown and persists Beijing time', async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-29T00:00:00+08:00'))
-    getConfig.mockResolvedValueOnce({
-      enabled: true,
-      min_total_usage_usd: 0,
-      min_total_recharge_usd: 0,
-      whitelist: [],
-      streak_enabled: true,
-      streak_rules: [{ day: 7, lottery_attempts: 1 }],
-      streak_reward_end_at: '2027-01-01T00:00:00+08:00',
-    })
-    try {
-      const wrapper = mount(CheckinsView, {
-        global: {
-          stubs: {
-            AppLayout: { template: '<div><slot /></div>' },
-            DataTable: DataTableStub,
-            Pagination: true,
-            Icon: true,
-          },
-        },
-      })
-
-      await flushPromises()
-
-      const endAtInput = wrapper.get('[data-test="streak-reward-end-at"]')
-      expect((endAtInput.element as HTMLInputElement).value).toBe('2027-01-01T00:00')
-      expect(wrapper.get('[data-test="streak-reward-countdown"]').text()).toContain('admin.checkins.streakRewardCountdown')
-
-      await endAtInput.setValue('2027-01-02T12:30')
-      await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-      await flushPromises()
-
-      expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-        streak_reward_end_at: '2027-01-02T12:30:00+08:00',
-      }))
-      wrapper.unmount()
-    } finally {
-      vi.useRealTimers()
-    }
   })
 
   it('loads and saves normalized check-in whitelist entries', async () => {
@@ -510,40 +442,5 @@ describe('Admin CheckinsView', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-test="record-reward-campaign"]').exists()).toBe(false)
-  })
-
-  it('configures streak rewards as integer lottery attempts', async () => {
-    getConfig.mockResolvedValueOnce({
-      enabled: true,
-      min_total_usage_usd: 5,
-      min_total_recharge_usd: 20,
-      streak_enabled: true,
-      streak_rules: [{ day: 7, lottery_attempts: 4 }],
-    })
-
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const amountInput = wrapper.get('[data-test="streak-lottery-attempts"]')
-    expect((amountInput.element as HTMLInputElement).value).toBe('4')
-    expect((amountInput.element as HTMLInputElement).step).toBe('1')
-
-    await amountInput.setValue('5')
-    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-    await flushPromises()
-
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      streak_rules: [{ day: 7, lottery_attempts: 5 }],
-    }))
   })
 })

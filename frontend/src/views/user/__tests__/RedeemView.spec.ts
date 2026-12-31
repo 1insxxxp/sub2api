@@ -5,7 +5,6 @@ import RedeemView from '../RedeemView.vue'
 import Pagination from '@/components/common/Pagination.vue'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('@/api/lottery', () => ({ lotteryAPI: { history: vi.fn().mockResolvedValue({ items: [] }) } }))
 
 const { redeem, getHistory, refreshUser, fetchActiveSubscriptions, showError, showWarning, showSuccess } = vi.hoisted(() => ({
   redeem: vi.fn(),

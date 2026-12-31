@@ -48,8 +48,6 @@ def check(browser, args, width, theme):
                 return route.fulfill(status=503, json=dict(code=503, message='Unavailable'))
             return ok(dict(items=[entry, dict(entry, id=42, type='empty_response', code='HIDDEN', value=0.25)],
                            page=current, total=22, page_size=10))
-        if url.path == '/api/v1/lottery/history':
-            return ok(dict(items=[dict(id=1, created_at=stamp, balance_amount=6, prize_type='balance', prize_name='Sample')]))
         if url.path == '/api/v1/redeem/generated':
             return ok(dict(items=codes, page=1, page_size=10, total=2))
         if url.path == '/api/v1/subscriptions/active':
@@ -94,7 +92,6 @@ def check(browser, args, width, theme):
     page.goto(f'http://127.0.0.1:{args.port}/redeem')
     root = page.locator('.redeem-shell')
     expect(root).to_contain_text('$20.25')
-    expect(root).to_contain_text('+$6.00')
     expect(root).to_contain_text('MOCK-123...')
     expect(root).not_to_contain_text('HIDDEN')
     expect(page.locator('.floating-support .support-toolbar')).to_be_visible()

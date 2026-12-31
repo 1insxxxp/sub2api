@@ -54,7 +54,6 @@ function status(overrides: Partial<CheckinStatus> = {}): CheckinStatus {
     blacklisted: false,
     checked_in: false,
     checkin_date: '2026-06-17',
-    streak_enabled: true,
     current_streak: 2,
     lifetime_checkin_days: 5,
 	lifetime_reward_amount: 42.5,
@@ -168,11 +167,12 @@ describe('CheckinView calendar', () => {
       .toEqual(expect.arrayContaining(['$0.10', '$1.75']))
   })
 
-  it('hides the upcoming streak reward prompt when streak rewards are disabled', async () => {
-    getCheckinStatus.mockResolvedValue(status({
-      streak_enabled: false,
+  it('ignores retired streak prizes even in a cached response', async () => {
+    getCheckinStatus.mockResolvedValue({
+      ...status(),
+      streak_enabled: true,
       next_streak_rule: { day: 7, lottery_attempts: 1 },
-    }))
+    })
     const wrapper = mountCheckinView()
     await flushPromises()
 

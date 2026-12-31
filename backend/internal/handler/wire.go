@@ -56,7 +56,6 @@ func ProvideAdminHandlers(
 	complianceHandler *admin.ComplianceHandler,
 	checkinHandler *admin.CheckinHandler,
 	auditLogHandler *admin.AuditLogHandler,
-	lotteryHandler *admin.LotteryHandler,
 	invoiceHandler *admin.InvoiceHandler,
 	releaseNotesHandler *admin.ReleaseNotesHandler,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
@@ -118,7 +117,6 @@ func ProvideAdminHandlers(
 		Compliance:             complianceHandler,
 		Checkin:                checkinHandler,
 		AuditLog:               auditLogHandler,
-		Lottery:                lotteryHandler,
 		Invoice:                invoiceHandler,
 		ReleaseNotes:           releaseNotesHandler,
 	}
@@ -285,8 +283,6 @@ func ProvideHandlers(
 	modelStatusHandler *ModelStatusHandler,
 	asyncImageHandler *AsyncImageHandler,
 	batchImageHandler *BatchImageHandler,
-	lotteryHandler *LotteryHandler,
-	adminLotteryHandler *admin.LotteryHandler,
 	releaseNotesHandler *ReleaseNotesHandler,
 	invoiceHandler *InvoiceHandler,
 	internalDujiaoAuthHandler *InternalDujiaoAuthHandler,
@@ -322,15 +318,11 @@ func ProvideHandlers(
 		ModelStatus:        modelStatusHandler,
 		AsyncImage:         asyncImageHandler,
 		BatchImage:         batchImageHandler,
-		Lottery:            lotteryHandler,
 		InternalDujiaoAuth: internalDujiaoAuthHandler,
 		PublicGroupSync:    publicGroupSyncHandler,
 		MCPOAuth:           mcpOAuthHandler,
 		ReleaseNotes:       releaseNotesHandler,
 		Invoice:            invoiceHandler,
-	}
-	if handlers.Admin != nil {
-		handlers.Admin.Lottery = adminLotteryHandler
 	}
 	return handlers
 }
@@ -360,7 +352,6 @@ var ProviderSet = wire.NewSet(
 	NewCheckinHandler,
 	NewOnsiteSupportHandler,
 	ProvideImageStudioHandler,
-	NewLotteryHandler,
 	NewReleaseNotesHandler,
 	NewInvoiceHandler,
 	NewModelPlazaHandler,
@@ -418,7 +409,6 @@ var ProviderSet = wire.NewSet(
 	admin.NewComplianceHandler,
 	admin.NewCheckinHandler,
 	admin.NewAuditLogHandler,
-	admin.NewLotteryHandler,
 	admin.NewReleaseNotesHandler,
 	admin.NewInvoiceHandler,
 

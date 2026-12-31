@@ -65,188 +65,91 @@
         </div>
       </div>
 
-      <section class="checkins-rule-layout">
-        <div class="admin-surface checkins-editor-card">
-          <div class="admin-panel-header">
-            <div class="flex items-center gap-3">
-              <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300">
-                <Icon name="shield" size="sm" />
-              </div>
-              <div>
-                <h3 class="text-base font-semibold text-gray-900 dark:text-white">
-                  {{ t('admin.checkins.baseRules') }}
-                </h3>
-                <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-                  {{ t('admin.checkins.baseRulesHint') }}
-                  <span class="block">{{ t('checkin.rewardRuleRebate') }}: {{ t('checkin.rewardRuleRebateValue') }}</span>
-                </p>
-              </div>
+      <section class="admin-surface checkins-editor-card">
+        <div class="admin-panel-header">
+          <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300">
+              <Icon name="shield" size="sm" />
             </div>
-          </div>
-
-          <div class="space-y-5 p-5">
-            <label
-              class="admin-form-section flex cursor-pointer items-center justify-between gap-4 !space-y-0 px-4 py-3 transition-colors"
-              :class="configForm.enabled ? 'border-primary-200 bg-primary-50/70 dark:border-primary-500/30 dark:bg-primary-900/10' : ''"
-            >
-              <span>
-                <span class="block text-sm font-semibold text-gray-900 dark:text-white">
-                  {{ t('admin.checkins.enabled') }}
-                </span>
-                <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">
-                  {{ configForm.enabled ? t('admin.checkins.enabledStatus') : t('admin.checkins.disabledStatus') }}
-                </span>
-              </span>
-              <input
-                v-model="configForm.enabled"
-                type="checkbox"
-                class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-              />
-            </label>
-
             <div>
-              <label class="input-label">{{ t('admin.checkins.minTotalUsageUsd') }}</label>
-              <div class="relative">
-                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">$</span>
-                <input
-                  v-model.number="configForm.min_total_usage_usd"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  class="input pl-7"
-                />
-              </div>
-              <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.checkins.minSpendHint') }}
-              </p>
-            </div>
-
-            <div>
-              <label class="input-label">{{ t('admin.checkins.minTotalRechargeUsd') }}</label>
-              <div class="relative">
-                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">$</span>
-                <input
-                  v-model.number="configForm.min_total_recharge_usd"
-                  data-test="min-total-recharge-usd"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  class="input pl-7"
-                />
-              </div>
-              <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.checkins.minRechargeHint') }}
-              </p>
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="input-label">{{ t('admin.checkins.whitelist') }}</label>
-              <textarea
-                v-model="configForm.whitelistText"
-                data-test="checkin-whitelist"
-                rows="4"
-                class="input min-h-24 resize-y font-mono text-sm"
-                :placeholder="t('admin.checkins.whitelistPlaceholder')"
-              ></textarea>
-              <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.checkins.whitelistHint') }}
+              <h3 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ t('admin.checkins.baseRules') }}
+              </h3>
+              <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+                {{ t('admin.checkins.baseRulesHint') }}
+                <span class="block">{{ t('checkin.rewardRuleRebate') }}: {{ t('checkin.rewardRuleRebateValue') }}</span>
               </p>
             </div>
           </div>
         </div>
 
-        <div class="admin-surface checkins-editor-card">
-          <div class="admin-panel-header">
-            <div class="flex items-center gap-3">
-              <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
-                <Icon name="gift" size="sm" />
-              </div>
-              <div>
-                <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('admin.checkins.streakMilestones') }}</h3>
-                <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.checkins.streakRulesHint') }}</p>
-              </div>
+        <div class="grid gap-5 p-5 sm:grid-cols-2">
+          <label
+            class="admin-form-section sm:col-span-2 flex cursor-pointer items-center justify-between gap-4 !space-y-0 px-4 py-3 transition-colors"
+            :class="configForm.enabled ? 'border-primary-200 bg-primary-50/70 dark:border-primary-500/30 dark:bg-primary-900/10' : ''"
+          >
+            <span>
+              <span class="block text-sm font-semibold text-gray-900 dark:text-white">
+                {{ t('admin.checkins.enabled') }}
+              </span>
+              <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">
+                {{ configForm.enabled ? t('admin.checkins.enabledStatus') : t('admin.checkins.disabledStatus') }}
+              </span>
+            </span>
+            <input
+              v-model="configForm.enabled"
+              type="checkbox"
+              class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+            />
+          </label>
+
+          <div>
+            <label class="input-label">{{ t('admin.checkins.minTotalUsageUsd') }}</label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">$</span>
+              <input
+                v-model.number="configForm.min_total_usage_usd"
+                type="number"
+                min="0"
+                step="0.01"
+                class="input pl-7"
+              />
             </div>
+            <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
+              {{ t('admin.checkins.minSpendHint') }}
+            </p>
           </div>
 
-          <div class="p-5">
-            <section>
-              <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-2">
-                  <label class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 dark:border-dark-700 dark:text-gray-200">
-                    <input
-                      v-model="configForm.streak_enabled"
-                      type="checkbox"
-                      class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                    />
-                    {{ t('admin.checkins.streakEnabled') }}
-                  </label>
-                  <PButton type="button" size="compact" @click="addStreakRule">
-                    <Icon name="plus" size="sm" />
-                    {{ t('admin.checkins.addStreakRule') }}
-                  </PButton>
-                </div>
-              </div>
+          <div>
+            <label class="input-label">{{ t('admin.checkins.minTotalRechargeUsd') }}</label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">$</span>
+              <input
+                v-model.number="configForm.min_total_recharge_usd"
+                data-test="min-total-recharge-usd"
+                type="number"
+                min="0"
+                step="0.01"
+                class="input pl-7"
+              />
+            </div>
+            <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
+              {{ t('admin.checkins.minRechargeHint') }}
+            </p>
+          </div>
 
-              <div class="checkins-streak-schedule mb-4 grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr),auto] sm:items-end">
-                <div>
-                  <label class="input-label" for="streak-reward-end-at">{{ t('admin.checkins.streakRewardEndAt') }}</label>
-                  <PInput
-                    id="streak-reward-end-at"
-                    v-model="configForm.streak_reward_end_at"
-                    data-test="streak-reward-end-at"
-                    type="datetime-local"
-                    class="mt-1 max-w-xs"
-                  />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.checkins.streakRewardEndAtHint') }}</p>
-                </div>
-                <div class="text-sm sm:text-right" data-test="streak-reward-countdown">
-                  <span class="block text-xs text-gray-500 dark:text-dark-400">{{ t('admin.checkins.streakRewardCountdownLabel') }}</span>
-                  <strong :class="streakRewardClosed ? 'text-gray-500 dark:text-dark-400' : 'text-primary-600 dark:text-primary-300'">
-                    {{ streakRewardClosed ? t('admin.checkins.streakRewardClosed') : streakRewardCountdownText }}
-                  </strong>
-                </div>
-              </div>
-
-              <div v-if="configForm.streak_enabled" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-                <div
-                  v-for="(rule, index) in configForm.streak_rules"
-                  :key="`streak-rule-${index}`"
-                  class="checkins-streak-card p-3"
-                >
-                  <div class="mb-3 flex items-center justify-between gap-2">
-                    <PBadge>
-                      {{ t('admin.checkins.streakDayValue', { day: rule.day || 0 }) }}
-                    </PBadge>
-                    <PIconButton
-                      icon="trash"
-                      data-test="remove-streak-rule"
-                      :label="t('common.delete')"
-                      @click="removeStreakRule(index)"
-                    />
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div>
-                      <label class="input-label">{{ t('admin.checkins.streakDay') }}</label>
-                      <input v-model.number="rule.day" type="number" min="1" step="1" class="input h-9" />
-                    </div>
-                    <div>
-                      <label class="input-label">{{ t('admin.checkins.streakLotteryAttempts') }}</label>
-                      <input
-                        v-model.number="rule.lottery_attempts"
-                        data-test="streak-lottery-attempts"
-                        type="number"
-                        min="1"
-                        step="1"
-                        class="input h-9"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <p v-if="configForm.streak_rules.length === 0" class="admin-form-section !space-y-0 p-4 text-sm text-gray-500 dark:text-dark-400">
-                  {{ t('admin.checkins.emptyStreakRules') }}
-                </p>
-              </div>
-            </section>
+          <div class="sm:col-span-2">
+            <label class="input-label">{{ t('admin.checkins.whitelist') }}</label>
+            <textarea
+              v-model="configForm.whitelistText"
+              data-test="checkin-whitelist"
+              rows="4"
+              class="input min-h-24 resize-y font-mono text-sm"
+              :placeholder="t('admin.checkins.whitelistPlaceholder')"
+            ></textarea>
+            <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
+              {{ t('admin.checkins.whitelistHint') }}
+            </p>
           </div>
         </div>
       </section>
@@ -354,8 +257,6 @@
                 <dt>{{ t('admin.checkins.streakBonus') }}</dt>
                 <dd data-test="record-streak-bonus" class="text-right tabular-nums">{{ formatUsd(row.bonus_reward_amount) }}</dd>
               </template>
-              <dt>{{ t('admin.checkins.lotteryAttemptsReward') }}</dt>
-              <dd data-test="record-lottery-attempts" class="text-right tabular-nums">{{ row.lottery_attempts_reward || 0 }}</dd>
               <dt>{{ t('admin.checkins.capAdjustment') }}</dt>
               <dd data-test="record-cap-adjustment" class="text-right tabular-nums">{{ formatUsd(row.reward_cap_adjustment) }}</dd>
               <dt class="font-semibold text-gray-700 dark:text-gray-200">{{ t('admin.checkins.totalReward') }}</dt>
@@ -563,7 +464,6 @@ import type {
   AdminCheckinConfig,
   AdminCheckinRecord,
   AdminCheckinStats,
-  CheckinStreakRule,
 } from '@/api/admin'
 import type { AdminUser } from '@/types'
 import type { Column } from '@/components/common/types'
@@ -631,42 +531,6 @@ const configForm = reactive({
   min_total_usage_usd: 0,
   min_total_recharge_usd: 0,
   whitelistText: '',
-  streak_enabled: true,
-  streak_rules: [] as CheckinStreakRule[],
-  streak_reward_end_at: '2027-01-01T00:00',
-})
-const streakClock = ref(Date.now())
-let streakCountdownTimer: ReturnType<typeof setInterval> | undefined
-
-function parseStreakRewardEndAt(value: string): number {
-  const trimmed = value.trim()
-  if (!trimmed) return Number.NaN
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)) return Date.parse(`${trimmed}:00+08:00`)
-  return Date.parse(trimmed)
-}
-
-function streakRewardEndAtInput(value?: string): string {
-  return value ? value.slice(0, 16) : '2027-01-01T00:00'
-}
-
-function streakRewardEndAtPayload(value: string): string {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+08:00` : value
-}
-
-const streakRewardRemainingSeconds = computed(() => {
-  const endAt = parseStreakRewardEndAt(configForm.streak_reward_end_at)
-  return Number.isFinite(endAt) ? Math.max(0, Math.ceil((endAt - streakClock.value) / 1000)) : 0
-})
-const streakRewardExpired = computed(() => streakRewardRemainingSeconds.value <= 0)
-const streakRewardClosed = computed(() => !configForm.streak_enabled || streakRewardExpired.value)
-const streakRewardCountdownText = computed(() => {
-  const remaining = streakRewardRemainingSeconds.value
-  return t('admin.checkins.streakRewardCountdown', {
-    days: Math.floor(remaining / 86400),
-    hours: String(Math.floor((remaining % 86400) / 3600)).padStart(2, '0'),
-    minutes: String(Math.floor((remaining % 3600) / 60)).padStart(2, '0'),
-    seconds: String(remaining % 60).padStart(2, '0'),
-  })
 })
 let recordSearchTimeout: ReturnType<typeof setTimeout> | undefined
 let blacklistSearchTimeout: ReturnType<typeof setTimeout> | undefined
@@ -728,18 +592,6 @@ function formatUsd(value: number): string {
   return `$${amount.toFixed(2)}`
 }
 
-function safeNumber(value: unknown): number {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
-}
-
-function cloneStreakRules(rules: CheckinStreakRule[] | undefined): CheckinStreakRule[] {
-  return (rules || []).map((rule) => ({
-    day: Math.floor(safeNumber(rule.day)),
-    lottery_attempts: Math.max(1, Math.floor(safeNumber(rule.lottery_attempts))),
-  }))
-}
-
 function userLabel(row: { user_email?: string; username?: string; user_id: number }): string {
   return row.user_email || row.username || t('admin.checkins.userId', { id: row.user_id })
 }
@@ -760,9 +612,6 @@ function applyConfig(config: AdminCheckinConfig) {
   configForm.min_total_usage_usd = config.min_total_usage_usd
   configForm.min_total_recharge_usd = config.min_total_recharge_usd
   configForm.whitelistText = (config.whitelist ?? []).join('\n')
-  configForm.streak_enabled = config.streak_enabled
-  configForm.streak_rules = cloneStreakRules(config.streak_rules)
-  configForm.streak_reward_end_at = streakRewardEndAtInput(config.streak_reward_end_at)
   configReady.value = true
 }
 
@@ -791,15 +640,10 @@ async function handleSaveConfig() {
     appStore.showError(t('admin.checkins.invalidMinTotalRechargeUsd'))
     return
   }
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(configForm.streak_reward_end_at) || !Number.isFinite(parseStreakRewardEndAt(configForm.streak_reward_end_at))) {
-    appStore.showError(t('admin.checkins.invalidStreakRewardEndAt'))
-    return
-  }
   const whitelist = configForm.whitelistText
     .split(/[\n,]+/)
     .map((entry) => entry.trim())
     .filter(Boolean)
-  if (!validateStreakRules()) return
   configSaving.value = true
   try {
     const saved = await adminAPI.checkins.updateConfig({
@@ -807,12 +651,6 @@ async function handleSaveConfig() {
       min_total_usage_usd: Number(configForm.min_total_usage_usd),
       min_total_recharge_usd: Number(configForm.min_total_recharge_usd),
       whitelist,
-      streak_enabled: configForm.streak_enabled,
-      streak_rules: configForm.streak_rules.map((rule) => ({
-        day: Math.floor(Number(rule.day)),
-        lottery_attempts: Math.floor(Number(rule.lottery_attempts)),
-      })),
-      streak_reward_end_at: streakRewardEndAtPayload(configForm.streak_reward_end_at),
     })
     applyConfig(saved)
     appStore.showSuccess(t('admin.checkins.configSaved'))
@@ -821,36 +659,6 @@ async function handleSaveConfig() {
   } finally {
     configSaving.value = false
   }
-}
-
-function validateStreakRules(): boolean {
-  const days = new Set<number>()
-  for (const rule of configForm.streak_rules) {
-    const day = Math.floor(safeNumber(rule.day))
-    const attempts = safeNumber(rule.lottery_attempts)
-    if (day <= 0 || !Number.isInteger(attempts) || attempts <= 0) {
-      appStore.showError(t('admin.checkins.invalidStreakRule'))
-      return false
-    }
-    if (days.has(day)) {
-      appStore.showError(t('admin.checkins.duplicateStreakDay'))
-      return false
-    }
-    days.add(day)
-  }
-  return true
-}
-
-function addStreakRule() {
-  const maxDay = configForm.streak_rules.reduce((max, rule) => Math.max(max, safeNumber(rule.day)), 0)
-  configForm.streak_rules.push({
-    day: Math.max(1, Math.floor(maxDay) + 7),
-    lottery_attempts: 1,
-  })
-}
-
-function removeStreakRule(index: number) {
-  configForm.streak_rules.splice(index, 1)
 }
 
 async function loadRecords() {
@@ -996,13 +804,11 @@ async function handleRemoveBlacklist(userId: number) {
 }
 
 onMounted(() => {
-  streakCountdownTimer = setInterval(() => { streakClock.value = Date.now() }, 1000)
   void Promise.all([loadConfig(), loadStats(), loadRecords(), loadBlacklist()])
 })
 
 onUnmounted(() => {
   configGeneration += 1
-  if (streakCountdownTimer) clearInterval(streakCountdownTimer)
   clearTimeout(recordSearchTimeout)
   clearTimeout(blacklistSearchTimeout)
 })
@@ -1010,16 +816,6 @@ onUnmounted(() => {
 
 <style scoped>
 .checkins-admin-page {
-  min-width: 0;
-}
-
-.checkins-rule-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--p-space-24);
-}
-
-.checkins-rule-layout > * {
   min-width: 0;
 }
 
@@ -1055,33 +851,10 @@ onUnmounted(() => {
   background: var(--p-color-danger-soft);
 }
 
-.checkins-streak-card input {
-  min-width: 0;
-}
-
-.checkins-streak-card {
-  min-width: 0;
-  border: 1px solid var(--p-color-border-subtle);
-  border-radius: var(--p-radius-control);
-  background: var(--p-color-surface);
-  box-shadow: none;
-}
-.checkins-streak-schedule {
-  border: 1px solid var(--p-color-border-subtle);
-  border-radius: var(--p-radius-control);
-  background: var(--p-color-surface-muted);
-}
-
 .checkins-selected-user {
   border: 1px solid var(--p-color-border-control);
   color: var(--p-color-text);
   background: var(--p-color-surface-muted);
   overflow-wrap: anywhere;
-}
-
-@media (min-width: 1280px) {
-  .checkins-rule-layout {
-    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-  }
 }
 </style>

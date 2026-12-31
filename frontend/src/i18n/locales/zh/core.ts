@@ -8,7 +8,6 @@ import channelMonitorV2 from './channelMonitorV2'
 import batchImage from './batchImage'
 import misc from './misc'
 import restored from './restored'
-import lottery from './lottery'
 import manager from './manager'
 import modelStatus from './modelStatus'
 import userSupport from './userSupport'
@@ -35,7 +34,6 @@ export default mergeMessages({
   ...channelMonitorV2,
   ...batchImage,
   ...misc,
-  ...lottery,
   ...manager,
   ...modelStatus,
 }, publicFallback)

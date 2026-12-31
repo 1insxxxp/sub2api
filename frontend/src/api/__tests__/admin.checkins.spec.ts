@@ -79,14 +79,12 @@ describe('admin check-ins api', () => {
     expect(deleteRequest).toHaveBeenCalledWith('/admin/checkins/blacklist/99')
   })
 
-  it('loads and saves eligibility and streak configuration', async () => {
+  it('loads and saves eligibility configuration', async () => {
     const config = {
       enabled: true,
       min_total_usage_usd: 25,
       min_total_recharge_usd: 50,
       whitelist: [],
-      streak_enabled: true,
-      streak_rules: [{ day: 7, lottery_attempts: 1 }],
     } satisfies AdminCheckinConfig
     get.mockResolvedValueOnce({ data: config })
     put.mockResolvedValueOnce({ data: config })

@@ -295,11 +295,6 @@ func configureCheckinAwardBaseline(t *testing.T, ctx context.Context, svc *Check
 		Enabled:             true,
 		MinTotalUsageUSD:    5,
 		MinTotalRechargeUSD: 20,
-		StreakEnabled:       true,
-		StreakRules: []CheckinStreakRule{
-			{Day: 7, LotteryAttempts: 4},
-			{Day: 14, LotteryAttempts: 8},
-		},
 	})
 	require.NoError(t, err)
 }
@@ -360,7 +355,7 @@ func TestCheckinRetiredCampaignReviewKeepsOriginalAwardOnce(t *testing.T) {
 	require.NoError(t, err)
 	const date = "2026-08-15"
 	_, err = client.ExecContext(ctx, `INSERT INTO checkin_risk_rewards(user_id,checkin_date,snapshot) VALUES($1,$2,$3)`, user.ID, date,
-		fmt.Sprintf(`{"Calculation":{"BaseReward":3,"UsageRebate":0.8,"TotalReward":3.8},"StreakDay":3,"Campaign":{"id":%d,"name":"Summer","reward_tiers":[{"amount":3,"probability":100}]}}`, campaign.ID))
+		fmt.Sprintf(`{"Calculation":{"BaseReward":3,"UsageRebate":0.8,"TotalReward":3.8},"StreakDay":3,"LotteryAttempts":5,"Campaign":{"id":%d,"name":"Summer","reward_tiers":[{"amount":3,"probability":100}]}}`, campaign.ID))
 	require.NoError(t, err)
 	snapshot, err := loadCheckinRiskReward(ctx, client, user.ID, date)
 	require.NoError(t, err)
@@ -373,6 +368,9 @@ func TestCheckinRetiredCampaignReviewKeepsOriginalAwardOnce(t *testing.T) {
 	require.Equal(t, campaign.Name, stored.RewardCampaignName)
 	require.Equal(t, campaign.RewardTiers, stored.RewardCampaignTiersSnapshot)
 	require.Equal(t, 3.8, stored.TotalRewardAmount)
+	require.Zero(t, stored.LotteryAttemptsReward)
+	require.Zero(t, client.LotteryAttemptWallet.Query().CountX(ctx))
+	require.Zero(t, client.LotteryAttemptLedger.Query().CountX(ctx))
 	require.Equal(t, 13.8, client.User.GetX(ctx, user.ID).Balance)
 	require.Equal(t, 1, client.RedeemCode.Query().CountX(ctx))
 }
@@ -577,15 +575,14 @@ func TestCheckinHistorySnapshotProjectsDatesAndLimitsRecentPayload(t *testing.T)
 		})
 	}))
 	svc := NewCheckinService(client, nil, nil)
-	cfg := DefaultCheckinConfig()
 
-	snapshot, err := svc.checkinHistorySnapshot(ctx, user.ID, "2026-08-15", cfg)
+	snapshot, err := svc.checkinHistorySnapshot(ctx, user.ID, "2026-08-15")
 	require.NoError(t, err)
 	require.Len(t, snapshot.RecentRecords, checkinRecentRecordsLimit)
 	for _, record := range snapshot.RecentRecords {
 		require.Empty(t, record.RewardCampaignTiers, "user history must not expose campaign tier snapshots")
 	}
-	require.Contains(t, shapes, queryShape{fields: []string{"checkin_date"}, limit: checkinHistoryLookbackLimit(cfg)})
+	require.Contains(t, shapes, queryShape{fields: []string{"checkin_date"}, limit: checkinStreakLookbackLimit})
 	require.Contains(t, shapes, queryShape{limit: checkinRecentRecordsLimit})
 }
 
@@ -1091,14 +1088,11 @@ func TestCheckinServicePersistsRechargeThreshold(t *testing.T) {
 	settings := newCheckinSettingRepoStub()
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
-	defaults := DefaultCheckinConfig()
 
 	updated, err := svc.UpdateConfig(context.Background(), CheckinConfig{
 		Enabled:             true,
 		MinTotalUsageUSD:    5,
 		MinTotalRechargeUSD: 20,
-		StreakEnabled:       defaults.StreakEnabled,
-		StreakRules:         defaults.StreakRules,
 	})
 	require.NoError(t, err)
 	require.Equal(t, 20.0, updated.MinTotalRechargeUSD)
@@ -1108,90 +1102,6 @@ func TestCheckinServicePersistsRechargeThreshold(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 5.0, loaded.MinTotalUsageUSD)
 	require.Equal(t, 20.0, loaded.MinTotalRechargeUSD)
-}
-
-func TestNextCheckinStreakRuleForConfigRespectsStreakEnabled(t *testing.T) {
-	rules := []CheckinStreakRule{{Day: 7, LotteryAttempts: 1}}
-
-	require.Nil(t, nextCheckinStreakRuleForConfig(CheckinConfig{
-		StreakRules: rules,
-	}, 3))
-
-	next := nextCheckinStreakRuleForConfig(CheckinConfig{
-		StreakEnabled: true,
-		StreakRules:   rules,
-	}, 3)
-	require.NotNil(t, next)
-	require.Equal(t, 7, next.Day)
-	require.Equal(t, 1, next.LotteryAttempts)
-}
-
-func TestCheckinConfig_LegacyFixedStreakBecomesOneLotteryAttempt(t *testing.T) {
-	cfg := CheckinConfig{
-		Enabled:       true,
-		StreakEnabled: true,
-		StreakRules:   []CheckinStreakRule{{Day: 7, BonusAmount: 4}},
-	}
-
-	normalized, err := normalizeCheckinConfig(cfg)
-	require.NoError(t, err)
-	require.Equal(t, 1, normalized.StreakRules[0].LotteryAttempts)
-	require.Zero(t, normalized.StreakRules[0].BonusAmount)
-}
-
-func TestCheckinConfigDefaultsToOneAttemptPerMilestone(t *testing.T) {
-	cfg := DefaultCheckinConfig()
-
-	require.Equal(t, "2027-01-01T00:00:00+08:00", cfg.StreakRewardEndAt)
-	require.NotEmpty(t, cfg.StreakRules)
-	for _, rule := range cfg.StreakRules {
-		require.Equal(t, 1, rule.LotteryAttempts)
-	}
-}
-
-func TestCheckinStreakRewardsCloseAtConfiguredDeadline(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	svc := NewCheckinService(client, nil, nil)
-	svc.now = func() time.Time { return time.Date(2026, 12, 31, 23, 59, 59, 0, time.FixedZone("CST", 8*60*60)) }
-	cfg := *DefaultCheckinConfig()
-
-	require.True(t, svc.streakRewardsActive(cfg))
-
-	svc.now = func() time.Time { return time.Date(2027, 1, 1, 0, 0, 0, 0, time.FixedZone("CST", 8*60*60)) }
-	require.False(t, svc.streakRewardsActive(cfg))
-	require.False(t, svc.effectiveStreakConfig(&cfg).StreakEnabled)
-}
-
-func TestCheckinServiceDisablesStreakRewardsAfterConfiguredEndAt(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "expired-streak@example.com", 10)
-	settings := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(settings)
-
-	loc := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 9, 7, 10, 0, 0, 0, loc) }
-	svc.rewardRoll = func() float64 { return 0 }
-
-	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:           true,
-		StreakEnabled:     true,
-		StreakRewardEndAt: "2026-09-07T00:00:00+08:00",
-		StreakRules:       []CheckinStreakRule{{Day: 1, LotteryAttempts: 5}},
-	})
-	require.NoError(t, err)
-	createCheckinUsageAt(t, ctx, client, user.ID, "prev", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
-	status, err := svc.GetStatus(ctx, user.ID)
-	require.NoError(t, err)
-	require.False(t, status.StreakEnabled)
-	require.Nil(t, status.NextStreakRule)
-
-	result, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	require.Zero(t, result.LotteryAttemptsReward)
-	require.Equal(t, 1.0, result.RewardAmount)
-	require.Equal(t, 0, client.LotteryAttemptWallet.Query().CountX(ctx))
 }
 
 func TestCheckinConsumptionModeUsesPreviousDaySpendWithoutDailyRequestThreshold(t *testing.T) {
@@ -1205,7 +1115,7 @@ func TestCheckinConsumptionModeUsesPreviousDaySpendWithoutDailyRequestThreshold(
 	settings.values["checkin_scheduled_reward_mode"] = "legacy"
 	settings.values["checkin_scheduled_reward_date"] = "2026-12-01"
 	settings.values["checkin_min_daily_usage_count"] = "999"
-	settings.values[SettingKeyCheckinRewardConfig] = `{"tiers":[{"amount":20,"probability":100}],"usage_rebate_enabled":false,"total_reward_cap":0.01}`
+	settings.values["checkin_reward_config"] = `{"tiers":[{"amount":20,"probability":100}],"usage_rebate_enabled":false,"total_reward_cap":0.01}`
 	beijing := time.FixedZone("CST", 8*60*60)
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
@@ -1236,8 +1146,7 @@ func TestCheckinIgnoresRetiredSettingsWhenSaving(t *testing.T) {
 	require.NotContains(t, settings.values, "checkin_reward_mode")
 	require.NotContains(t, settings.values, "checkin_scheduled_reward_mode")
 	require.NotContains(t, settings.values, "checkin_scheduled_reward_date")
-	require.NotContains(t, settings.values[SettingKeyCheckinRewardConfig], "tiers")
-	require.NotContains(t, settings.values[SettingKeyCheckinRewardConfig], "usage_rebate")
+	require.NotContains(t, settings.values, "checkin_reward_config")
 }
 
 func TestCheckinCalculationMatchesExactSpendBandAndCapsRebate(t *testing.T) {
@@ -1302,25 +1211,6 @@ func TestSelectConsumptionBasedCheckinRewardAverageIsNearOneTenAboveOneHundredUs
 	}
 	average := total / samples
 	require.InDelta(t, 1.1, average, 0.015)
-}
-
-func TestCheckinServiceLoadsLegacyStreakMoneyRulesAsOneLotteryAttempt(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	settings := newCheckinSettingRepoStub()
-	settings.values[SettingKeyCheckinRewardConfig] = `{
-		"tiers":[{"amount":1,"probability":100,"sort_order":1}],
-		"streak_enabled":true,
-		"streak_rules":[{"day":7,"bonus_amount":10},{"day":15,"bonus_amount":15}]
-	}`
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(settings)
-
-	loaded, err := svc.GetConfig(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, []CheckinStreakRule{
-		{Day: 7, LotteryAttempts: 1},
-		{Day: 15, LotteryAttempts: 1},
-	}, loaded.StreakRules)
 }
 
 func TestPreviousBeijingDayUsage(t *testing.T) {
@@ -1443,7 +1333,7 @@ func TestCheckinService_Checkin_IdempotentUsageSnapshot(t *testing.T) {
 	require.Equal(t, 10.6, userAfter.Balance)
 }
 
-func TestCheckinServiceCustomRewardConfigAndStreakLotteryAttempts(t *testing.T) {
+func TestCheckinServiceConsecutiveDaysOnlyCreditDailyRewards(t *testing.T) {
 	client := newCheckinServiceTestClient(t)
 	ctx := context.Background()
 	createdUser := createCheckinTestUser(t, ctx, client, "streak@example.com", 10)
@@ -1452,14 +1342,6 @@ func TestCheckinServiceCustomRewardConfigAndStreakLotteryAttempts(t *testing.T) 
 
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
-	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:       true,
-		StreakEnabled: true,
-		StreakRules: []CheckinStreakRule{
-			{Day: 3, LotteryAttempts: 7},
-		},
-	})
-	require.NoError(t, err)
 	svc.rewardRoll = func() float64 { return 0 }
 	svc.now = func() time.Time {
 		return time.Date(2026, 6, 1, 8, 0, 0, 0, time.FixedZone("CST", 8*60*60))
@@ -1488,13 +1370,12 @@ func TestCheckinServiceCustomRewardConfigAndStreakLotteryAttempts(t *testing.T) 
 	require.Equal(t, 3, third.StreakDay)
 	require.Equal(t, 0.1, third.BaseRewardAmount)
 	require.Zero(t, third.BonusRewardAmount)
-	require.Equal(t, 7, third.LotteryAttemptsReward)
 	require.Equal(t, 1.0, third.RewardAmount)
 	require.Equal(t, 13.0, third.BalanceAfter)
-	require.Equal(t, 7, client.LotteryAttemptWallet.Query().OnlyX(ctx).Balance)
+	require.Zero(t, client.LotteryAttemptWallet.Query().CountX(ctx))
 }
 
-func TestCheckinServiceStreakMilestoneCreditsLotteryAttemptsWithoutBonusBalance(t *testing.T) {
+func TestCheckinRetiredStreakMilestoneOnlyCreditsDailyBalance(t *testing.T) {
 	client := newCheckinServiceTestClient(t)
 	ctx := context.Background()
 	user := createCheckinTestUser(t, ctx, client, "streak-lottery-attempts@example.com", 10)
@@ -1505,12 +1386,8 @@ func TestCheckinServiceStreakMilestoneCreditsLotteryAttemptsWithoutBonusBalance(
 	svc.now = func() time.Time { return time.Date(2026, 9, 7, 10, 0, 0, 0, beijing) }
 	svc.rewardRoll = func() float64 { return 0 }
 
-	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:       true,
-		StreakEnabled: true,
-		StreakRules:   []CheckinStreakRule{{Day: 7, LotteryAttempts: 3}},
-	})
-	require.NoError(t, err)
+	settings.values["lottery_enabled"] = "true"
+	settings.values["checkin_reward_config"] = `{"streak_enabled":true,"streak_rules":[{"day":7,"lottery_attempts":3}],"streak_reward_end_at":"2099-01-01T00:00:00+08:00"}`
 	createPreviousCheckinDays(t, ctx, client, user.ID, time.Date(2026, 9, 1, 9, 0, 0, 0, beijing), 6)
 	createCheckinUsageAt(t, ctx, client, user.ID, "prev", 38, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	first, err := svc.Checkin(ctx, user.ID)
@@ -1519,20 +1396,14 @@ func TestCheckinServiceStreakMilestoneCreditsLotteryAttemptsWithoutBonusBalance(
 	require.Equal(t, 7, first.StreakDay)
 	require.Equal(t, 2.0, first.TotalRewardAmount)
 	require.Zero(t, first.BonusRewardAmount)
-	require.Equal(t, 3, first.LotteryAttemptsReward)
 	require.Equal(t, 12.0, first.BalanceAfter)
-
-	walletBalance, err := lotteryAttemptBalance(ctx, client, user.ID)
-	require.NoError(t, err)
-	require.Equal(t, 3, walletBalance)
-	require.Equal(t, 1, client.LotteryAttemptLedger.Query().CountX(ctx))
+	require.Zero(t, client.LotteryAttemptWallet.Query().CountX(ctx))
 
 	second, err := svc.Checkin(ctx, user.ID)
 	require.NoError(t, err)
 	require.True(t, second.AlreadyCheckedIn)
-	require.Equal(t, 3, second.LotteryAttemptsReward)
-	require.Equal(t, 3, client.LotteryAttemptWallet.Query().OnlyX(ctx).Balance)
-	require.Equal(t, 1, client.LotteryAttemptLedger.Query().CountX(ctx))
+	require.Equal(t, 12.0, client.User.GetX(ctx, user.ID).Balance)
+	require.Zero(t, client.LotteryAttemptLedger.Query().CountX(ctx))
 }
 
 func TestCheckinServiceLongStreakUsesFullHistory(t *testing.T) {
@@ -1544,44 +1415,24 @@ func TestCheckinServiceLongStreakUsesFullHistory(t *testing.T) {
 
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
-	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:       true,
-		StreakEnabled: true,
-		StreakRules: []CheckinStreakRule{
-			{Day: 120, LotteryAttempts: 50},
-		},
-	})
-	require.NoError(t, err)
-
 	loc := time.FixedZone("CST", 8*60*60)
 	start := time.Date(2026, 1, 1, 9, 0, 0, 0, loc)
-	for day := 0; day < 119; day++ {
-		current := start.AddDate(0, 0, day)
-		_, err := client.UserCheckin.Create().
-			SetUserID(createdUser.ID).
-			SetCheckinDate(current.Format("2006-01-02")).
-			SetStreakDay(day + 1).
-			SetBaseRewardAmount(1).
-			SetBonusRewardAmount(0).
-			SetTotalRewardAmount(1).
-			SetRewardAmount(1).
-			SetBalanceBefore(10 + float64(day)).
-			SetBalanceAfter(11 + float64(day)).
-			SetCreatedAt(current).
-			Save(ctx)
-		require.NoError(t, err)
-	}
+	const previousDays = checkinStreakLookbackLimit + 2
+	createPreviousCheckinDays(t, ctx, client, createdUser.ID, start.AddDate(0, 0, -2), 1)
+	createPreviousCheckinDays(t, ctx, client, createdUser.ID, start, previousDays)
 
 	svc.now = func() time.Time {
-		return start.AddDate(0, 0, 119)
+		return start.AddDate(0, 0, previousDays)
 	}
 	svc.rewardRoll = func() float64 { return 0 }
 	createCheckinUsageAt(t, ctx, client, createdUser.ID, "prev", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	result, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
-	require.Equal(t, 120, result.StreakDay)
-	require.Equal(t, 120, result.LifetimeDays)
+	require.Equal(t, previousDays+1, result.StreakDay)
+	require.Equal(t, previousDays+2, result.LifetimeDays)
 	require.Zero(t, result.BonusRewardAmount)
-	require.Equal(t, 50, result.LotteryAttemptsReward)
 	require.Equal(t, 1.0, result.RewardAmount)
+	history, err := svc.checkinHistorySnapshot(ctx, createdUser.ID, result.CheckinDate)
+	require.NoError(t, err)
+	require.Equal(t, result.StreakDay, history.CurrentStreak)
 }

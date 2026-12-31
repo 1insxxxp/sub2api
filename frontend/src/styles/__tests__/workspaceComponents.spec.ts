@@ -32,7 +32,6 @@ const userNavigationPages = [
   '../../views/user/PaymentView.vue',
   '../../views/user/UserOrdersView.vue',
   '../../views/user/RedeemView.vue',
-  '../../views/user/LotteryView.vue',
   '../../views/user/AffiliateView.vue',
   '../../views/user/ProfileView.vue',
   '../../views/user/BalanceTransferView.vue',

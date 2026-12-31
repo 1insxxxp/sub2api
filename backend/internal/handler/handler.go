@@ -52,7 +52,6 @@ type AdminHandlers struct {
 	Compliance             *admin.ComplianceHandler
 	Checkin                *admin.CheckinHandler
 	AuditLog               *admin.AuditLogHandler
-	Lottery                *admin.LotteryHandler
 	Invoice                *admin.InvoiceHandler
 	ReleaseNotes           *admin.ReleaseNotesHandler
 }
@@ -85,7 +84,6 @@ type Handlers struct {
 	ModelStatus        *ModelStatusHandler
 	AsyncImage         *AsyncImageHandler
 	BatchImage         *BatchImageHandler
-	Lottery            *LotteryHandler
 	InternalDujiaoAuth *InternalDujiaoAuthHandler
 	PublicGroupSync    *PublicGroupSyncHandler
 	MCPOAuth           *MCPOAuthHandler

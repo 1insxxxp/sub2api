@@ -85,17 +85,19 @@ func TestSettingService_GetPublicSettings_ExposesTablePreferences(t *testing.T) 
 	require.Equal(t, []int{20, 50, 100}, settings.TablePageSizeOptions)
 }
 
-func TestSettingService_GetPublicSettings_ExposesLotteryEnabled(t *testing.T) {
+func TestSettingService_GetPublicSettings_IgnoresRetiredLotterySwitch(t *testing.T) {
 	repo := &settingPublicRepoStub{
 		values: map[string]string{
-			SettingKeyLotteryEnabled: "true",
+			"lottery_enabled": "true",
 		},
 	}
 	svc := NewSettingService(repo, &config.Config{})
 
 	settings, err := svc.GetPublicSettings(context.Background())
 	require.NoError(t, err)
-	require.True(t, settings.LotteryEnabled)
+	data, err := json.Marshal(settings)
+	require.NoError(t, err)
+	require.NotContains(t, string(data), `"lottery_enabled"`)
 }
 
 func TestSettingService_AccountDeletionSwitch(t *testing.T) {

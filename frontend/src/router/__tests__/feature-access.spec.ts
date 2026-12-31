@@ -44,7 +44,6 @@ const appStore = vi.hoisted(() => ({
     payment_enabled?: boolean
     risk_control_enabled?: boolean
     image_studio_enabled?: boolean
-    lottery_enabled?: boolean
     subscription_enabled?: boolean
     custom_menu_items?: []
   },
@@ -165,10 +164,10 @@ describe('feature route guard', () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('marks the lottery route as feature protected', () => {
-    expect(routerSource).toMatch(
-      /path: '\/lottery',[\s\S]*?requiresLottery: true[\s\S]*?titleKey: 'lottery\.title'/,
-    )
+  it('does not register either retired lottery page', () => {
+    expect(routerSource).not.toContain("path: '/lottery'")
+    expect(routerSource).not.toContain("path: '/admin/lottery'")
+    expect(routerSource).not.toContain('requiresLottery')
   })
 
   it('marks the admin workbench route as workbench protected', () => {
@@ -346,7 +345,6 @@ describe('feature route guard', () => {
     ['payment', { requiresPayment: true }, '/purchase'],
     ['risk control', { requiresRiskControl: true }, '/admin/risk-control'],
     ['image studio', { requiresImageStudio: true }, '/images'],
-    ['lottery', { requiresLottery: true }, '/lottery'],
     ['subscription', { requiresSubscription: true }, '/subscriptions'],
   ])('does not treat a failed %s settings load as explicitly disabled', async (_name, meta, path) => {
     authStore.isAdmin = meta.requiresRiskControl === true
@@ -369,7 +367,6 @@ describe('feature route guard', () => {
       '/admin/settings',
     ],
     ['image studio', { requiresImageStudio: true }, { image_studio_enabled: false }, '/dashboard'],
-    ['lottery', { requiresLottery: true }, { lottery_enabled: false }, '/dashboard'],
     ['subscription', { requiresSubscription: true }, { subscription_enabled: false }, '/dashboard'],
   ])('redirects when loaded settings explicitly disable %s', async (_name, meta, settings, target) => {
     authStore.isAdmin = meta.requiresRiskControl === true

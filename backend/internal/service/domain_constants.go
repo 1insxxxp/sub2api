@@ -685,9 +685,6 @@ const (
 	// not stop or otherwise change already loaded plugin runtimes.
 	SettingKeyPluginManagementEnabled = "plugin_management_enabled"
 
-	// SettingKeyLotteryEnabled controls the user-facing lottery feature.
-	SettingKeyLotteryEnabled = "lottery_enabled"
-
 	// SettingKeyUpstreamBillingProbeSettings stores the global enable switch and interval
 	// for probing remote Sub2API API-key billing metadata.
 	SettingKeyUpstreamBillingProbeSettings = "upstream_billing_probe_settings"
@@ -718,9 +715,6 @@ const (
 
 	// SettingKeyCheckinWhitelist exempts users from the cumulative thresholds only.
 	SettingKeyCheckinWhitelist = "checkin_whitelist"
-
-	// SettingKeyCheckinRewardConfig stores the streak rules and their cutoff.
-	SettingKeyCheckinRewardConfig = "checkin_reward_config"
 
 	// =========================
 	// Overload Cooldown (529)

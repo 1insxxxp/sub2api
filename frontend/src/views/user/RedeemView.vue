@@ -58,16 +58,6 @@
           <h2><PIcon name="clock" size="small" />{{ t('redeem.recentActivity') }}</h2>
         </header>
 
-        <div v-if="!loadingLotteryHistory && lotteryBalanceHistory.length" class="redeem-lottery-history" data-test="lottery-balance-history">
-          <h3><PIcon name="sparkles" size="small" />{{ t('redeem.lotteryBalanceHistory') }}</h3>
-          <ul class="redeem-activity-list">
-            <li v-for="item in lotteryBalanceHistory" :key="item.id" class="activity-row">
-              <div><strong>{{ item.prize_name }}</strong><time :datetime="item.created_at">{{ formatDateTime(item.created_at) }}</time></div>
-              <div><strong class="credit">+${{ Number(item.balance_amount || 0).toFixed(2) }}</strong><p>{{ t('redeem.lotteryBalanceHistoryDetail') }}</p></div>
-            </li>
-          </ul>
-        </div>
-
         <PSkeleton v-if="loadingHistory" :lines="3" height="44px" />
         <PErrorState v-else-if="historyError" role="alert" :title="t('common.error')" :message="t('redeem.historyLoadFailed')"
           retryable :retry-label="t('common.retry')" @retry="fetchHistory(historyError.page, historyError.size)" />
@@ -130,7 +120,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
-import { lotteryAPI, type LotteryDraw } from '@/api/lottery'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import Pagination from '@/components/common/Pagination.vue'
@@ -190,8 +179,6 @@ const subscriptionGuideValidityDays = computed(() => {
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
 const historyError = ref<{ page: number; size: number } | null>(null)
-const lotteryBalanceHistory = ref<LotteryDraw[]>([])
-const loadingLotteryHistory = ref(false)
 let historyRequest = 0
 const contactInfo = ref('')
 const redeemPageSizeOptions = [10, 20, 50]
@@ -300,21 +287,6 @@ const fetchHistory = async (page = historyPagination.page, pageSize = historyPag
     console.error('Failed to fetch history:', error)
   } finally {
     if (request === historyRequest) loadingHistory.value = false
-  }
-}
-
-const fetchLotteryBalanceHistory = async () => {
-  loadingLotteryHistory.value = true
-  try {
-    const response = await lotteryAPI.history({ page: 1, page_size: 20 })
-    const draws = Array.isArray(response) ? response : response.items || []
-    lotteryBalanceHistory.value = draws.filter((item) => item.prize_type === 'balance')
-  } catch (error) {
-    // Lottery history is an optional activity panel; it must not block redeem history.
-    console.error('Failed to fetch lottery balance history:', error)
-    lotteryBalanceHistory.value = []
-  } finally {
-    loadingLotteryHistory.value = false
   }
 }
 
@@ -428,7 +400,6 @@ const handleRedeem = async () => {
 
 onMounted(async () => {
   fetchHistory()
-  fetchLotteryBalanceHistory()
   try {
     const settings = await authAPI.getPublicSettings()
     contactInfo.value = settings.contact_info || ''
@@ -464,13 +435,8 @@ details ul { padding-bottom: var(--p-space-8); color: var(--p-color-text-seconda
 ol { list-style: decimal; }
 .redeem-ledger { padding: var(--p-space-20) clamp(var(--p-space-16), 2.5vw, var(--p-space-32)); }
 .redeem-section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-16); padding-bottom: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); }
-.redeem-section-heading h2,
-.redeem-lottery-history h3 { display: flex; align-items: center; gap: var(--p-space-8); margin: 0; font: var(--p-type-section); }
-.redeem-lottery-history { padding-block: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); }
-.redeem-lottery-history h3 { color: var(--p-color-text-secondary); font: var(--p-type-label); }
-.redeem-activity-list,
+.redeem-section-heading h2 { display: flex; align-items: center; gap: var(--p-space-8); margin: 0; font: var(--p-type-section); }
 .redeem-history-list { margin: 0; padding: 0; list-style: none; }
-.redeem-activity-list { margin-top: var(--p-space-8); }
 .activity-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, auto); align-items: center; gap: var(--p-space-20); min-width: 0; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-12); font-variant-numeric: tabular-nums; }
 .redeem-history-list > .activity-row:last-child { border-bottom: 0; }
 .activity-row > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, auto); align-items: baseline; gap: var(--p-space-16); min-width: 0; }

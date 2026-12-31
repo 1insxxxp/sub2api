@@ -21,14 +21,6 @@ export interface AdminCheckinConfig {
   min_total_usage_usd: number
   min_total_recharge_usd: number
   whitelist: string[]
-  streak_enabled: boolean
-  streak_rules: CheckinStreakRule[]
-  streak_reward_end_at?: string
-}
-
-export interface CheckinStreakRule {
-  day: number
-  lottery_attempts: number
 }
 
 export interface AdminCheckinRecord {
@@ -40,7 +32,6 @@ export interface AdminCheckinRecord {
   streak_day: number
   base_reward_amount: number
   bonus_reward_amount: number
-  lottery_attempts_reward?: number
   previous_day_usage_amount: number
   usage_rebate_amount: number
   reward_cap_adjustment: number

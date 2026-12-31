@@ -76,4 +76,4 @@ PLink、PRadioGroup、PSlider、PFormSection、PMultiSelect、PFileUpload、PSec
 - 已完成模型广场移动端价格行的统一布局，避免旧表格压缩后出现大块灰色断层；业务状态色和价格倍率颜色仍由语义组件负责。
 - 已验证 `/dashboard`、`/keys`、`/usage`、`/model-plaza`、`/model-status` 的合成数据桌面/H5浅深主题场景；这些页面仍保留 `review`，原因是真实数据、真机、读屏和跨浏览器验收尚未完成。
 - 管理员备份页已将 S3、图片存储、定时策略、归档设置和备份操作接入 `PFormField`、`PInput`、`PPasswordInput`、`PNumberInput`、`PCheckbox`、`PSwitch`、`PButton` 与 `PPageHeader`。`BackupView.spec.ts` 14 项、类型检查，以及 390/1440px 浅深主题浏览器场景通过。真实配置保存、真机和读屏验收仍待完成，因此页面继续保持 `review`。
-- 尚未完成逐页替换的专用组件包括批量生图、图片工作室、兑换、抽奖、邀请返利、订阅、充值和支付结果页的业务内容重构；它们已接入统一壳层，但不应被标记为“完全复刻”。
+- 尚未完成逐页替换的专用组件包括批量生图、图片工作室、兑换、邀请返利、订阅、充值和支付结果页的业务内容重构；它们已接入统一壳层，但不应被标记为“完全复刻”。

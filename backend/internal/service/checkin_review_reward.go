@@ -18,10 +18,9 @@ type checkinCampaignSnapshot struct {
 
 // Saved only once so retries and cross-day reviews retain the original reward.
 type checkinRiskRewardSnapshot struct {
-	Calculation     checkinRewardCalculation
-	StreakDay       int
-	LotteryAttempts int
-	Campaign        *checkinCampaignSnapshot `json:"Campaign,omitempty"`
+	Calculation checkinRewardCalculation
+	StreakDay   int
+	Campaign    *checkinCampaignSnapshot `json:"Campaign,omitempty"`
 }
 
 func saveCheckinRiskReward(ctx context.Context, client *dbent.Client, userID int64, date string, snapshot checkinRiskRewardSnapshot) error {
@@ -67,7 +66,7 @@ func (s *CheckinService) settleCheckinRiskReward(ctx context.Context, client *db
 }
 
 func (s *CheckinService) creditCheckinReward(ctx context.Context, client *dbent.Client, userID int64, checkinDate string, snapshot checkinRiskRewardSnapshot) (*dbent.UserCheckin, error) {
-	calculation, streakDay, lotteryAttempts := snapshot.Calculation, snapshot.StreakDay, snapshot.LotteryAttempts
+	calculation, streakDay := snapshot.Calculation, snapshot.StreakDay
 	reward := calculation.TotalReward
 	updatedUser, updateErr := client.User.UpdateOneID(userID).
 		AddBalance(reward).
@@ -90,7 +89,6 @@ func (s *CheckinService) creditCheckinReward(ctx context.Context, client *dbent.
 		SetUsageRebateAmount(calculation.UsageRebate).
 		SetRewardCapAdjustment(calculation.CapAdjustment).
 		SetBonusRewardAmount(0).
-		SetLotteryAttemptsReward(lotteryAttempts).
 		SetTotalRewardAmount(reward).
 		SetRewardAmount(reward).
 		SetBalanceBefore(balanceBefore).
@@ -108,20 +106,6 @@ func (s *CheckinService) creditCheckinReward(ctx context.Context, client *dbent.
 		}
 		return nil, fmt.Errorf("create check-in record: %w", configErr)
 	}
-	if lotteryAttempts > 0 {
-		if _, _, configErr = creditLotteryAttemptsWithClient(
-			ctx,
-			client,
-			userID,
-			lotteryAttempts,
-			LotteryAttemptLedgerSourceCheckinStreak,
-			createdRecord.ID,
-			fmt.Sprintf("check-in streak day %d", streakDay),
-		); configErr != nil {
-			return nil, fmt.Errorf("credit check-in lottery attempts: %w", configErr)
-		}
-	}
-
 	code, generateErr := GenerateRedeemCode()
 	if generateErr != nil {
 		return nil, fmt.Errorf("generate check-in history code: %w", generateErr)

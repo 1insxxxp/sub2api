@@ -39,13 +39,10 @@ func (h *CheckinHandler) GetConfig(c *gin.Context) {
 }
 
 type UpdateCheckinConfigRequest struct {
-	Enabled             bool                        `json:"enabled"`
-	MinTotalUsageUSD    float64                     `json:"min_total_usage_usd" binding:"gte=0"`
-	MinTotalRechargeUSD float64                     `json:"min_total_recharge_usd" binding:"gte=0"`
-	Whitelist           []string                    `json:"whitelist"`
-	StreakEnabled       bool                        `json:"streak_enabled"`
-	StreakRules         []service.CheckinStreakRule `json:"streak_rules"`
-	StreakRewardEndAt   *string                     `json:"streak_reward_end_at"`
+	Enabled             bool     `json:"enabled"`
+	MinTotalUsageUSD    float64  `json:"min_total_usage_usd" binding:"gte=0"`
+	MinTotalRechargeUSD float64  `json:"min_total_recharge_usd" binding:"gte=0"`
+	Whitelist           []string `json:"whitelist"`
 }
 
 func (h *CheckinHandler) UpdateConfig(c *gin.Context) {
@@ -54,23 +51,11 @@ func (h *CheckinHandler) UpdateConfig(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
 	}
-	current, err := h.checkinService.GetConfig(c.Request.Context())
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	streakRewardEndAt := current.StreakRewardEndAt
-	if req.StreakRewardEndAt != nil {
-		streakRewardEndAt = *req.StreakRewardEndAt
-	}
 	cfg, err := h.checkinService.UpdateConfig(c.Request.Context(), service.CheckinConfig{
 		Enabled:             req.Enabled,
 		MinTotalUsageUSD:    req.MinTotalUsageUSD,
 		MinTotalRechargeUSD: req.MinTotalRechargeUSD,
 		Whitelist:           req.Whitelist,
-		StreakEnabled:       req.StreakEnabled,
-		StreakRules:         req.StreakRules,
-		StreakRewardEndAt:   streakRewardEndAt,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)

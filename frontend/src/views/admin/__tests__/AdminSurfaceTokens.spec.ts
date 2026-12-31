@@ -34,14 +34,13 @@ describe('admin surface token adoption', () => {
     expect(style).toContain('var(--p-color-')
   })
 
-  it('gives check-in reward rows flexible numeric columns and a stable icon action', () => {
+  it('keeps a single responsive eligibility editor without the retired streak panel', () => {
     const source = readPage('CheckinsView.vue')
 
-    expect(source).toContain('class="checkins-streak-card')
-    expect(source).toContain('class="grid grid-cols-2 gap-2"')
-    expect(source).toContain('data-test="remove-streak-rule"')
-    expect(source).not.toContain('minmax(92px,1fr)')
-    expect(source).not.toContain('minmax(84px,auto)')
+    expect(source).toContain('<section class="admin-surface checkins-editor-card">')
+    expect(source).not.toContain('checkins-rule-layout')
+    expect(source).not.toContain('checkins-streak-card')
+    expect(source).not.toContain('streak-reward-countdown')
     expect(source).not.toContain('.checkins-stat-card::after')
   })
 

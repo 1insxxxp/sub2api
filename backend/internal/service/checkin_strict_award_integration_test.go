@@ -5,7 +5,6 @@ package service
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"os"
 	"sync"
@@ -70,19 +69,7 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 		require.NoError(t, err)
 	}
 	repo := &strictAwardTestRepository{checkinSettingRepoStub: newCheckinSettingRepoStub(), client: client}
-	rewardConfig := CheckinConfig{
-		Enabled:           true,
-		StreakRewardEndAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339),
-		StreakEnabled:     true,
-		StreakRules:       []CheckinStreakRule{{Day: 1, LotteryAttempts: 2}},
-	}
-	setCheckinConfig(t, repo.checkinSettingRepoStub, rewardConfig)
-	rewardData, err := json.Marshal(rewardConfig)
-	require.NoError(t, err)
-	repo.values[SettingKeyCheckinRewardConfig] = string(rewardData)
-	repo.values[SettingKeyCheckinEnabled] = "true"
-	repo.values[SettingKeyCheckinMinTotalUsageUSD] = "0"
-	repo.values[SettingKeyCheckinMinTotalRechargeUSD] = "0"
+	setCheckinConfig(t, repo.checkinSettingRepoStub, CheckinConfig{Enabled: true})
 	repo.values[checkinModeKey] = "strict"
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(repo)
@@ -175,7 +162,7 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 		require.Equal(t, "observed", reviewStatus)
 		count, err = client.LotteryAttemptLedger.Query().Count(ctx)
 		require.NoError(t, err)
-		require.Equal(t, 1, count)
+		require.Zero(t, count)
 		_, err = db.ExecContext(ctx, `ALTER TABLE checkin_browser_audit DROP CONSTRAINT fail_approval`)
 		require.NoError(t, err)
 		_, err = db.ExecContext(ctx, `INSERT INTO checkin_browser_reviews(user_id,browser_hash,checkin_date,status,trigger_reason) VALUES($1,'another-review',$2,'pending','browser')`, heldID, day)
@@ -208,10 +195,8 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 		require.Equal(t, 2, count)
 		count, err = client.LotteryAttemptLedger.Query().Count(ctx)
 		require.NoError(t, err)
-		require.Equal(t, 2, count)
-		var attempts int
-		require.NoError(t, db.QueryRowContext(ctx, `SELECT balance FROM lottery_attempt_wallets WHERE user_id=$1`, heldID).Scan(&attempts))
-		require.Equal(t, 2, attempts)
+		require.Zero(t, count)
+		require.Zero(t, client.LotteryAttemptWallet.Query().CountX(ctx))
 	}
 
 	t.Run("invitation and matching registration IP alone permit rewards", func(t *testing.T) {
@@ -240,7 +225,7 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 		_, err := db.ExecContext(ctx, `INSERT INTO checkin_browser_reviews(user_id,browser_hash,checkin_date,status,trigger_reason)
  VALUES($1,'independent-review',$2,'pending','browser')`, account.ID, day)
 		require.NoError(t, err)
-		snapshot := checkinRiskRewardSnapshot{Calculation: checkinRewardCalculation{BaseReward: 2, TotalReward: 2}, StreakDay: 1, LotteryAttempts: 2}
+		snapshot := checkinRiskRewardSnapshot{Calculation: checkinRewardCalculation{BaseReward: 2, TotalReward: 2}, StreakDay: 1}
 		require.NoError(t, saveCheckinRiskReward(ctx, client, account.ID, day, snapshot))
 		start := make(chan struct{})
 		decisions := make([]error, 3)
@@ -278,6 +263,6 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
  (SELECT count(*) FROM checkin_browser_audit WHERE user_id=$1 AND action='whitelist_add'),
  (SELECT count(*) FROM checkin_risk_rewards WHERE user_id=$1 AND settled_at IS NULL)`, account.ID).
 			Scan(&awards, &histories, &ledger, &approvals, &additions, &unsettled))
-		require.Equal(t, []int{1, 1, 1, 1, 1, 0}, []int{awards, histories, ledger, approvals, additions, unsettled})
+		require.Equal(t, []int{1, 1, 0, 1, 1, 0}, []int{awards, histories, ledger, approvals, additions, unsettled})
 	})
 }
