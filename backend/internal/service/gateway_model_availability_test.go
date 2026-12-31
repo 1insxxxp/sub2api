@@ -75,6 +75,21 @@ func TestDiagnoseModelAvailabilityForPlatform_ExplicitMappingMatches(t *testing.
 	require.True(t, diag.HasModelSupport)
 }
 
+func TestAvailableModelsForAccountsOmitsEmptyMappingTargets(t *testing.T) {
+	accounts := []Account{{
+		Platform: PlatformGemini,
+		Credentials: map[string]any{
+			"model_mapping": map[string]any{
+				"ms/gemini-4-neon":     "",
+				"ms/gemini-4-carbon":   "gemini-4-carbon",
+				"ms/gemini-4-hydrogen": "  ",
+			},
+		},
+	}}
+
+	require.Equal(t, []string{"ms/gemini-4-carbon"}, availableModelsForAccounts(accounts, PlatformGemini))
+}
+
 func TestDiagnoseModelAvailabilityForPlatform_EmptyMappingAllowsAll(t *testing.T) {
 	repo := &mockAccountRepoForPlatform{
 		accounts: []Account{

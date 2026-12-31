@@ -7,6 +7,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGrokAccountModelMappingCacheInvalidatesWithRuntimeSettings(t *testing.T) {
@@ -321,6 +322,34 @@ func TestAccountIsModelSupported(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAccountIsModelSupportedRejectsEmptyMappedTargets(t *testing.T) {
+	account := &Account{
+		Platform: PlatformGemini,
+		Credentials: map[string]any{
+			"model_mapping": map[string]any{
+				"ms/gemini-4-neon":     "",
+				"ms/gemini-4-carbon":   "   ",
+				"ms/gemini-4-hydrogen": "gemini-4-hydrogen",
+			},
+		},
+	}
+
+	require.False(t, account.IsModelSupported("ms/gemini-4-neon"))
+	require.False(t, account.IsModelSupported("ms/gemini-4-carbon"))
+	require.True(t, account.IsModelSupported("ms/gemini-4-hydrogen"))
+}
+
+func TestAccountIsModelSupportedRejectsEmptyWildcardTarget(t *testing.T) {
+	account := &Account{
+		Platform: PlatformGemini,
+		Credentials: map[string]any{
+			"model_mapping": map[string]any{"ms/gemini-*": ""},
+		},
+	}
+
+	require.False(t, account.IsModelSupported("ms/gemini-4-neon"))
 }
 
 func TestAccountGetMappedModel(t *testing.T) {

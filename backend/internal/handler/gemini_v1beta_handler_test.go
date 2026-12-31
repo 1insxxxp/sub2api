@@ -24,6 +24,40 @@ func TestGeminiV1BetaListModels_AllowlistFiltersNativeResponse(t *testing.T) {
 	require.JSONEq(t, `{"models":[{"name":"models/gemini-2.5-pro"}],"nextPageToken":"next"}`, string(filtered))
 }
 
+func TestGeminiV1BetaListModels_EmptyMappedCatalogDoesNotFallThrough(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	groupID := int64(73)
+	repo := &geminiAllowlistAccountRepoStub{gatewayModelsAccountRepoStub: gatewayModelsAccountRepoStub{
+		byGroup: map[int64][]service.Account{
+			groupID: {{
+				ID:       1,
+				Platform: service.PlatformGemini,
+				Credentials: map[string]any{
+					"api_key": "test-key",
+					"model_mapping": map[string]any{
+						"ms/gemini-4-neon": "",
+					},
+				},
+			}},
+		},
+	}}
+	h := &GatewayHandler{
+		geminiCompatService: service.NewGeminiMessagesCompatService(repo, nil, nil, nil, nil, nil, nil, nil, nil),
+	}
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodGet, "/v1beta/models", nil)
+	c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{
+		GroupID: &groupID,
+		Group:   &service.Group{ID: groupID, Platform: service.PlatformGemini},
+	})
+
+	h.GeminiV1BetaListModels(c)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"models":[]}`, rec.Body.String())
+}
+
 func TestAppendGeminiModelAliasesRequiresAvailableTargetAndPublicAllowlist(t *testing.T) {
 	group := &service.Group{
 		ModelAliases: []domain.ModelAlias{

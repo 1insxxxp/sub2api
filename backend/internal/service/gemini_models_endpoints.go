@@ -96,6 +96,9 @@ func (s *GeminiMessagesCompatService) DeclaredModelIDs(ctx context.Context, grou
 	if err != nil {
 		return nil, fmt.Errorf("query accounts failed: %w", err)
 	}
+	if len(accounts) == 0 {
+		return nil, nil
+	}
 	seen := make(map[string]struct{})
 	for i := range accounts {
 		if accounts[i].Platform != PlatformGemini {
@@ -105,7 +108,10 @@ func (s *GeminiMessagesCompatService) DeclaredModelIDs(ctx context.Context, grou
 		if len(mapping) == 0 {
 			return nil, nil
 		}
-		for model := range mapping {
+		for model, mapped := range mapping {
+			if strings.TrimSpace(mapped) == "" {
+				continue
+			}
 			seen[model] = struct{}{}
 		}
 	}

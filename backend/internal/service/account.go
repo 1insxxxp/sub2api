@@ -1108,11 +1108,8 @@ func (a *Account) isModelMappingSupported(requestedModel string) bool {
 		mapped, matched := a.ResolveMappedModel(requestedModel)
 		return matched && strings.TrimSpace(mapped) != ""
 	}
-	if mappingSupportsRequestedModel(mapping, requestedModel) {
-		return true
-	}
-	normalized := normalizeRequestedModelForLookup(a.Platform, requestedModel)
-	return normalized != requestedModel && mappingSupportsRequestedModel(mapping, normalized)
+	mapped, matched := a.ResolveMappedModel(requestedModel)
+	return matched && strings.TrimSpace(mapped) != ""
 }
 
 // GetMappedModel 获取映射后的模型名（支持通配符，最长优先匹配）
