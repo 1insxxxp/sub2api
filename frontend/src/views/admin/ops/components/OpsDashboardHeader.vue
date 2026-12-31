@@ -415,7 +415,7 @@ const healthScoreValue = computed<number | null>(() => {
 
 const healthTone = computed<Tone>(() => {
   const score = healthScoreValue.value
-  if (isSystemIdle.value || score == null) return 'neutral'
+  if (score == null) return 'neutral'
   if (score >= 90) return 'success'
   if (score >= 60) return 'warning'
   return 'danger'
@@ -829,7 +829,7 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
             </div>
             <div class="ops-health-label">
               <h2>{{ t('admin.ops.healthCondition') }}</h2>
-              <PBadge :tone="healthTone">{{ healthScoreValue == null ? t('admin.ops.noData') : isSystemIdle ? t('admin.ops.idleStatus') : healthScoreValue >= 90 ? t('admin.ops.healthyStatus') : t('admin.ops.riskyStatus') }}</PBadge>
+              <PBadge :tone="healthTone">{{ healthScoreValue == null ? t('admin.ops.noData') : healthScoreValue >= 90 ? t('admin.ops.healthyStatus') : t('admin.ops.riskyStatus') }}</PBadge>
             </div>
           </div>
           <details class="ops-disclosure">

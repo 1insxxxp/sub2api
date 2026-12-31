@@ -23,10 +23,11 @@ function mountHeader(value = overview) {
 }
 
 describe('OpsDashboardHeader status readings', () => {
-  it('keeps missing SLA and TTFT neutral without masking a measured zero', async () => {
+  it('shows an idle 100 health score as healthy while keeping missing SLA and TTFT neutral', async () => {
     const wrapper = mountHeader({ ...overview, health_score: 100, request_count_sla: 0, sla: 0, error_rate: 0, ttft: { p95_ms: 0 } })
     await flushPromises()
-    expect(wrapper.get('.ops-health-gauge').attributes('data-tone')).toBe('neutral')
+    expect(wrapper.get('.ops-health-gauge').attributes('data-tone')).toBe('success')
+    expect(wrapper.get('.ops-health-label').text()).toContain('admin.ops.healthyStatus')
     expect(wrapper.get('.ops-sla .ops-value').attributes('data-tone')).toBe('neutral')
     expect(wrapper.get('.ops-ttft .ops-value').attributes('data-tone')).toBe('neutral')
     expect(wrapper.get('.ops-ttft dd').attributes('data-tone')).toBe('success')
