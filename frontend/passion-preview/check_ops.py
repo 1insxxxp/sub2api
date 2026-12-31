@@ -926,7 +926,7 @@ def check(browser, port, width, mode, shots, section='all'):
     if announcement_backdrop.count():
         page.keyboard.press('Escape')
         expect(announcement_backdrop).to_have_count(0)
-    header_icons = page.locator('.app-header-actions svg')
+    header_icons = page.locator('.app-header-actions button svg')
     expect(header_icons).to_have_count(3)
     icon_sizes = header_icons.evaluate_all(
         "icons => icons.map(icon => { const rect = icon.getBoundingClientRect(); return [rect.width, rect.height] })"

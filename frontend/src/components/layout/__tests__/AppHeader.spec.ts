@@ -66,7 +66,7 @@ beforeEach(() => {
 })
 
 describe('AppHeader navigation controls', () => {
-  it('keeps navigation on the left and home-matched preferences, balance, and announcements on the right', () => {
+  it('places the balance before the language, theme and announcement controls', () => {
     mobileMatch.value = false
     const wrapper = mountHeader()
 
@@ -77,7 +77,13 @@ describe('AppHeader navigation controls', () => {
     expect(wrapper.find('[data-test="header-balance"]').text()).toBe('9.99')
     expect(wrapper.find('[data-test="announcement-trigger"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="common.userMenu"]').exists()).toBe(false)
-    expect(wrapper.get('[data-test="header-balance"]').element.parentElement?.classList.contains('app-header-actions')).toBe(true)
+    const actions = wrapper.get('.app-header-actions').findAll(':scope > [data-test]')
+    expect(actions.map(item => item.attributes('data-test'))).toEqual([
+      'header-balance',
+      'header-locale-switcher',
+      'header-theme-toggle',
+      'announcement-trigger',
+    ])
   })
 
   it('toggles the desktop sidebar from the leftmost header control', async () => {
@@ -124,6 +130,7 @@ describe('AppHeader navigation controls', () => {
     await wrapper.get('[data-test="header-theme-toggle"]').trigger('click')
 
     expect(state.app.setTheme).toHaveBeenCalledWith(true)
-    expect(wrapper.findAll('.app-header-actions > *')).toHaveLength(4)
+    expect(wrapper.findAll('.app-header-actions button')).toHaveLength(3)
+    expect(wrapper.get('.app-header-divider').attributes('aria-hidden')).toBe('true')
   })
 })

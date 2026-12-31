@@ -457,6 +457,13 @@ html.workspace-console-theme.passion-ui .app-header-page-title p { display: none
 
 html.workspace-console-theme.passion-ui .app-header-actions { gap: var(--p-space-8); }
 
+html.workspace-console-theme.passion-ui .app-header-divider {
+  inline-size: 1px;
+  block-size: var(--p-space-16);
+  margin-inline-start: var(--p-space-4);
+  background: var(--p-color-border-subtle);
+}
+
 html.workspace-console-theme.passion-ui .app-header-actions .locale-switcher { display: flex; }
 html.workspace-console-theme.passion-ui .app-header-actions .locale-menu-panel { top: 100%; }
 
@@ -658,6 +665,7 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
   }
 
   html.workspace-console-theme.passion-ui .app-header-actions { gap: 0; }
+  html.workspace-console-theme.passion-ui .app-header-divider { margin-inline-start: var(--p-space-8); }
   html.workspace-console-theme.passion-ui .app-header-title-group { flex: 1; gap: var(--p-space-4); }
   html.workspace-console-theme.passion-ui .app-header-toolbar { gap: var(--p-space-4); }
 
@@ -674,6 +682,10 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
   html.workspace-console-theme.passion-ui .app-shell-content .layout-section-page-header:has(> [data-mobile-intro]:only-child) {
     display: none;
   }
+}
+
+@media (max-width: 389px) {
+  html.workspace-console-theme.passion-ui .app-header-divider { display: none; }
 }
 
 @media (max-width: 639px) {

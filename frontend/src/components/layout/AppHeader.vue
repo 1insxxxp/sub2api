@@ -24,6 +24,10 @@
       </div>
 
       <div class="app-header-actions">
+        <template v-if="user">
+          <HeaderBalance :amount="user.balance" />
+          <span class="app-header-divider" aria-hidden="true"></span>
+        </template>
         <div data-test="header-locale-switcher">
           <PublicPreferences :show-theme="false" />
         </div>
@@ -35,7 +39,6 @@
           :tooltip="false"
           @click="appStore.setTheme(!appStore.isDarkTheme)"
         />
-        <HeaderBalance v-if="user" :amount="user.balance" />
         <AnnouncementBell v-if="user" />
       </div>
     </div>

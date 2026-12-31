@@ -99,12 +99,19 @@ def check_page(browser, args, width, mode, admin):
           const box = el.getBoundingClientRect()
           const amount = el.querySelector('dd').getBoundingClientRect()
           const bar = el.closest('header').getBoundingClientRect()
-          const bell = el.nextElementSibling.getBoundingClientRect()
+          const actions = el.parentElement
+          const divider = actions.querySelector('.app-header-divider').getBoundingClientRect()
+          const [locale, theme, bell] = [...actions.querySelectorAll('button')].map(button => button.getBoundingClientRect())
           const title = el.closest('header').querySelector('.app-header-page-title').getBoundingClientRect()
           return el.parentElement.matches('.app-header-actions') && box.height > 0 && box.height <= 24
             && style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.borderWidth === '0px'
             && el.scrollWidth <= el.clientWidth && amount.right <= box.right + 1
-            && box.right <= bell.left && bell.right <= innerWidth
+            && box.right <= locale.left && locale.right <= theme.left && theme.right <= bell.left && bell.right <= innerWidth
+            && Math.abs((theme.left - locale.left) - (bell.left - theme.left)) <= 1
+            && (innerWidth < 390 ? divider.width === 0 : (
+              divider.width === 1 && divider.height === 16 && box.right <= divider.left && divider.right <= locale.left
+              && Math.abs(divider.top + divider.height / 2 - bar.top - bar.height / 2) <= 1
+            ))
             && (innerWidth >= 768 || title.right <= el.parentElement.getBoundingClientRect().left + 1)
             && Math.abs(amount.top + amount.height / 2 - bar.top - bar.height / 2) <= 1
         }'''), (role, width, mode, row.bounding_box())
