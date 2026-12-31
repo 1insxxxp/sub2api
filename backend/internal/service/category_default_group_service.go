@@ -284,7 +284,20 @@ func (s *CategoryDefaultGroupService) ResolveForUser(ctx context.Context, entryI
 				return nil, ErrCategoryDefaultNoCapacity
 			}
 		}
-		return nil, ErrCategoryDefaultModelNotAllowed
+		// Gemini lists resource names as models/<public ID>. Only accept that
+		// spelling for a verified native model, after literal names and conflicts.
+		canonical, prefixed := strings.CutPrefix(key, "models/")
+		if !prefixed || strings.HasPrefix(canonical, "models/") {
+			return nil, ErrCategoryDefaultModelNotAllowed
+		}
+		if runtime.conflicts[canonical] {
+			return nil, ErrCategoryDefaultModelConflict
+		}
+		current, exists = runtime.current[canonical]
+		if !exists || !current.GeminiNative {
+			return nil, ErrCategoryDefaultModelNotAllowed
+		}
+		key = canonical
 	}
 	group := runtime.groups[current.SourceGroupID]
 	if !categoryDefaultUserCanUse(user, group) {

@@ -6,8 +6,76 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/gemini"
 	"github.com/stretchr/testify/require"
 )
+
+func TestCategoryDefaultGeminiResourceName(t *testing.T) {
+	ctx := context.Background()
+	user := &User{ID: 2, Status: StatusActive}
+	const name = "ais/gemini-3.8-flash"
+	source := categoryDefaultSource(1, "gemini", map[string]any{name: "gemini-3.8-flash"})
+	svc, store := categoryDefaultPublishSource(t, source, "gemini")
+	models, err := svc.ModelsForUser(ctx, 100, user, PlatformGemini)
+	require.NoError(t, err)
+	require.Equal(t, []string{name}, models)
+	resource := gemini.FallbackModel(models[0]).Name
+	route, err := svc.ResolveForUser(ctx, 100, user, resource)
+	require.NoError(t, err)
+	require.Equal(t, name, route.SourceModel)
+	require.Equal(t, name, route.PublicModel)
+	require.Equal(t, source.Group.ID, route.SourceGroup.ID)
+	for _, invalid := range []string{"gemini-3.8-flash", "models/models/" + name, "other/" + name} {
+		_, err = svc.ResolveForUser(ctx, 100, user, invalid)
+		require.ErrorIs(t, err, ErrCategoryDefaultModelNotAllowed)
+	}
+	source.Group.IsExclusive = true
+	_, err = svc.ResolveForUser(ctx, 100, user, resource)
+	require.ErrorIs(t, err, ErrCategoryDefaultModelNotAllowed)
+	source.Group.IsExclusive = false
+	other := categoryDefaultSource(2, "literal", map[string]any{resource: "different"})
+	store.sources = append(store.sources, other)
+	store.config.SourceGroupIDs = append(store.config.SourceGroupIDs, other.Group.ID)
+	route, err = svc.ResolveForUser(ctx, 100, user, resource)
+	require.NoError(t, err)
+	require.Equal(t, other.Group.ID, route.SourceGroup.ID, "an explicit model name must win")
+	other.Group.IsExclusive = true
+	_, err = svc.ResolveForUser(ctx, 100, user, resource)
+	require.ErrorIs(t, err, ErrCategoryDefaultModelNotAllowed, "never skip a restricted literal match")
+	other.Group.IsExclusive = false
+	other.Accounts[0].Credentials["model_mapping"] = map[string]any{name: "another-target"}
+	_, err = svc.ResolveForUser(ctx, 100, user, resource)
+	require.ErrorIs(t, err, ErrCategoryDefaultModelConflict, "a resource name must not bypass a conflict")
+}
+
+func TestCategoryDefaultFilteredPassthroughUsesPublicKeysOnly(t *testing.T) {
+	ctx := context.Background()
+	user := &User{ID: 2, Status: StatusActive}
+	const name = "custom/model-a"
+	source := categoryDefaultSource(1, "filtered", map[string]any{name: "ignored-target"})
+	source.Group.Platform = PlatformOpenAI
+	account := &source.Accounts[0]
+	account.Platform, account.Type = PlatformOpenAI, AccountTypeAPIKey
+	account.Extra = map[string]any{"openai_passthrough": true, "openai_passthrough_model_filter": true}
+	require.True(t, account.IsModelSupported(name))
+	svc, _ := categoryDefaultPublishSource(t, source, "openai")
+	models, err := svc.ModelsForUser(ctx, 100, user, "")
+	require.NoError(t, err)
+	require.Equal(t, []string{name}, models)
+	route, err := svc.ResolveForUser(ctx, 100, user, name)
+	require.NoError(t, err)
+	require.Equal(t, name, route.SourceModel)
+	source.Group.ModelAllowlist = GroupModelAllowlist{Enabled: true, Models: []string{name, "ignored-target", "gpt-5"}}
+	for _, denied := range []string{"ignored-target", "gpt-5", "models/" + name} {
+		_, err = svc.ResolveForUser(ctx, 100, user, denied)
+		require.ErrorIs(t, err, ErrCategoryDefaultModelNotAllowed)
+	}
+	source.Group.ModelAllowlist = GroupModelAllowlist{}
+	account.Extra["openai_passthrough_model_filter"] = false
+	models, err = svc.ModelsForUser(ctx, 100, user, "")
+	require.NoError(t, err)
+	require.NotContains(t, models, name, "unfiltered passthrough ignores stale mappings")
+}
 
 func TestCategoryDefaultAutoFollowDeclarationsWithoutPublishing(t *testing.T) {
 	ctx := context.Background()

@@ -114,14 +114,18 @@ func categoryDefaultCollectModelDeclarations(source CategoryDefaultSourceSnapsho
 			if !categoryDefaultPathAllowsAccount(source.Group, path, account) {
 				continue
 			}
-			mapping := account.GetModelMapping()
 			mapped := mappedTarget
-			matched := len(mapping) == 0 || (account.Platform == PlatformOpenAI && account.IsOpenAIPassthroughEnabled())
-			if !matched {
+			if account.IsOpenAIPassthroughEnabled() {
+				// Passthrough filters by public key but never forwards its mapping target.
+				if !account.IsModelSupported(mappedTarget) {
+					continue
+				}
+			} else if len(account.GetModelMapping()) != 0 {
+				var matched bool
 				mapped, matched = account.ResolveMappedModel(mappedTarget)
-			}
-			if !matched {
-				continue
+				if !matched {
+					continue
+				}
 			}
 			matchedAccount = true
 			pathDeclarations["account:"+path.Platform+":"+account.Platform+":"+mapped] = true

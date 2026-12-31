@@ -142,7 +142,7 @@ func categoryDefaultSourceModels(source CategoryDefaultSourceSnapshot) ([]Catego
 			continue
 		}
 		mapping := account.GetModelMapping()
-		if len(mapping) == 0 || (account.Platform == PlatformOpenAI && account.IsOpenAIPassthroughEnabled()) {
+		if len(mapping) == 0 || (account.IsOpenAIPassthroughEnabled() && !account.IsOpenAIPassthroughModelFilterEnabled()) {
 			for _, model := range DefaultModelIDsForPlatform(account.Platform) {
 				add(model)
 			}
