@@ -18,33 +18,33 @@
         retryable :retry-label="t('common.retry')" :retrying="loading" @retry="loadDashboardStats" />
       <template v-else-if="stats">
         <section data-test="dashboard-core-metrics" class="dashboard-metrics" :aria-label="t('admin.dashboard.coreMetrics')">
-          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.apiKeys')" :value="formatNumber(stats.total_api_keys)"
+          <div class="dashboard-metric"><PStat class="dashboard-keys" :label="t('admin.dashboard.apiKeys')" :value="formatNumber(stats.total_api_keys)"
             :trend="formatNumber(stats.active_api_keys) + ' ' + t('common.active')" /></div>
           <div class="dashboard-metric"><PStat :label="t('admin.dashboard.accounts')" :value="formatNumber(stats.total_accounts)" />
-            <p class="dashboard-metric-detail"><span>{{ formatNumber(stats.normal_accounts) }} {{ t('common.active') }}</span>
+            <p class="dashboard-metric-detail"><span class="dashboard-metric-active">{{ formatNumber(stats.normal_accounts) }} {{ t('common.active') }}</span>
               <span v-if="stats.error_accounts > 0" class="dashboard-metric-error">{{ formatNumber(stats.error_accounts) }} {{ t('common.error') }}</span></p>
           </div>
           <div class="dashboard-metric"><PStat :label="t('admin.dashboard.todayRequests')" :value="formatNumber(stats.today_requests)"
             :trend="t('common.total') + ' ' + formatNumber(stats.total_requests)" /></div>
-          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.newUsersToday')" :value="'+' + formatNumber(stats.today_new_users)"
+          <div class="dashboard-metric"><PStat class="dashboard-new-users" :label="t('admin.dashboard.newUsersToday')" :value="'+' + formatNumber(stats.today_new_users)"
             :trend="t('common.total') + ' ' + formatNumber(stats.total_users)" /></div>
         </section>
         <section data-test="dashboard-secondary-metrics" class="dashboard-metrics dashboard-secondary" :aria-label="t('admin.dashboard.usageMetrics')">
           <div class="dashboard-metric"><PStat :label="t('admin.dashboard.todayTokens')" :value="formatTokens(stats.today_tokens)" />
             <dl class="dashboard-costs" data-test="today-costs">
-              <div><dt>{{ t('admin.dashboard.actualCostLabel') }}</dt><dd>${{ formatCost(stats.today_actual_cost) }}</dd></div>
-              <div><dt>{{ t('admin.dashboard.accountCostLabel') }}</dt><dd>${{ formatCost(stats.today_account_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.actualCostLabel') }}</dt><dd class="dashboard-cost-actual">${{ formatCost(stats.today_actual_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.accountCostLabel') }}</dt><dd class="dashboard-cost-account">${{ formatCost(stats.today_account_cost) }}</dd></div>
               <div><dt>{{ t('admin.dashboard.standardCostLabel') }}</dt><dd>${{ formatCost(stats.today_cost) }}</dd></div>
             </dl>
           </div>
           <div class="dashboard-metric"><PStat :label="t('admin.dashboard.totalTokens')" :value="formatTokens(stats.total_tokens)" />
             <dl class="dashboard-costs" data-test="total-costs">
-              <div><dt>{{ t('admin.dashboard.actualCostLabel') }}</dt><dd>${{ formatCost(stats.total_actual_cost) }}</dd></div>
-              <div><dt>{{ t('admin.dashboard.accountCostLabel') }}</dt><dd>${{ formatCost(stats.total_account_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.actualCostLabel') }}</dt><dd class="dashboard-cost-actual">${{ formatCost(stats.total_actual_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.accountCostLabel') }}</dt><dd class="dashboard-cost-account">${{ formatCost(stats.total_account_cost) }}</dd></div>
               <div><dt>{{ t('admin.dashboard.standardCostLabel') }}</dt><dd>${{ formatCost(stats.total_cost) }}</dd></div>
             </dl>
           </div>
-          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.performance')" :value="formatTokens(stats.rpm)" unit="RPM"
+          <div class="dashboard-metric"><PStat class="dashboard-performance" :label="t('admin.dashboard.performance')" :value="formatTokens(stats.rpm)" unit="RPM"
             :trend="formatTokens(stats.tpm) + ' TPM'" /></div>
           <div class="dashboard-metric"><PStat :label="t('admin.dashboard.avgResponse')" :value="formatDuration(stats.average_duration_ms)"
             :trend="formatNumber(stats.active_users) + ' ' + t('admin.dashboard.activeUsers')" /></div>
@@ -637,13 +637,22 @@ onUnmounted(() => {
   background: var(--p-color-surface);
 }
 .dashboard-metric :deep(.p-stat dd) { overflow-wrap: anywhere; }
-.dashboard-metric :deep(.p-help), .dashboard-metric-detail { margin-block-start: 8px; }
+.dashboard-keys { --dashboard-trend-color: var(--p-color-success); }
+.dashboard-performance { --dashboard-trend-color: var(--p-color-brand); }
+.admin-dashboard .dashboard-metric :deep(.p-stat .p-help) {
+  margin-block-start: 8px;
+  color: var(--dashboard-trend-color, var(--p-color-text-secondary));
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-new-users :deep(dd:first-of-type) { color: var(--p-color-brand); }
+.dashboard-performance :deep(small) { color: var(--p-color-text-secondary); }
 .dashboard-secondary { padding-block-start: 8px; border-block-start: 1px solid var(--p-color-border-subtle); }
-.dashboard-metric-detail { display: flex; flex-wrap: wrap; gap: 8px; color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.dashboard-metric-detail { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; font: var(--p-type-label); font-variant-numeric: tabular-nums; }
+.dashboard-metric-active, .dashboard-cost-actual { color: var(--p-color-success); }
 .dashboard-metric-error { color: var(--p-color-danger); }
-.dashboard-costs { display: grid; gap: 6px; margin-block-start: 12px; font: var(--p-type-label); }
+.dashboard-costs { display: grid; gap: 6px; margin-block-start: 12px; color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .dashboard-costs > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
-.dashboard-costs dt { color: var(--p-color-text-secondary); }
+.dashboard-cost-account { color: var(--p-color-warning); }
 .dashboard-costs dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dashboard-analysis { display: grid; min-width: 0; gap: 16px; }
 .dashboard-analysis-controls {

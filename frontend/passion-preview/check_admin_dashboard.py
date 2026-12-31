@@ -27,6 +27,25 @@ MODEL = dict(model='fixture/gemini-pro-with-a-long-model-name', requests=142,
              total_tokens=7720, cost=6.25, actual_cost=4.18, account_cost=2.35)
 
 
+def assert_metric_colors(panel):
+    def color(token):
+        value = panel.evaluate("(el, name) => getComputedStyle(el).getPropertyValue('--p-color-' + name).trim()", token)
+        return 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(value.removeprefix('#')))
+
+    active = color('success')
+    accent = color('brand')
+    expect(panel.locator('.p-stat').filter(has_text='API 密钥').locator('.p-help')).to_have_css('color', active)
+    expect(panel.locator('.dashboard-metric-detail span').first).to_have_css('color', active)
+    expect(panel.locator('.dashboard-metric-error')).to_have_css('color', color('danger'))
+    expect(panel.locator('.p-stat').filter(has_text='今日新增用户').locator('dd').first).to_have_css('color', accent)
+    expect(panel.locator('.p-help').filter(has_text='TPM')).to_have_css('color', accent)
+    for period in ('today', 'total'):
+        costs = panel.locator(f'[data-test={period}-costs]')
+        for label, token in [('实际消费', 'success'), ('账号成本', 'warning'), ('标准费用', 'text-secondary')]:
+            amount = costs.locator('div').filter(has_text=label).locator('dd')
+            expect(amount).to_have_css('color', color(token))
+
+
 def check(browser, port, width, mode, shots):
     palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
     context = browser.new_context(viewport=dict(width=width, height=960), has_touch=width < 1024,
@@ -100,6 +119,7 @@ def check(browser, port, width, mode, shots):
     expect(panel.locator('[data-test=today-costs]')).to_contain_text('1.39K')
     expect(panel).to_have_attribute('data-theme', mode)
     expect(panel).to_have_attribute('data-palette', palette)
+    assert_metric_colors(panel)
     user = panel.locator('.dashboard-user-trend')
     expect(user.locator('canvas')).to_be_visible()
     assert panel.locator('canvas').count() == 3
