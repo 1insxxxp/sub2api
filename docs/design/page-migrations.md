@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 2026-12-31 浅色工作区中性背景
+
+按用户提供的桌面参考图更新 [WorkspaceShell](references/vercel.md) 与[导航规范](specs/navigation.md)，替代下文工作区的分区渐变。顶栏、侧栏、账户区、移动抽屉和内容区共用中性画布，白色记录面与表格保留细边界。独立公开入口仍使用蓝白渐变。回归入口：`workspace_assertions.py`、`check_keys.py`、`check_admin.py`，另核对更新日志桌面与手机截图。
+
 ## 2026-12-31 浅色背景与顶栏余额
 
 按[浅色背景规范](themes.md)调淡工作区和公开数据页的内容区渐变，首页、认证页和导航保留原色。用户和管理员的顶栏复用 [HeaderBalance 与 PStat](specs/data.md#pstat)，保留实时金额、两位小数和逐位滚动，移除旧胶囊底色、边框与刷新按钮样式。小于 768px 时标题与余额同排分配空间。回归入口：`check_sidebar_balance.py`、`check_keys.py`、`check_public.py`。

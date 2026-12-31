@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from check_keys import GROUP, USER, mock_api as mock_user_api
-from workspace_assertions import assert_placeholder_typography, light_color, assert_workspace_sky
+from workspace_assertions import assert_placeholder_typography, light_color, assert_workspace_surfaces
 
 
 ADMIN = {**USER, 'role': 'admin'}
@@ -176,7 +176,7 @@ def check_page(browser, args, width, mode):
         f'Admin navigation font drifted at {width}/{mode}: {nav_typography}'
     )
     assert nav_typography['weight'] == '500' and nav_typography['height'] == (44 if width < 1024 else 36), nav_typography
-    expected_nav_color = light_color('text') if mode == 'light' else 'rgb(164, 164, 164)'
+    expected_nav_color = light_color('textSecondary') if mode == 'light' else 'rgb(164, 164, 164)'
     assert nav_typography['color'] == nav_typography['icon'] == expected_nav_color, (
         f'Admin navigation text color drifted at {width}/{mode}: {nav_typography}, expected {expected_nav_color}'
     )
@@ -206,7 +206,7 @@ def check_page(browser, args, width, mode):
     assert (active_metrics['fontWeight'], active_metrics['fontSize'], active_metrics['lineHeight']) == ('500', '14px', '20px'), (
         f'Active navigation typography drifted at {width}/{mode}: {active_metrics}'
     )
-    assert_workspace_sky(page, mode)
+    assert_workspace_surfaces(page, mode)
     check_header_actions(page, width, mode)
     menu = page.locator('[data-test="header-sidebar-toggle"]')
     theme_toggle = page.locator('[data-test="header-theme-toggle"]')

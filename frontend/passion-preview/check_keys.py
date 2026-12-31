@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from workspace_assertions import assert_day_sky, assert_placeholder_typography, assert_workspace_sky, light_color
+from workspace_assertions import assert_placeholder_typography, assert_workspace_surfaces, light_color
 
 
 USER = dict(id=19, role='user', username='Demo', email='demo@example.invalid', balance=12, status='active')
@@ -60,7 +60,7 @@ def check_sidebar(page, args, surface, width, mode, palette, suffix):
         assert sidebar.bounding_box()['width'] <= width - 32
     else:
         assert round(sidebar.bounding_box()['width']) == 248
-    assert_workspace_sky(page, mode)
+    assert_workspace_surfaces(page, mode)
     expect(sidebar.locator('.workspace-palette-picker')).to_have_count(0)
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'sidebar-{width}-{mode}{suffix}.png', animations='disabled')
@@ -71,7 +71,7 @@ def check_sidebar(page, args, surface, width, mode, palette, suffix):
     elif width == 1440:
         menu.click()
         assert round(sidebar.bounding_box()['width']) == 64
-        assert_workspace_sky(page, mode)
+        assert_workspace_surfaces(page, mode)
         page.set_viewport_size({'width': 390, 'height': 700})
         menu.click()
         expect(sidebar.locator('.sidebar-brand')).to_be_visible()
@@ -128,8 +128,7 @@ def check_page(browser, args, width, mode, locale='zh'):
     page.goto(f'http://127.0.0.1:{args.port}/keys')
     workspace = page.locator('.keys-workspace')
     expect(workspace).to_be_visible()
-    shell = page.locator('.app-shell-main')
-    assert_day_sky(shell, mode)
+    assert_workspace_surfaces(page, mode)
     if width < 768:
         expect(page.locator('.app-header-page-title h1')).to_be_visible()
         expect(workspace.locator('[data-page-heading]')).to_be_hidden()
@@ -319,8 +318,7 @@ def check_page(browser, args, width, mode, locale='zh'):
     page.evaluate("document.documentElement.classList.toggle('dark')")
     next_mode = 'dark' if mode == 'light' else 'light'
     expect(surface).to_have_attribute('data-theme', next_mode)
-    assert_day_sky(shell, next_mode)
-    assert_workspace_sky(page, next_mode)
+    assert_workspace_surfaces(page, next_mode)
     assert not errors, errors
     context.close()
     print(f'{width} {mode} {locale} passed', flush=True)

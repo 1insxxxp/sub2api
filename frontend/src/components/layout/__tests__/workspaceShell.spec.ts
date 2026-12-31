@@ -153,10 +153,10 @@ describe('workspace shell design system', () => {
       }
     }
 
-    expect(tokens.themes.light.canvas).toBe('#fafbfd')
+    expect(tokens.themes.light.canvas).toBe('#fafafa')
     expect(tokens.themes.light.surface).toBe('#ffffff')
     expect(tokens.themes.light.surfaceRaised).toBe('#ffffff')
-    expect(tokens.themes.light.surfaceMuted).toBe('#f5f8fc')
+    expect(tokens.themes.light.surfaceMuted).toBe('#f5f5f5')
     expect(tokens.themes.light.borderControl).toBe('#88888e')
     expect(tokens.themes.dark.canvas).toBe('#000000')
     expect(tokens.themes.dark.surface).toBe('#0a0a0a')

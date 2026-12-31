@@ -191,6 +191,12 @@ html.workspace-console-theme.passion-ui .app-shell-content {
   background: var(--p-color-canvas);
 }
 
+/* Keep page wrappers on the shared canvas, without flattening cards or tables. */
+html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell .app-shell-content,
+html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content > .passion-ui:not(.card, .p-record) {
+  background-color: transparent;
+}
+
 /* List headers use one rhythm whether the route uses PPageHeader or its legacy equivalent. */
 html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content {
   --workspace-section-gap: var(--p-space-20);
@@ -231,7 +237,7 @@ html.workspace-console-theme.passion-ui .app-shell-content > [data-workspace-pag
 
 /* Keep the light navigation palette local to the rail, including its section host. */
 html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar {
-  --workspace-nav-text: var(--p-color-text);
+  --workspace-nav-text: var(--p-color-text-secondary);
   --workspace-nav-section-text: var(--p-color-text-secondary);
   --workspace-nav-hover: var(--p-color-hover);
   --workspace-nav-selected: var(--p-color-active);

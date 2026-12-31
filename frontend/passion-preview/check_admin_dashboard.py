@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from workspace_assertions import assert_day_sky
+from workspace_assertions import assert_workspace_surfaces
 
 from check_admin import ADMIN, mock_api
 from check_operations import MOCKS
@@ -88,7 +88,7 @@ def check(browser, port, width, mode, shots):
     panel = page.locator('.admin-dashboard')
     panel.locator('.p-error-state button').click()
     expect(panel.locator('.dashboard-metric')).to_have_count(8)
-    assert_day_sky(page.locator('.app-shell-main'), mode)
+    assert_workspace_surfaces(page, mode)
     if mode == 'light':
         expect(panel).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
         expect(panel.locator('.dashboard-metric').first).to_have_css('background-color', 'rgb(255, 255, 255)')

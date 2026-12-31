@@ -21,27 +21,20 @@ def assert_day_sky(root, mode):
     return image
 
 
-def assert_workspace_sky(page, mode):
-    """The canvas, header and rail have distinct surfaces, also in the mobile drawer."""
+def assert_workspace_surfaces(page, mode):
+    """The rail, drawer, sticky header and page share one opaque canvas."""
     sidebar = page.locator('#app-sidebar')
-    header = page.locator('.app-header-shell')
-    main_image = assert_day_sky(page.locator('.app-shell-main'), mode)
-    if mode == 'dark':
-        for region in (sidebar, header):
-            assert region.evaluate('el => getComputedStyle(el).backgroundImage') == 'none'
-            assert region.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(0, 0, 0)'
-        return
-
-    assert 'rgb(248, 250, 253)' in main_image, main_image
-    for region, start in (
-        (header, '110deg, rgb(242, 247, 255)'),
-        (sidebar, 'rgb(247, 250, 255)'),
-        (sidebar.locator('.sidebar-footer-shell'), 'rgb(245, 249, 255)'),
-    ):
-        image = region.evaluate('el => getComputedStyle(el).backgroundImage')
-        assert image.startswith(f'linear-gradient({start}') and 'url(' not in image, image
-        assert 'rgb(255, 255, 255)' in image, image
-    if sidebar.evaluate('el => el.inert'):
+    canvas = light_color('canvas') if mode == 'light' else 'rgb(0, 0, 0)'
+    for selector in ('.passion-workspace-shell', '.app-header-shell', '#app-sidebar', '.sidebar-footer-shell'):
+        region = page.locator(selector)
+        color, image = region.evaluate('''el => {
+            const style = getComputedStyle(el)
+            return [style.backgroundColor, style.backgroundImage]
+        }''')
+        assert color == canvas and image == 'none', (selector, color, image)
+    main = page.locator('.app-shell-main')
+    assert main.evaluate('el => getComputedStyle(el).backgroundImage') == 'none'
+    if mode == 'light' and sidebar.evaluate('el => el.inert'):
         assert sidebar.evaluate('el => getComputedStyle(el).boxShadow') == 'none'
 
 

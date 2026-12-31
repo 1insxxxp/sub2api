@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastReviewed": "2026-12-30",
+  "lastReviewed": "2026-12-31",
   "policy": {
     "source": "Vercel public pages and Geist materials",
     "adopt": ["layout relationships", "component states", "spacing", "responsive behavior", "motion timing"],
@@ -354,13 +354,13 @@
     {
       "id": "vercel-workspace-shell",
       "source": "https://vercel.com/passion-f6d0",
-      "observed": ["brand and scope switcher above Find", "independently scrolling workspace navigation", "account and notifications pinned to the sidebar bottom", "project context and actions in a 52px top bar", "compact 32px controls", "aligned 18px locale, theme and announcement icons", "mobile navigation drawer", "dark Usage text selection uses a near-white neutral fill with dark text"],
-      "passionRule": "Switching between administrator and account routes preserves one navigation grid, scrollbar, page header, content inset and context toolbar. Top-bar utility icons share an 18px grid and equal 36px desktop or 44px touch targets. Permission-aware navigation and the mobile drawer keep their existing actions. Browser text selection stays a neutral high-contrast treatment and remains separate from interactive selected controls. Standalone public pages do not inherit the workspace.",
+      "observed": ["brand and scope switcher above Find", "independently scrolling workspace navigation", "account and notifications pinned to the sidebar bottom", "project context and actions in a 52px top bar", "compact 32px controls", "aligned 18px locale, theme and announcement icons", "mobile navigation drawer", "dark Usage text selection uses a near-white neutral fill with dark text", "User-provided desktop Overview: #fafafa sidebar, header and page with white panels, #4c4c4c inactive navigation and #ebeaeb selected row"],
+      "passionRule": "Switching between administrator and account routes preserves one navigation grid, scrollbar, page header, content inset and context toolbar. Top-bar utility icons share an 18px grid and equal 36px desktop or 44px touch targets. Permission-aware navigation and the mobile drawer keep their existing actions. Browser text selection stays a neutral high-contrast treatment and remains separate from interactive selected controls. Use a single neutral light canvas across the header, rail, drawer and content behind white surfaces. Standalone public pages do not inherit the workspace.",
       "patterns": ["WorkspaceShell", "SidebarNavigation", "SidebarSearch", "HeaderToolbar"],
       "components": ["PAppShell", "PIconButton", "PMenu", "PSearchInput"],
       "implementation": ["frontend/src/components/layout/AppLayout.vue", "frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/AppHeader.vue", "frontend/src/styles/workspace-shell.css", "frontend/src/style.css"],
       "status": "adopted",
-      "evidence": ["docs/design/layouts.md", "docs/design/references/vercel.md", "docs/design/specs/selection.md", "frontend/src/components/layout/__tests__/workspaceShell.spec.ts", "frontend/src/components/layout/__tests__/AppSidebar.spec.ts", "frontend/src/components/__tests__/BrandHoverStates.spec.ts", "frontend/src/styles/__tests__/workspaceAccent.spec.ts", "frontend/src/styles/__tests__/workspaceComponents.spec.ts", "frontend/src/components/layout/__tests__/AppHeader.spec.ts", "frontend/src/components/common/__tests__/LocaleSwitcher.spec.ts", "frontend/src/utils/__tests__/sidebar-search.spec.ts", "frontend/passion-preview/check_ops.py"]
+      "evidence": ["docs/design/layouts.md", "docs/design/references/vercel.md", "docs/design/specs/selection.md", "frontend/src/components/layout/__tests__/workspaceShell.spec.ts", "frontend/src/components/layout/__tests__/AppSidebar.spec.ts", "frontend/src/components/__tests__/BrandHoverStates.spec.ts", "frontend/src/styles/__tests__/workspaceAccent.spec.ts", "frontend/src/styles/__tests__/workspaceComponents.spec.ts", "frontend/src/components/layout/__tests__/AppHeader.spec.ts", "frontend/src/components/common/__tests__/LocaleSwitcher.spec.ts", "frontend/src/utils/__tests__/sidebar-search.spec.ts", "frontend/passion-preview/check_ops.py", "frontend/passion-preview/workspace_assertions.py"]
     },
     {
       "id": "vercel-workspace-lists-settings",
