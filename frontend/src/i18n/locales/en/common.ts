@@ -200,6 +200,9 @@ export default {
 
   // Navigation
   nav: {
+    findPage: 'Find',
+    noMatchingPages: 'No matching pages',
+    adminNavigation: 'Administration',
     dashboard: 'Dashboard',
     adminWorkbench: 'Manager Page',
     manager: 'Manager Page',

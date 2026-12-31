@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
-from check_keys import GROUP, USER, mock_api as mock_user_api
+from check_keys import GROUP, USER, check_sidebar_search, mock_api as mock_user_api
 from workspace_assertions import assert_placeholder_typography, light_color, assert_workspace_surfaces
 
 
@@ -307,6 +307,7 @@ def check_page(browser, args, width, mode):
     inactive_nav.hover()
     expect(inactive_nav).to_have_css('background-color', light_color('hover') if mode == 'light' else 'rgb(23, 23, 23)')
     expect(inactive_nav).to_have_css('color', 'rgb(23, 23, 23)' if mode == 'light' else 'rgb(237, 237, 237)')
+    check_sidebar_search(page, width, admin=True)
     picker = page.locator('.admin-palette-picker')
     expected_palette = 'blue'
     initial_color = page.locator('.account-create-action').evaluate('el => getComputedStyle(el).backgroundColor')

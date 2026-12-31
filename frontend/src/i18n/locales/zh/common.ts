@@ -200,6 +200,9 @@ export default {
 
   // Navigation
   nav: {
+    findPage: '搜索页面',
+    noMatchingPages: '未找到匹配的页面',
+    adminNavigation: '管理后台',
     dashboard: '仪表盘',
     adminWorkbench: '管理员页面',
     manager: '管理员页面',

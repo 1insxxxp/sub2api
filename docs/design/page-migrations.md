@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 2026-12-31 桌面侧栏搜索
+
+用户与管理员工作区统一接入 [SidebarSearch](specs/navigation.md)。搜索仅限展开的桌面侧栏，按实际可见菜单筛选并保留内部、外部链接的跳转方式。移动端不预留空间。回归入口：`sidebar-search.spec.ts`、`AppSidebar.spec.ts`、`check_keys.py`、`check_admin.py`。
+
 ## 2026-12-31 浅色工作区中性背景
 
 按用户提供的桌面参考图更新 [WorkspaceShell](references/vercel.md) 与[导航规范](specs/navigation.md)，替代下文工作区的分区渐变。顶栏、侧栏、账户区、移动抽屉和内容区共用中性画布，白色记录面与表格保留细边界。独立公开入口仍使用蓝白渐变。回归入口：`workspace_assertions.py`、`check_keys.py`、`check_admin.py`，另核对更新日志桌面与手机截图。

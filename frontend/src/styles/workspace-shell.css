@@ -266,6 +266,7 @@ html.workspace-console-theme.passion-ui .sidebar-header {
   border-color: var(--workspace-chrome-rule);
 }
 
+html.workspace-console-theme.passion-ui .sidebar-header:has(+ .sidebar-find) { border-bottom-color: transparent; }
 html.workspace-console-theme.passion-ui .sidebar-header-collapsed { padding-inline: var(--p-space-16); }
 
 html.workspace-console-theme.passion-ui .sidebar-logo {

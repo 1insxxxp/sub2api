@@ -42,6 +42,36 @@ def mock_api(route, port):
     route.fulfill(json=dict(code=0, message='ok', data=data))
 
 
+def check_sidebar_search(page, width, *, admin=False):
+    trigger = page.locator('#app-sidebar .sidebar-find')
+    panel = page.locator('#app-sidebar .sidebar-find-panel')
+    if width < 1024:
+        expect(trigger).to_have_count(0)
+        expect(panel).to_have_count(0)
+        return
+
+    expect(trigger).to_be_visible()
+    trigger.click()
+    query = panel.get_by_role('combobox')
+    options = panel.get_by_role('option')
+    expect(query).to_be_focused()
+    expect(options.first).to_have_attribute('aria-selected', 'true')
+    page.keyboard.press('ArrowDown')
+    expect(options.nth(1)).to_have_attribute('aria-selected', 'true')
+    query.fill('/admin/channels/pricing')
+    expect(options).to_have_count(1 if admin else 0)
+    page.keyboard.press('Escape')
+    expect(trigger).to_be_focused()
+    page.keyboard.press('f')
+    expect(query).to_be_focused()
+    expect(query).to_have_value('')
+    query.fill('/keys')
+    expect(options).to_have_count(1)
+    expect(options.first).to_have_attribute('href', '/keys')
+    page.mouse.click(width - 20, 300)
+    expect(panel).not_to_be_visible()
+
+
 def check_sidebar(page, args, surface, width, mode, palette, suffix):
     root = page.locator('html.workspace-console-theme.passion-ui:not(.admin-console-theme)')
     expect(root).to_have_attribute('data-theme', mode)
@@ -61,6 +91,7 @@ def check_sidebar(page, args, surface, width, mode, palette, suffix):
     else:
         assert round(sidebar.bounding_box()['width']) == 248
     assert_workspace_surfaces(page, mode)
+    check_sidebar_search(page, width)
     expect(sidebar.locator('.workspace-palette-picker')).to_have_count(0)
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'sidebar-{width}-{mode}{suffix}.png', animations='disabled')
@@ -71,6 +102,7 @@ def check_sidebar(page, args, surface, width, mode, palette, suffix):
     elif width == 1440:
         menu.click()
         assert round(sidebar.bounding_box()['width']) == 64
+        expect(sidebar.locator('.sidebar-find')).to_have_count(0)
         assert_workspace_surfaces(page, mode)
         page.set_viewport_size({'width': 390, 'height': 700})
         menu.click()

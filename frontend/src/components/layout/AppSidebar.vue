@@ -30,6 +30,12 @@
       </div>
     </div>
 
+    <SidebarSearch
+      v-if="!isMobileViewport && !sidebarCollapsed && searchSections.length"
+      :sections="searchSections"
+      @navigate="handleMenuItemClick"
+    />
+
     <SidebarSections v-if="sections?.title.value && !isUserSettingsRoute"
       :available="!sidebarCollapsed && !isMobileViewport" />
 
@@ -161,7 +167,7 @@
       </template>
 
       <!-- Regular User View -->
-      <template v-else-if="!appStore.backendModeEnabled || authStore.canAccessAdminWorkbench">
+      <template v-else-if="canShowUserNavigation">
         <div class="sidebar-section">
           <template v-for="section in sidebarSections" :key="section.key">
             <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
@@ -398,6 +404,7 @@ import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 import PublicLogo from './PublicLogo.vue'
 import { onlineSupportEnabled } from '@/components/support/onlineSupport'
+import SidebarSearch from './SidebarSearch.vue'
 import SidebarSections from './SidebarSections.vue'
 import SidebarItemsPanel from './SidebarItemsPanel.vue'
 import { workspaceSectionsKey } from '@/composables/useWorkspaceSections'
@@ -1274,6 +1281,15 @@ const adminNavItems = computed((): NavItem[] => {
     visible.push({ ...resolveCustomMenuNavigation(cm), label: cm.label, icon: customMenuIcon(cm), iconSvg: cm.icon_svg })
   }
   return visible
+})
+
+const canShowUserNavigation = computed(() => !appStore.backendModeEnabled || authStore.canAccessAdminWorkbench)
+const searchSections = computed(() => {
+  if (!isAdmin.value) return canShowUserNavigation.value ? sidebarSections.value : []
+  return [
+    { label: t('nav.adminNavigation'), items: adminNavItems.value },
+    ...(authStore.isSimpleMode ? [] : personalSidebarSections.value),
+  ]
 })
 
 function closeMobile() {

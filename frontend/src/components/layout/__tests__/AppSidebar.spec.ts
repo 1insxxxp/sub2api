@@ -90,11 +90,11 @@ describe('AppSidebar shared shell structure', () => {
     expect(componentSource).not.toContain('@click="toggleTheme"')
   })
 
-  it('keeps route navigation free of the removed search and reorder controls', () => {
-    expect(componentSource).not.toContain('PSearchInput')
-    expect(componentSource).not.toContain('navigationSearch')
-    expect(componentSource).not.toContain('filterSidebarNavigationEntries')
-    expect(componentSource).not.toContain('handleNavigationSearchShortcut')
+  it('mounts search only in the expanded desktop sidebar without changing the menu', () => {
+    expect(componentSource).toMatch(/<SidebarSearch\s+v-if="!isMobileViewport && !sidebarCollapsed && searchSections.length"/)
+    expect(componentSource).toContain(':sections="searchSections"')
+    expect(componentSource).toContain('canShowUserNavigation.value ? sidebarSections.value : []')
+    expect(componentSource).toContain('authStore.isSimpleMode ? [] : personalSidebarSections.value')
     expect(componentSource).not.toContain('@reorder="setSidebarOrder"')
     expect(componentSource).toContain('@visibility="setSidebarItemVisibility"')
     expect(componentSource).toContain('v-for="section in sidebarSections"')
@@ -319,7 +319,8 @@ describe('AppSidebar admin entries', () => {
 
 describe('AppSidebar sub-admin entries', () => {
   it('uses admin workbench access instead of full admin access for the regular view', () => {
-    expect(componentSource).toContain("v-else-if=\"!appStore.backendModeEnabled || authStore.canAccessAdminWorkbench\"")
+    expect(componentSource).toContain('v-else-if="canShowUserNavigation"')
+    expect(componentSource).toContain('computed(() => !appStore.backendModeEnabled || authStore.canAccessAdminWorkbench)')
     expect(componentSource).toContain('to="/home"')
   })
 

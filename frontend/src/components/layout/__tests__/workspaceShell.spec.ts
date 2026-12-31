@@ -73,9 +73,10 @@ describe('workspace shell design system', () => {
     expect(adminSource).toContain('@media (max-width: 1023px)')
   })
 
-  it('keeps the sidebar navigation free of an in-panel search field', () => {
-    expect(shellSource).not.toContain('.sidebar-search-shell')
-    expect(shellSource).not.toContain('.sidebar-search-shortcut')
+  it('keeps the search panel out of the scrolling navigation list', () => {
+    const sidebar = readFileSync(resolve(currentDir, '../AppSidebar.vue'), 'utf8')
+    expect(sidebar.indexOf('<SidebarSearch')).toBeGreaterThan(sidebar.indexOf('class="sidebar-header"'))
+    expect(sidebar.indexOf('<SidebarSearch')).toBeLessThan(sidebar.indexOf('<nav '))
   })
 
   it('uses a single set of shell dimensions for admin and account routes', () => {
