@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, useSlots, watch } from 'vue'
 import type { Option } from '../types'
 import PButton from './PButton.vue'
 import PIcon from './PIcon.vue'
@@ -28,7 +28,11 @@ const props = defineProps<{
 const value = defineModel<T | null>({ required: true })
 const query = defineModel<string>('query', { required: true })
 const emit = defineEmits<{ search: [query: string]; retry: []; 'update:open': [open: boolean] }>()
-const { trigger, panel, open, show, close, position } = useOptionPopup(props)
+const slots = useSlots()
+const { trigger, panel, open, show, close, position } = useOptionPopup({
+  closeOnWidthChange: props.closeOnWidthChange,
+  autoWidth: !slots.option,
+})
 const input = ref<HTMLInputElement>()
 const listId = useId()
 const locked = computed(() => props.disabled || props.readonly)
@@ -148,7 +152,7 @@ defineExpose({ focus: () => input.value?.focus(), select: () => input.value?.sel
             :aria-selected="value === item.value" :aria-disabled="!!item.disabled" :data-active="active === index"
             @mousedown.prevent @click="choose(item)">
             <slot name="option" :option="item" :active="active === index" :selected="value === item.value" :custom="isCustom(item)">
-              <span>{{ item.label }}</span>
+              <span class="p-option-label">{{ item.label }}</span>
               <span v-if="isCustom(item) && customLabel" class="p-combobox-custom-label">{{ customLabel }}</span>
             </slot>
             <PIcon v-if="item.value === value" name="check" size="small" />

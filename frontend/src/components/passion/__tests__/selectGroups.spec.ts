@@ -17,6 +17,7 @@ describe('PSelect option groups', () => {
       expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).text()).toBeTruthy()
     }
     expect(wrapper.findAll('[role="option"]').map(option => option.text())).toEqual(options.map(option => option.label))
+    expect(wrapper.findAll('.p-option-label').map(option => option.text())).toEqual(options.map(option => option.label))
     expect(wrapper.get('button').text()).toBe('Global')
     wrapper.unmount()
   })

@@ -212,6 +212,7 @@
 }
 .p-options[data-open="false"] { display: none; }
 .p-options [role=option] { min-height: var(--p-target); padding-inline: 8px; border-radius: var(--p-radius-small); cursor: pointer; }
+.p-options .p-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-options [role=option]:is(:hover, [data-active="true"]) { background: var(--p-color-hover); }
 .p-options [aria-selected="true"] { color: var(--p-color-text); font-weight: 500; }
 .p-options [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }

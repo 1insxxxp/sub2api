@@ -1,7 +1,7 @@
 import { nextTick, ref, watch, type Ref } from 'vue'
 import { useEventListener } from '@vueuse/core'
 
-export function useOptionPopup(options: { closeOnWidthChange?: boolean; menu?: boolean } = {}, open: Ref<boolean> = ref(false)) {
+export function useOptionPopup(options: { closeOnWidthChange?: boolean; menu?: boolean; autoWidth?: boolean } = {}, open: Ref<boolean> = ref(false)) {
   const trigger = ref<HTMLElement>()
   const panel = ref<HTMLElement>()
 
@@ -13,8 +13,15 @@ export function useOptionPopup(options: { closeOnWidthChange?: boolean; menu?: b
     if (options.menu) {
       panel.value.style.minWidth = Math.min(160, available) + 'px'
       panel.value.style.maxWidth = Math.min(280, available) + 'px'
+    } else if (options.autoWidth) {
+      panel.value.style.minWidth = Math.min(Math.max(rect.width, 160), available) + 'px'
+      panel.value.style.maxWidth = available + 'px'
+      panel.value.style.width = 'max-content'
     }
-    const width = options.menu ? panel.value.offsetWidth : Math.min(Math.max(rect.width, 160), available)
+    const minWidth = Math.min(Math.max(rect.width, 160), available)
+    const width = options.menu
+      ? panel.value.offsetWidth
+      : options.autoWidth ? Math.min(Math.max(panel.value.offsetWidth, minWidth), available) : minWidth
     const start = options.menu ? rect.right - width : rect.left
     const top = viewport?.offsetTop ?? 0
     const left = viewport?.offsetLeft ?? 0
@@ -24,7 +31,8 @@ export function useOptionPopup(options: { closeOnWidthChange?: boolean; menu?: b
     if (options.menu && rect.width && (rect.right <= left || rect.left >= right || rect.bottom <= top || rect.top >= top + (viewport?.height ?? window.innerHeight))) return close()
     const flip = below < Math.min(panel.value.scrollHeight, 352) && above > below
     Object.assign(panel.value.style, {
-      width: options.menu ? 'max-content' : width + 'px', maxHeight: `${Math.min(352, Math.max(0, flip ? above : below))}px`,
+      width: options.menu ? 'max-content' : width + 'px',
+      maxHeight: `${Math.min(352, Math.max(0, flip ? above : below))}px`,
       left: `${Math.max(left + 8, Math.min(start, right - width - 8))}px`,
       top: `${flip ? rect.top - 6 : rect.bottom + 6}px`, transform: flip ? 'translateY(-100%)' : 'none',
     })

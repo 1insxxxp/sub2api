@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, useSlots, watch } from 'vue'
 import { useOptionPopup } from './useOptionPopup'
 import PIcon from './PIcon.vue'
 import type { Option } from '../types'
@@ -12,7 +12,8 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const value = defineModel<T | null>({ required: true })
-const { trigger, panel, open, show: openPopup, close } = useOptionPopup()
+const slots = useSlots()
+const { trigger, panel, open, show: openPopup, close } = useOptionPopup({ autoWidth: !slots.option })
 const listId = useId()
 const selected = computed(() => props.options.find(item => item.value === value.value))
 const enabled = computed(() => props.options.filter(item => !item.disabled))
@@ -83,7 +84,7 @@ watch(() => [props.disabled, props.options], close)
           :aria-selected="item.value === value" :aria-disabled="!!item.disabled" :data-active="item === active"
           @mousedown.prevent @click="choose(item)">
           <slot name="option" :option="item" :selected="item.value === value" :active="item === active">
-            <span>{{ item.label }}</span>
+            <span class="p-option-label">{{ item.label }}</span>
           </slot>
           <PIcon v-if="item.value === value" name="check" size="small" />
         </div>

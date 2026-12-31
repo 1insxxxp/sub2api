@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PCombobox } from '..'
 
 const options = [{ value: 0, label: 'Zero' }, { value: 1, label: 'Blocked', disabled: true }, { value: 2, label: '测试 Two' }]
@@ -16,7 +16,10 @@ function render(extra = {}) {
   const key = (key: string) => input.trigger('keydown', { key })
   return { wrapper, input, key }
 }
-afterEach(() => cleanup.splice(0).forEach(fn => fn()))
+afterEach(() => {
+  cleanup.splice(0).forEach(fn => fn())
+  vi.unstubAllGlobals()
+})
 
 describe('PCombobox', () => {
   it('filters without changing the selected value and restores its label on Escape', async () => {
@@ -46,6 +49,25 @@ describe('PCombobox', () => {
     await input.setValue('cla')
     expect(wrapper.findAll('[role=option]').map(option => option.text())).toEqual(['Claude'])
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('expands a plain option list for long single-line labels and keeps it inside the viewport', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    const { wrapper, input } = render({ options: [
+      { value: '', label: '全部分组' },
+      { value: '1', label: '对接-gemini-0.3 倍率' },
+    ] })
+    const trigger = wrapper.get('.p-input').element as HTMLElement
+    trigger.getBoundingClientRect = () => new DOMRect(280, 80, 120, 40)
+    const panel = wrapper.get<HTMLElement>('.p-options').element
+    Object.defineProperty(panel, 'offsetWidth', { configurable: true, get: () => 240 })
+
+    await input.trigger('click')
+    await nextTick()
+
+    expect(panel.style.width).toBe('240px')
+    expect(panel.style.left).toBe('142px')
+    expect(wrapper.get('[role="option"]:last-child .p-option-label').text()).toBe('对接-gemini-0.3 倍率')
   })
 
   it('skips disabled items and commits a number only after an explicit choice', async () => {
