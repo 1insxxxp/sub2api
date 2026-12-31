@@ -29,6 +29,7 @@ export default {
       account: 'Account',
       backToTop: 'Back to top',
       pauseAnimation: 'Pause background animation',
+      heroMotion: 'Homepage animations',
       resumeAnimation: 'Play background animation',
       menu: 'Navigation menu',
       support: 'Support',

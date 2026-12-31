@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import '@/styles/public-brand.css'
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { onClickOutside, useDocumentVisibility, useMediaQuery, useWindowScroll } from '@vueuse/core'
+import { onClickOutside, useDocumentVisibility, useMediaQuery, useWindowScroll, useWindowSize } from '@vueuse/core'
 import { useAuthStore, useAppStore } from '@/stores'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
-import { PIcon, PIconButton } from '@/components/passion'
+import { PIcon, PIconButton, PSwitch } from '@/components/passion'
 import PublicPreferences from '@/components/layout/PublicPreferences.vue'
 import PublicLogo from '@/components/layout/PublicLogo.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
@@ -56,17 +56,26 @@ function hideCapability(id: string, event: PointerEvent | FocusEvent) {
   if (activeCapability.value === id) activeCapability.value = null
 }
 const { y } = useWindowScroll()
+const { height } = useWindowSize()
 const open = ref(false)
 const stacked = useMediaQuery('(max-width: 960px)')
-const motion = useMediaQuery('(prefers-reduced-motion: no-preference)')
+const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const showMotionSwitch = computed(() => stacked.value && reducedMotion.value && !compact.value && !homeContent.value)
+const motionOptIn = ref(false)
+const heroMotion = computed(() => !reducedMotion.value || motionOptIn.value)
+watch(showMotionSwitch, () => { motionOptIn.value = false })
 const visibility = useDocumentVisibility()
+const railPaused = ref(false)
+watch(visibility, () => { railPaused.value = false })
 const caption = ref(0)
+// Only restart the timer when crossing the hero boundary, not on each scroll event.
+const pastHero = computed(() => y.value > height.value)
 watchEffect((cleanup) => {
-  if (!stacked.value || !motion.value || compact.value || homeContent.value) {
+  if (!stacked.value || !heroMotion.value || compact.value || homeContent.value) {
     caption.value = 0
     return
   }
-  if (visibility.value !== 'visible' || activeCapability.value || open.value || y.value > window.innerHeight) return
+  if (visibility.value !== 'visible' || activeCapability.value || open.value || pastHero.value) return
   const timer = window.setInterval(() => {
     caption.value = (caption.value + 1) % capabilities.value.length
   }, 3800)
@@ -218,13 +227,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
           </div>
           <div class="actions">
             <PublicPreferences />
+            <PSwitch v-if="showMotionSwitch" v-model="motionOptIn" class="hero-motion-switch" :label="t('home.entry.heroMotion')" />
             <RouterLink class="account" :to="destination">{{ accountLabel }}</RouterLink>
             <RouterLink v-if="canRegister" to="/register" class="signup">{{ t('auth.signUp') }}</RouterLink>
           </div>
         </div>
       </nav>
     </header>
-    <main id="start" class="limit">
+    <main id="start" class="limit" :class="{ 'hero-motion': heroMotion }">
       <section class="entry-hero" aria-labelledby="home-title">
         <div class="hero-content">
           <PublicLogo v-if="compact" width="60" height="60" />
@@ -233,6 +243,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
             class="hero-mark"
             :dark="appearance['data-theme'] === 'dark'"
             :palette="appearance['data-palette']"
+            :motion-opt-in="motionOptIn"
             :label="t('home.entry.gatewayMark')"
           />
           <h1 id="home-title"><bdi>{{ siteName }}</bdi></h1>
@@ -267,8 +278,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
         </div>
       </section>
       <template v-if="!compact">
-        <div class="families-viewport">
-          <div class="families-track">
+        <div
+          class="families-viewport"
+          @pointerenter="railPaused = true"
+          @pointerleave="railPaused = false"
+          @pointercancel="railPaused = false"
+        >
+          <div class="families-track" :class="{ paused: railPaused }">
             <ul class="families" :aria-label="t('home.entry.families')">
               <li v-for="name in families" :key="name" :class="name.toLowerCase()">
                 <ModelIcon :model="name === 'OpenAI' ? 'gpt' : name" size="26px" aria-hidden="true" />{{ name }}
@@ -530,6 +546,7 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .nav-item-arrow { opacity: .55; transform: none; }
   .actions { display: grid; gap: var(--p-space-12); margin: 0; grid-template-columns: 1fr; padding-top: var(--p-space-24); }
   .actions a { width: 100%; font-size: 1rem; }
+  .hero-motion-switch { min-height: var(--p-size-touch-target); justify-content: flex-start; }
 }
 @media (max-width: 960px) {
   .hero-content {
@@ -561,19 +578,18 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .showcase :deep(h2:first-child) { font-size: 2.75rem; }
   .showcase :deep(.detail p) { font-size: 1.125rem; margin-bottom: var(--p-space-12); }
   .directory { grid-template-columns: 1fr 1fr; }
-  .families-viewport { margin-inline: calc(-1 * var(--gutter)); }
+  .families-viewport { margin-inline: calc(-1 * var(--gutter)); overflow: clip; }
   .families-track {
     display: flex;
     width: max-content;
     gap: var(--p-space-48);
-    animation: home-family-marquee 30s linear infinite;
   }
-  .families-track:focus-within, .families-viewport:active .families-track { animation-play-state: paused; }
-  @media (hover: hover) {
-    .families-track:hover { animation-play-state: paused; }
-  }
+  .hero-motion .families-track { animation: home-family-marquee 30s linear infinite; }
+  .hero-motion .families-track:is(:focus-within, .paused) { animation-play-state: paused; }
+  .hero-motion .capabilities li.current button > span:first-child { animation: home-caption 380ms steps(8, end); }
+  main:not(.hero-motion) .families-viewport { overflow-x: auto; }
   .families { padding-bottom: 0; width: max-content; min-height: var(--rail); justify-content: flex-start; gap: var(--p-space-48); }
-  .families-clone { display: flex; }
+  .hero-motion .families-clone { display: flex; }
   .families li { font-size: 1.125rem; }
   .families .claude { font-size: 1.375rem; }
 }
@@ -624,12 +640,6 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-chevron, .nav-item-arrow { transition: none; }
-  .families-viewport { overflow-x: auto; }
-  .families-track { animation: none; }
-  .families-clone { display: none; }
-}
-@media (max-width: 960px) and (prefers-reduced-motion: no-preference) {
-  .capabilities li.current button > span:first-child { animation: home-caption 380ms steps(8, end); }
 }
 @keyframes home-caption {
   from { clip-path: inset(0 100% 0 0); opacity: .4; }

@@ -90,6 +90,34 @@ describe('Public home', () => {
     page.unmount()
   })
 
+  it('keeps the mobile caption on schedule during small scrolls and pauses for the menu', async () => {
+    vi.useFakeTimers()
+    const media = window.matchMedia
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      ...media(query), matches: query === '(max-width: 960px)' || query === '(prefers-reduced-motion: no-preference)'
+    }))
+    const page = render()
+    const caption = () => page.get('.capabilities .current button').attributes('aria-label')
+    try {
+      await vi.advanceTimersByTimeAsync(2000)
+      vi.stubGlobal('scrollY', 10)
+      window.dispatchEvent(new Event('scroll'))
+      await vi.advanceTimersByTimeAsync(1800)
+      expect(caption()).toBe('home.entry.protocols')
+      await page.get('.nav-trigger').trigger('click')
+      await vi.advanceTimersByTimeAsync(3800)
+      expect(caption()).toBe('home.entry.protocols')
+      await page.get('.nav-trigger').trigger('click')
+      await vi.advanceTimersByTimeAsync(3800)
+      expect(caption()).toBe('home.entry.metering')
+    } finally {
+      page.unmount()
+      matchMedia.mockRestore()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps touch expansion under tap control and respects a custom subtitle', async () => {
     const page = render({ site_subtitle: 'Custom subtitle' })
     const row = page.get('.capabilities button')

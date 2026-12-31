@@ -29,6 +29,7 @@ export default {
       account: '账号',
       backToTop: '返回顶部',
       pauseAnimation: '暂停背景动画',
+      heroMotion: '首屏动画',
       resumeAnimation: '播放背景动画',
       menu: '导航菜单',
       support: '联系客服',

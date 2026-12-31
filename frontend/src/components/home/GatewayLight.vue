@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   dark: boolean
   palette?: ThemePalette
   label?: string
+  motionOptIn?: boolean
 }>(), {
   palette: 'blue',
   label: 'Toggle multicolor lighting on the Passion API mark',
@@ -23,6 +24,7 @@ onMounted(() => {
   if (!draw) return
   const hover = window.matchMedia('(any-hover: hover) and (any-pointer: fine)')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const canTransition = () => !motion.matches || props.motionOptIn
   let ambientTime = 0
   let progress = 0
   let cursor: { x: number; y: number } | null = null
@@ -73,6 +75,11 @@ onMounted(() => {
     lastMove = performance.now()
   }
   const scrolled = () => { boundsDirty = true }
+  function resize() {
+    // Mobile browser chrome can resize the viewport mid-fade. Keep the timeline intact.
+    boundsDirty = true
+    if (!frame) paint()
+  }
   const leave = () => { cursor = pointer = null; lastMove = -Infinity }
   function reset() {
     cancelAnimationFrame(frame)
@@ -85,7 +92,7 @@ onMounted(() => {
   }
   watch([() => props.dark, () => props.palette], reset, { immediate: true })
   watch(spectrum, () => {
-    if (visible && !motion.matches) schedule()
+    if (visible && canTransition()) schedule()
     else reset()
   })
   ready.value = true
@@ -97,7 +104,7 @@ onMounted(() => {
     visible = document.visibilityState === 'visible' && onScreen
     const next = hover.matches && !motion.matches && visible
     if (next === enabled) {
-      if (frame && (!visible || motion.matches)) reset()
+      if (frame && (!visible || !canTransition())) reset()
       return
     }
     enabled = next
@@ -116,16 +123,17 @@ onMounted(() => {
     }
   }
   const changed = () => sync()
+  watch(() => props.motionOptIn, changed)
   hover.addEventListener?.('change', changed)
   motion.addEventListener?.('change', changed)
   document.addEventListener('visibilitychange', changed)
-  window.addEventListener('resize', reset)
+  window.addEventListener('resize', resize)
   sync()
   stopWatching = () => {
     hover.removeEventListener?.('change', changed)
     motion.removeEventListener?.('change', changed)
     document.removeEventListener('visibilitychange', changed)
-    window.removeEventListener('resize', reset)
+    window.removeEventListener('resize', resize)
     observer?.disconnect()
     window.removeEventListener('pointermove', follow)
     window.removeEventListener('scroll', scrolled)

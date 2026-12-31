@@ -101,7 +101,7 @@ describe('GatewayLight', () => {
     expect(remove.mock.calls.some(([name]) => name === 'pointermove')).toBe(true)
   })
 
-  it.each([false, true])('animates both toggle directions without tracking touch, dark=%s', async dark => {
+  it.each([false, true])('keeps both touch transitions running through viewport resizes, dark=%s', async dark => {
     const draw = vi.fn()
     setupCanvas.mockReturnValue(draw)
     mockMedia(false, false)
@@ -118,6 +118,7 @@ describe('GatewayLight', () => {
     await page.get('button').trigger('click')
     sample(16)
     const early = sample(136)
+    window.dispatchEvent(new Event('resize'))
     const halfway = sample(356)
     expect(early).toBeGreaterThan(0)
     expect(early).toBeLessThan(.4)
@@ -128,6 +129,7 @@ describe('GatewayLight', () => {
 
     await page.get('button').trigger('click')
     sample(1000)
+    window.dispatchEvent(new Event('resize'))
     const fading = sample(1200)
     expect(fading).toBeGreaterThan(.2)
     expect(fading).toBeLessThan(.9)

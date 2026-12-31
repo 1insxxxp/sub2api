@@ -138,6 +138,45 @@ def check_lighting(page, args, width, mode):
     page.wait_for_function(probe, arg=False)
 
 
+def check_mobile_motion(browser, args, mode):
+    context = browser.new_context(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True,
+                                  locale='zh-CN', color_scheme=mode, reduced_motion='reduce', service_workers='block')
+    context.add_init_script(f"localStorage.setItem('theme', '{mode}')")
+    context.route('**/*', lambda route: intercept(route, args.port, dict(site_name='Passion API')))
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{args.port}/home')
+    viewport = page.locator('.families-viewport')
+    rail = page.locator('.families-track')
+    caption = page.locator('.capabilities li.current button > span:first-child')
+    menu = page.locator('.nav-trigger')
+    motion = page.get_by_role('switch', name='首屏动画')
+    expect(page.locator('.public-home')).to_have_attribute('data-theme', mode)
+    expect(rail).to_have_css('animation-name', 'none')
+    expect(caption).to_have_css('animation-name', 'none')
+    viewport.evaluate('el => { el.scrollLeft = 120 }')
+    expect(viewport).to_have_js_property('scrollLeft', 120)
+    menu.tap()
+    expect(motion).not_to_be_checked()
+    motion.tap()
+    expect(motion).to_be_checked()
+    menu.tap()
+    expect(caption).not_to_have_css('animation-name', 'none')
+    expect(viewport).to_have_js_property('scrollLeft', 0)
+    viewport.tap()
+    expect(rail).to_have_css('animation-play-state', 'running')
+    start = rail.bounding_box()['x']
+    page.wait_for_function("x => document.querySelector('.families-track').getBoundingClientRect().x < x - 6", arg=start, timeout=2500)
+    check_lighting(page, args, 390, f'{mode}-motion')
+    expect(page.locator('.capabilities li').nth(1)).to_be_visible(timeout=5500)
+    menu.tap()
+    motion.press('Space')
+    expect(motion).not_to_be_checked()
+    expect(rail).to_have_css('animation-name', 'none')
+    expect(page.locator('.capabilities li').first).to_be_visible()
+    context.close()
+    print('mobile hero motion', mode, 'passed', flush=True)
+
+
 def check_entry_header(page):
     actions = page.locator('.entry-header-actions')
     expect(actions.locator('.public-preferences')).to_be_visible()
@@ -202,6 +241,7 @@ def check(browser, args, width, mode):
     context = browser.new_context(viewport={'width': width, 'height': height},
                                   has_touch=width < 1024, locale='zh-CN', color_scheme=mode,
                                   reduced_motion='no-preference', service_workers='block')
+    context.add_init_script(f"localStorage.setItem('theme', '{mode}')")
     context.route('**/*', lambda route: intercept(route, args.port, settings))
     page = context.new_page()
     errors = []
@@ -565,6 +605,7 @@ def check_options(browser, args, palette, mode):
                     login_agreement_documents=[{'id': 'terms', 'title': '服务协议与个人信息保护政策'}])
     context = browser.new_context(viewport={'width': 320, 'height': 568}, has_touch=True,
                                   locale='zh-CN', color_scheme=mode, reduced_motion='reduce', service_workers='block')
+    context.add_init_script(f"localStorage.setItem('theme', '{mode}')")
     context.add_init_script(f"localStorage.setItem('passion-ui.appearance.v1', '{json.dumps({'palette': palette, 'mode': mode})}')")
     context.add_init_script("localStorage.removeItem('sub2api_login_agreement_consent')")
     context.route('**/*', lambda route: intercept(route, args.port, settings))
@@ -626,6 +667,8 @@ def main():
             check_login_submit(browser, args, touch)
             check_registration_submit(browser, args, touch)
         check_signed_in(browser, args)
+        for mode in ('light', 'dark'):
+            check_mobile_motion(browser, args, mode)
         for width in (1440, 390, 440, 320, 768, 961, 1024, 1280):
             for mode in ('light', 'dark'):
                 check(browser, args, width, mode)
