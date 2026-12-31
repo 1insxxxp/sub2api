@@ -64,12 +64,14 @@ def check_lighting(page, args, width, mode):
             }
             return changed > 100
           }
-          window.edgeContrast = (inside = false) => {
+          const light = document.querySelector('.public-home').dataset.theme === 'light'
+          window.edgeContrast = () => {
             const pixels = window.readGlow()
-            // Sample both sides of the outline. On paper, a shadow alone is not a highlight.
+            // Two patches just outside the left stem and right bowl, over the real paper.
             const at = (x, y) => pixels[(y * 96 + x) * 4]
-            if (inside) return at(30, 51) - at(69, 43)
-            return at(27, 51) - at(71, 43)
+            // The near side darkens on paper and brightens on black.
+            const contrast = at(27, 51) - at(71, 43)
+            return light ? -contrast : contrast
           }
           window.initialGlow = window.readGlow()
         }""")
@@ -289,23 +291,26 @@ def check(browser, args, width, mode):
                     expect(capability).to_have_attribute('aria-expanded', 'true')
                     page.mouse.move(720, 40)
                     expect(capability).to_have_attribute('aria-expanded', 'false')
-                # Idle motion alone changes the bitmap. Require the brighter edge to
+                # Idle motion alone changes the bitmap. Require the shadow or glow to
                 # follow the cursor and stay on its side after the old idle timeout.
                 cx, cy = mark['x'] + mark['width'] / 2, mark['y'] + mark['height'] / 2
-                threshold = 45 if mode == 'dark' else 6
+                threshold = 45 if mode == 'dark' else 24
                 page.mouse.move(cx - 120, cy)
                 page.wait_for_function('limit => window.edgeContrast() > limit', arg=threshold, timeout=1100)
-                if mode == 'light':
-                    page.wait_for_function('window.edgeContrast(true) > 24', timeout=1100)
                 page.mouse.move(cx + 120, cy)
                 page.wait_for_function('limit => window.edgeContrast() < -limit', arg=threshold, timeout=1100)
-                if mode == 'light':
-                    page.wait_for_function('window.edgeContrast(true) < -24', timeout=1100)
                 page.wait_for_timeout(2300)
                 contrast = page.evaluate('window.edgeContrast()')
                 assert contrast < -threshold, (mode, contrast)
                 if mode == 'light':
-                    assert page.evaluate('window.edgeContrast(true)') < -24
+                    # The shadow stays outside the black strokes, with no colored tint.
+                    assert page.evaluate('''() => {
+                      const pixels = window.readGlow()
+                      const rgb = (x, y) => pixels.slice((y * 96 + x) * 4, (y * 96 + x) * 4 + 3)
+                      const shadow = rgb(71, 43)
+                      return Math.max(...shadow) < 230 && Math.max(...shadow) - Math.min(...shadow) <= 1
+                        && [...rgb(30, 51), ...rgb(69, 43)].every(value => value <= 1)
+                    }''')
             if width < 880:
                 trigger = page.locator('.nav-trigger')
                 trigger.tap()

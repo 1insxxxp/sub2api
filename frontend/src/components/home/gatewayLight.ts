@@ -64,6 +64,8 @@ function createContourMask() {
     ctx.fillRect(0, 0, width, height)
     ctx.globalCompositeOperation = 'lighter'
     const phase = time / 2100 + .25 * Math.sin(time / 1050)
+    // Keep the pointer shadow distinct from the opposing ambient sweep on paper.
+    const ambientStrength = 1 - proximity * (.78 + (paper ? .16 * (1 - color) : 0))
     let x = 0, y = 0, total = 0
     for (const p of points) {
       let target = 0
@@ -72,7 +74,6 @@ function createContourMask() {
         const distance = Math.hypot(dx, dy)
         const facing = smooth(.65 + (p.nx * dx + p.ny * dy) / 32)
         target = facing * (.8 * smooth(1 - distance / 165) + .2 * smooth(1 - distance / 460))
-        // A reflection on the ink stays visible when the pointer crosses inside a stroke.
         if (paper) target = Math.max(target, (1 - color) * smooth(1 - distance / 86))
       }
       // Ease brightness per edge, so crossing the mark leaves a short, soft fade.
@@ -80,7 +81,7 @@ function createContourMask() {
       const sweep = smooth(Math.cos(p.angle - phase + 2.1))
       const echo = smooth(Math.cos(p.angle + time / 3150 - .7))
       const ambient = sweep * .8 + echo * (.26 + .18 * Math.sin(time / 1250))
-      const level = p.glow + (1 - p.glow) * ambient * (1 - proximity * .78)
+      const level = p.glow + (1 - p.glow) * ambient * ambientStrength
       x += p.x * level
       y += p.y * level
       total += level
@@ -164,26 +165,20 @@ function buildSpectrum(mark: Path2D, rim: HTMLCanvasElement, dark: boolean, pale
   return map
 }
 
-// Cache the silhouettes so pointer frames only move and mask the light.
-function buildLightMap(mark: Path2D, layer: 'rim' | 'shadow' | 'core') {
+// Cache the two silhouettes so pointer frames only move and mask the light.
+function buildLightMap(mark: Path2D, highlight: boolean) {
   const map = document.createElement('canvas')
-  map.width = layer === 'core' ? 192 : width
-  map.height = layer === 'core' ? 168 : height
+  map.width = width
+  map.height = height
   const ctx = map.getContext('2d')
   if (!ctx) return
-  ctx.translate(-map.width / 2 - 96, map.height / 2 - 84)
-  ctx.shadowOffsetX = map.width
-  const highlight = layer === 'rim'
+  ctx.translate(cx - 96 - width, cy - 84)
+  ctx.shadowOffsetX = width
   ctx.shadowColor = highlight ? 'rgba(255,255,255,.96)' : 'black'
-  if (layer === 'core') {
-    ctx.shadowBlur = 23
-    ctx.fill(mark)
-    return map
-  }
   if (highlight) ctx.globalCompositeOperation = 'lighter'
   const layers = highlight
     ? [[6, .64], [20, .84], [54, .78], [116, .65], [236, .68]]
-    : [[10, .09], [28, .105], [64, .07], [124, .035]]
+    : [[8, .18], [24, .20], [56, .15], [110, .085], [200, .04]]
   for (const [blur, opacity] of layers) {
     ctx.shadowBlur = blur
     ctx.globalAlpha = opacity
@@ -197,9 +192,8 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')
   if (!ctx?.createConicGradient) return
   const mark = new Path2D(gatewayPath)
-  const rim = buildLightMap(mark, 'rim')
-  const shadow = buildLightMap(mark, 'shadow')
-  const core = buildLightMap(mark, 'core')
+  const rim = buildLightMap(mark, true)
+  const shadow = buildLightMap(mark, false)
   const illuminate = createContourMask()
   if (!rim || !shadow || !illuminate) return
   const scale = Math.min(window.devicePixelRatio || 1, 2)
@@ -217,8 +211,9 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
     ctx.clearRect(0, 0, width, height)
     ctx.save()
     if (color < 1) {
-      ctx.globalAlpha = 1 - color
-      ctx.drawImage(rim, dark ? 0 : x * .11, dark ? 0 : y * .11)
+      ctx.globalAlpha = dark ? 1 - color : shade
+      if (dark) ctx.drawImage(rim, 0, 0)
+      else ctx.drawImage(shadow, x * .1, y * .1)
     }
     if (color > 0) {
       const phoneWidth = window.innerWidth < 760 ? window.innerWidth : 0
@@ -235,26 +230,12 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'destination-in'
     ctx.drawImage(mask, 0, 0, width, height)
-    if (!dark && shade > 0) {
-      // The white rim erases the cast shadow on the side facing the pointer.
-      ctx.globalCompositeOperation = 'destination-over'
-      ctx.globalAlpha = shade
-      ctx.drawImage(shadow, -x * .15, -y * .18)
-    }
     ctx.restore()
 
     ctx.save()
     ctx.translate(cx - 96, cy - 84)
     ctx.fillStyle = 'black'
     ctx.fill(mark)
-    if (!dark && time > 0 && color < 1 && core) {
-      // White on paper has little contrast. Reflect the same moving light just inside the ink.
-      ctx.clip(mark)
-      ctx.globalAlpha = .94 * (1 - color)
-      ctx.drawImage(mask, 96 - cx, 84 - cy, width, height)
-      ctx.globalAlpha = 1
-      ctx.drawImage(core, 0, 0)
-    }
     ctx.restore()
   }
 }
