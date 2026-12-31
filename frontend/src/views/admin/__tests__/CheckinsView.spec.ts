@@ -4,7 +4,6 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flushPromises, mount } from '@vue/test-utils'
 
-import type { AdminCheckinConfig } from '@/api/admin/checkins'
 import CheckinsView from '../CheckinsView.vue'
 
 const currentDir = dirname(fileURLToPath(import.meta.url))
@@ -16,7 +15,6 @@ const {
   getStats,
   listRecords,
   listBlacklist,
-  listCampaigns,
   addBlacklist,
   removeBlacklist,
   listUsers,
@@ -28,7 +26,6 @@ const {
   getStats: vi.fn(),
   listRecords: vi.fn(),
   listBlacklist: vi.fn(),
-  listCampaigns: vi.fn(),
   addBlacklist: vi.fn(),
   removeBlacklist: vi.fn(),
   listUsers: vi.fn(),
@@ -44,7 +41,6 @@ vi.mock('@/api/admin', () => ({
       getStats,
       listRecords,
       listBlacklist,
-      listCampaigns,
       addBlacklist,
       removeBlacklist,
     },
@@ -96,14 +92,6 @@ const DataTableStub = {
   `,
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise
-  })
-  return { promise, resolve }
-}
-
 describe('Admin CheckinsView', () => {
   beforeEach(() => {
     getConfig.mockReset()
@@ -111,7 +99,6 @@ describe('Admin CheckinsView', () => {
     getStats.mockReset()
     listRecords.mockReset()
     listBlacklist.mockReset()
-    listCampaigns.mockReset()
     addBlacklist.mockReset()
     removeBlacklist.mockReset()
     listUsers.mockReset()
@@ -122,23 +109,10 @@ describe('Admin CheckinsView', () => {
       enabled: true,
       min_total_usage_usd: 5,
       min_total_recharge_usd: 20,
-      min_daily_usage_count: 5,
-      min_daily_usage_bypass_weekdays: [6, 7],
       whitelist: ['alice@example.com'],
-      tiers: [{ amount: 1, probability: 100, sort_order: 1 }],
       streak_enabled: false,
       streak_rules: [],
       streak_reward_end_at: '2027-01-01T00:00:00+08:00',
-      usage_rebate_enabled: true,
-      usage_rebate_rate_percent: 8,
-      usage_rebate_cap: 8,
-      total_reward_cap: 10,
-      reward_mode: 'legacy',
-      effective_reward_mode: 'legacy',
-      scheduled_reward_mode: 'consumption_based',
-      scheduled_reward_date: '2027-01-01',
-      probability_total: 100,
-      preview: { min_reward: 1, max_reward: 1, average_reward: 1 },
     }
     getConfig.mockResolvedValue(config)
     updateConfig.mockImplementation(async (request) => ({ ...config, ...request }))
@@ -199,7 +173,6 @@ describe('Admin CheckinsView', () => {
       page_size: 20,
       pages: 1,
     })
-    listCampaigns.mockResolvedValue([])
     listUsers.mockResolvedValue({
       items: [
         {
@@ -281,14 +254,10 @@ describe('Admin CheckinsView', () => {
     expect(wrapper.findAll('.admin-panel-header').length).toBeGreaterThan(0)
   })
 
-  it('keeps reward and streak removal in the unsaved form through shared icon controls', async () => {
+  it('keeps streak removal in the unsaved form through shared icon controls', async () => {
     const config = await getConfig()
     getConfig.mockResolvedValueOnce({
       ...config,
-      tiers: [
-        { amount: 0.5, probability: 50, sort_order: 1 },
-        { amount: 1, probability: 50, sort_order: 2 },
-      ],
       streak_enabled: true,
       streak_rules: [{ day: 7, lottery_attempts: 1 }, { day: 30, lottery_attempts: 3 }],
     })
@@ -304,126 +273,11 @@ describe('Admin CheckinsView', () => {
     })
     await flushPromises()
 
-    const tierActions = wrapper.findAll('[data-test="remove-reward-tier"]')
-    expect(tierActions).toHaveLength(2)
-    expect(tierActions[0].attributes('aria-label')).toBe('common.delete')
-    await tierActions[0].trigger('click')
-    expect(wrapper.findAll('[data-test="remove-reward-tier"]')).toHaveLength(1)
-    expect(wrapper.get('[data-test="remove-reward-tier"]').attributes('disabled')).toBeDefined()
-
     expect(wrapper.findAll('[data-test="remove-streak-rule"]')).toHaveLength(2)
     await wrapper.findAll('[data-test="remove-streak-rule"]')[0].trigger('click')
     expect(wrapper.findAll('[data-test="remove-streak-rule"]')).toHaveLength(1)
     expect(updateConfig).not.toHaveBeenCalled()
     wrapper.unmount()
-  })
-
-  it('mounts campaign management between baseline settings and records without coupling mutations to config saving', async () => {
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-          CheckinRewardCampaignPanel: {
-            props: ['defaultTiers'],
-            template: '<section data-test="campaign-panel-stub">{{ defaultTiers.length }}</section>',
-          },
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const baseline = wrapper.get('.checkins-editor-card').element
-    const campaigns = wrapper.get('[data-test="campaign-panel-stub"]').element
-    const records = wrapper.get('[data-test="checkin-records-section"]').element
-    expect(baseline.compareDocumentPosition(campaigns) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(campaigns.compareDocumentPosition(records) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(wrapper.get('[data-test="campaign-panel-stub"]').text()).toBe('1')
-    expect(updateConfig).not.toHaveBeenCalled()
-  })
-
-  it('keeps campaign creation unavailable until baseline tiers finish loading', async () => {
-    const configRequest = deferred<AdminCheckinConfig>()
-    getConfig.mockReturnValueOnce(configRequest.promise)
-
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-    const createButton = wrapper.get('[data-test="campaign-create"]')
-    expect(createButton.attributes('disabled')).toBeDefined()
-    expect(createButton.attributes('aria-busy')).toBe('true')
-    expect(document.body.querySelector('[data-test="campaign-dialog"]')).toBeNull()
-    await createButton.trigger('click')
-    expect(document.body.querySelector('[data-test="campaign-dialog"]')).toBeNull()
-
-    configRequest.resolve({
-      enabled: true,
-      whitelist: [],
-      min_total_usage_usd: 5,
-      min_total_recharge_usd: 20,
-      min_daily_usage_count: 5,
-      tiers: [
-        { amount: 2.5, probability: 60, sort_order: 1 },
-        { amount: 4, probability: 40, sort_order: 2 },
-      ],
-      streak_enabled: false,
-      streak_rules: [],
-      usage_rebate_enabled: false,
-      usage_rebate_rate_percent: 0,
-      usage_rebate_cap: 0,
-      total_reward_cap: 0,
-      reward_mode: 'legacy',
-      effective_reward_mode: 'legacy',
-      scheduled_reward_mode: 'consumption_based',
-      scheduled_reward_date: '2027-01-01',
-      probability_total: 100,
-      preview: { min_reward: 2.5, max_reward: 4, average_reward: 3.1 },
-    })
-    await flushPromises()
-
-    expect(createButton.attributes('disabled')).toBeUndefined()
-    expect(createButton.attributes('aria-busy')).toBeUndefined()
-    await createButton.trigger('click')
-    await flushPromises()
-    expect(document.body.querySelector('[data-test="campaign-dialog"]')).not.toBeNull()
-    const firstAmount = document.body.querySelector<HTMLInputElement>('[data-test="campaign-tier-amount-0"]')
-    const secondAmount = document.body.querySelector<HTMLInputElement>('[data-test="campaign-tier-amount-1"]')
-    expect(firstAmount?.value).toBe('2.5')
-    expect(secondAmount?.value).toBe('4')
-  })
-
-  it('keeps campaign creation disabled when baseline config loading fails', async () => {
-    getConfig.mockRejectedValueOnce(new Error('baseline unavailable'))
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const createButton = wrapper.get('[data-test="campaign-create"]')
-    expect(createButton.attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-test="campaign-create-status"]').text()).toContain(
-      'admin.checkins.campaigns.defaultTiersUnavailable'
-    )
   })
 
   it('keeps check-in settings panels and picker rows on shared admin styles', () => {
@@ -464,58 +318,26 @@ describe('Admin CheckinsView', () => {
     }))
   })
 
-  it('loads and saves the daily usage-count threshold', async () => {
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
+  it('ignores retired settings and submits only the active check-in policy', async () => {
+    getConfig.mockResolvedValueOnce({
+      ...await getConfig(), reward_mode: 'legacy', scheduled_reward_mode: 'legacy',
+      min_daily_usage_count: 5, tiers: [{ amount: 1, probability: 100 }],
     })
-
+    const wrapper = mount(CheckinsView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, DataTable: DataTableStub, Pagination: true, Icon: true } },
+    })
     await flushPromises()
-
-    const usageCountInput = wrapper.get('[data-test="min-daily-usage-count"]')
-    expect((usageCountInput.element as HTMLInputElement).value).toBe('5')
-    await usageCountInput.setValue('8')
+    expect(wrapper.find('[data-test="checkin-reward-mode-settings"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="remove-reward-tier"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('admin.checkins.minDailyUsageCount')
+    expect(wrapper.text()).toContain('checkin.rewardRuleRebateValue')
     await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
     await flushPromises()
-
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      min_daily_usage_count: 8,
-    }))
-  })
-
-  it('loads and saves the active and scheduled check-in reward modes', async () => {
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
+    expect(updateConfig).toHaveBeenCalledWith({
+      enabled: true, min_total_usage_usd: 5, min_total_recharge_usd: 20,
+      whitelist: ['alice@example.com'], streak_enabled: false, streak_rules: [],
+      streak_reward_end_at: '2027-01-01T00:00:00+08:00',
     })
-
-    await flushPromises()
-    expect((wrapper.get('[data-test="checkin-reward-mode"]').element as HTMLSelectElement).value).toBe('legacy')
-    expect((wrapper.get('[data-test="checkin-schedule-enabled"]').element as HTMLInputElement).checked).toBe(true)
-    expect((wrapper.get('[data-test="checkin-scheduled-reward-date"]').element as HTMLInputElement).value).toBe('2027-01-01')
-
-    await wrapper.get('[data-test="checkin-reward-mode"]').setValue('consumption_based')
-    await wrapper.get('[data-test="checkin-scheduled-reward-mode"]').setValue('legacy')
-    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-    await flushPromises()
-
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      reward_mode: 'consumption_based',
-      scheduled_reward_mode: 'legacy',
-      scheduled_reward_date: '2027-01-01',
-    }))
   })
 
   it('shows the default streak reward countdown and persists Beijing time', async () => {
@@ -525,23 +347,10 @@ describe('Admin CheckinsView', () => {
       enabled: true,
       min_total_usage_usd: 0,
       min_total_recharge_usd: 0,
-      min_daily_usage_count: 0,
-      min_daily_usage_bypass_weekdays: [],
       whitelist: [],
-      tiers: [{ amount: 1, probability: 100, sort_order: 1 }],
       streak_enabled: true,
       streak_rules: [{ day: 7, lottery_attempts: 1 }],
       streak_reward_end_at: '2027-01-01T00:00:00+08:00',
-      usage_rebate_enabled: false,
-      usage_rebate_rate_percent: 0,
-      usage_rebate_cap: 0,
-      total_reward_cap: 1,
-      reward_mode: 'legacy',
-      effective_reward_mode: 'legacy',
-      scheduled_reward_mode: '',
-      scheduled_reward_date: '',
-      probability_total: 100,
-      preview: { min_reward: 1, max_reward: 1, average_reward: 1 },
     })
     try {
       const wrapper = mount(CheckinsView, {
@@ -599,31 +408,6 @@ describe('Admin CheckinsView', () => {
     }))
   })
 
-  it('loads and saves weekdays exempt from the daily usage threshold', async () => {
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    expect(wrapper.get('[data-test="checkin-bypass-weekday-6"]').element).toHaveProperty('checked', true)
-    expect(wrapper.get('[data-test="checkin-bypass-weekday-7"]').element).toHaveProperty('checked', true)
-    await wrapper.get('[data-test="checkin-bypass-weekday-5"]').setValue(true)
-    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-    await flushPromises()
-
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      min_daily_usage_bypass_weekdays: [5, 6, 7],
-    }))
-  })
-
   it('rejects a negative cumulative recharge threshold', async () => {
     const wrapper = mount(CheckinsView, {
       global: {
@@ -642,47 +426,6 @@ describe('Admin CheckinsView', () => {
 
     expect(updateConfig).not.toHaveBeenCalled()
     expect(showError).toHaveBeenCalledWith('admin.checkins.invalidMinTotalRechargeUsd')
-  })
-
-  it('loads, previews, and saves usage-linked reward settings', async () => {
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    expect((wrapper.get('[data-test="usage-rebate-rate"]').element as HTMLInputElement).value).toBe('8')
-    expect((wrapper.get('[data-test="usage-rebate-cap"]').element as HTMLInputElement).value).toBe('8')
-    expect((wrapper.get('[data-test="total-reward-cap"]').element as HTMLInputElement).value).toBe('10')
-    expect(wrapper.get('[data-test="usage-rebate-preview-0"]').text()).toContain('$0.00')
-    expect(wrapper.get('[data-test="usage-rebate-preview-10"]').text()).toContain('$0.80')
-    expect(wrapper.get('[data-test="usage-rebate-preview-20"]').text()).toContain('$1.60')
-    expect(wrapper.get('[data-test="usage-rebate-preview-50"]').text()).toContain('$4.00')
-    expect(wrapper.get('[data-test="usage-rebate-preview-100"]').text()).toContain('$8.00')
-    expect(wrapper.get('[data-test="record-previous-day-usage"]').text()).toContain('$25.00')
-    expect(wrapper.get('[data-test="record-base-reward"]').text()).toContain('$0.50')
-    expect(wrapper.get('[data-test="record-usage-rebate"]').text()).toContain('$2.00')
-    expect(wrapper.get('[data-test="record-streak-bonus"]').text()).toContain('$0.50')
-    expect(wrapper.get('[data-test="record-lottery-attempts"]').text()).toContain('2')
-    expect(wrapper.get('[data-test="record-cap-adjustment"]').text()).toContain('$0.00')
-
-    await wrapper.get('[data-test="usage-rebate-rate"]').setValue('6')
-    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-    await flushPromises()
-
-    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      usage_rebate_enabled: true,
-      usage_rebate_rate_percent: 6,
-      usage_rebate_cap: 8,
-      total_reward_cap: 10,
-    }))
   })
 
   it('shows the stored campaign origin beside an admin reward breakdown without changing amounts', async () => {
@@ -774,16 +517,8 @@ describe('Admin CheckinsView', () => {
       enabled: true,
       min_total_usage_usd: 5,
       min_total_recharge_usd: 20,
-      min_daily_usage_count: 5,
-      tiers: [{ amount: 1, probability: 100, sort_order: 1 }],
       streak_enabled: true,
       streak_rules: [{ day: 7, lottery_attempts: 4 }],
-      usage_rebate_enabled: true,
-      usage_rebate_rate_percent: 8,
-      usage_rebate_cap: 8,
-      total_reward_cap: 10,
-      probability_total: 100,
-      preview: { min_reward: 1, max_reward: 1, average_reward: 1 },
     })
 
     const wrapper = mount(CheckinsView, {
@@ -808,40 +543,7 @@ describe('Admin CheckinsView', () => {
     await flushPromises()
 
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
-      usage_rebate_enabled: true,
       streak_rules: [{ day: 7, lottery_attempts: 5 }],
     }))
-  })
-
-  it('validates enabled usage-linked reward settings before saving', async () => {
-    const wrapper = mount(CheckinsView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          DataTable: DataTableStub,
-          Pagination: true,
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    await wrapper.get('[data-test="usage-rebate-rate"]').setValue('101')
-    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-    expect(updateConfig).not.toHaveBeenCalled()
-    expect(showError).toHaveBeenLastCalledWith('admin.checkins.invalidUsageRebateRate')
-
-    await wrapper.get('[data-test="usage-rebate-rate"]').setValue('8')
-    await wrapper.get('[data-test="usage-rebate-cap"]').setValue('0')
-    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-    expect(updateConfig).not.toHaveBeenCalled()
-    expect(showError).toHaveBeenLastCalledWith('admin.checkins.invalidUsageRebateCap')
-
-    await wrapper.get('[data-test="usage-rebate-cap"]').setValue('8')
-    await wrapper.get('[data-test="total-reward-cap"]').setValue('0.5')
-    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
-    expect(updateConfig).not.toHaveBeenCalled()
-    expect(showError).toHaveBeenLastCalledWith('admin.checkins.totalRewardCapBelowTier')
   })
 })

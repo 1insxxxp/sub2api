@@ -77,7 +77,7 @@ func (h *CheckinHandler) DecideBrowserReview(c *gin.Context) {
 		response.BadRequest(c, "Invalid review decision")
 		return
 	}
-	err := h.checkinService.DecideCheckinBrowserReview(c.Request.Context(), req.UserID, req.BrowserHash, req.Date, req.Decision, checkinCampaignAdminID(c), req.Reason)
+	err := h.checkinService.DecideCheckinBrowserReview(c.Request.Context(), req.UserID, req.BrowserHash, req.Date, req.Decision, getAdminIDFromContext(c), req.Reason)
 	if response.ErrorFrom(c, err) {
 		return
 	}
@@ -102,7 +102,7 @@ func (h *CheckinHandler) UpdateBrowserWhitelist(c *gin.Context) {
 		response.BadRequest(c, "Invalid whitelist request")
 		return
 	}
-	err := h.checkinService.SetBrowserWhitelist(c.Request.Context(), req.Email, *req.Enabled, checkinCampaignAdminID(c), req.Reason)
+	err := h.checkinService.SetBrowserWhitelist(c.Request.Context(), req.Email, *req.Enabled, getAdminIDFromContext(c), req.Reason)
 	if response.ErrorFrom(c, err) {
 		return
 	}
@@ -130,7 +130,7 @@ func (h *CheckinHandler) UpdateIdentityGroups(c *gin.Context) {
 		response.BadRequest(c, "Invalid identity group request")
 		return
 	}
-	err := h.checkinService.SetCheckinIdentityGroup(c.Request.Context(), req.Email, req.RelatedEmail, *req.Enabled, checkinCampaignAdminID(c), req.Reason)
+	err := h.checkinService.SetCheckinIdentityGroup(c.Request.Context(), req.Email, req.RelatedEmail, *req.Enabled, getAdminIDFromContext(c), req.Reason)
 	if response.ErrorFrom(c, err) {
 		return
 	}

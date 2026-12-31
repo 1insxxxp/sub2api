@@ -188,8 +188,6 @@ describe('CheckinView calendar', () => {
       estimated_base_reward_min: 0,
       estimated_base_reward_max: 0,
       estimated_usage_rebate: 0,
-      min_daily_usage_count: 5,
-      today_usage_count: 0,
       min_total_usage_usd: 25,
       total_usage_usd: 10,
       min_total_recharge_usd: 50,
@@ -259,15 +257,15 @@ describe('CheckinView calendar', () => {
     expect(wrapper.get('.checkin-rule-tiers [aria-current="true"]').text()).toContain('checkin.rewardRuleUnderTenCents')
   })
 
-  it('keeps legacy daily progress separate from the consumption rules', async () => {
-    getCheckinStatus.mockResolvedValue(status({ reward_mode: 'legacy', min_daily_usage_count: 5, today_usage_count: 5 }))
+  it('always displays the consumption rules even without a mode field', async () => {
+    getCheckinStatus.mockResolvedValue(status({ previous_day_usage_amount: 1 }))
     const wrapper = mountCheckinView()
     await flushPromises()
 
     expect(wrapper.get('.checkin-overview').text()).not.toContain('checkin.cardHint')
     expect(wrapper.text()).not.toContain('checkin.rewardRulesBasis')
-    expect(wrapper.get('.checkin-daily-criterion progress').attributes('value')).toBe('100')
-    expect(wrapper.find('[data-test="consumption-reward-preview"]').exists()).toBe(false)
+    expect(wrapper.find('.checkin-daily-criterion').exists()).toBe(false)
+    expect(wrapper.get('[data-test="consumption-reward-rules"]').text()).toContain('checkin.rewardRuleRebateValue')
   })
 
   it('shows actual credit even when the submission returned no recent history', async () => {

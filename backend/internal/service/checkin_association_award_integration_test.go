@@ -19,7 +19,7 @@ import (
 )
 
 func TestCheckinAssociationConcurrentAward(t *testing.T) {
-	for _, scenario := range []string{"browser_ip", "browser_invitation", "ip_invitation", "shared_ip_only", "six_shared_ips"} {
+	for _, scenario := range []string{"browser_ip", "browser_invitation", "ip_invitation", "shared_ip_only", "six_shared_sources"} {
 		t.Run(scenario, func(t *testing.T) {
 			dsn := os.Getenv("SUB2API_TEST_POSTGRES_DSN")
 			if dsn == "" {
@@ -48,7 +48,7 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 				require.NoError(t, e)
 			}
 			repo := &strictAwardTestRepository{checkinSettingRepoStub: newCheckinSettingRepoStub(), client: client}
-			config := CheckinConfig{Enabled: true, Tiers: []CheckinRewardTier{{Amount: 1, Probability: 100}}}
+			config := CheckinConfig{Enabled: true}
 			setCheckinConfig(t, repo.checkinSettingRepoStub, config)
 			data, err := json.Marshal(config)
 			require.NoError(t, err)
@@ -57,7 +57,7 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 			repo.values[SettingKeyCheckinMinTotalUsageUSD] = "0"
 			repo.values[SettingKeyCheckinMinTotalRechargeUSD] = "0"
 			repo.values[checkinModeKey] = "enforce"
-			repo.values[associationThresholdKey] = "2"
+			repo.values[associationThresholdV2Key] = "2"
 			if scenario == "ip_invitation" {
 				repo.values[associationRequireBrowserKey] = "false"
 			}
@@ -66,7 +66,9 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 			svc.rewardRoll = func() float64 { return 0 }
 			first := createCheckinTestUser(t, ctx, client, "first@example.org", 0)
 			second := createCheckinTestUser(t, ctx, client, "second@example.org", 0)
-			if scenario == "browser_invitation" || scenario == "ip_invitation" {
+			createCheckinUsageAt(t, ctx, client, first.ID, "spend-first", 1, svc.now().Add(-24*time.Hour))
+			createCheckinUsageAt(t, ctx, client, second.ID, "spend-second", 1, svc.now().Add(-24*time.Hour))
+			if scenario == "browser_invitation" || scenario == "ip_invitation" || scenario == "six_shared_sources" {
 				_, err = db.ExecContext(ctx, `INSERT INTO user_affiliates VALUES($1,$2)`, second.ID, first.ID)
 				require.NoError(t, err)
 			}
@@ -74,7 +76,7 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 			browsers := make([]CheckinBrowser, 2)
 			for i, id := range ids {
 				hash := fmt.Sprintf("browser-%d", id)
-				if scenario == "browser_ip" || scenario == "browser_invitation" {
+				if scenario == "browser_ip" || scenario == "browser_invitation" || scenario == "six_shared_sources" {
 					hash = "shared-browser"
 				}
 				ip := "8.8.8.8"
@@ -83,10 +85,13 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 				}
 				browsers[i] = CheckinBrowser{Hash: hash, IP: ip, CookiePresent: true}
 			}
-			if scenario == "six_shared_ips" {
-				repo.values[associationThresholdKey] = "6"
-				for _, ip := range []string{"8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9", "208.67.222.222"} {
-					_, err = db.ExecContext(ctx, `INSERT INTO account_risk_events(user_id,event_type,ip_address) VALUES($1,'login',$3),($2,'login',$3)`, first.ID, second.ID, ip)
+			if scenario == "six_shared_sources" {
+				repo.values[associationThresholdV2Key] = "6"
+				// Registration, login and usage complement browser, invitation and check-in IP.
+				for _, id := range ids {
+					_, err = db.ExecContext(ctx, `INSERT INTO account_risk_events(user_id,event_type,ip_address) VALUES($1,'register','8.8.4.4'),($1,'login','1.1.1.1')`, id)
+					require.NoError(t, err)
+					_, err = db.ExecContext(ctx, `INSERT INTO account_risk_usage_ips(bucket,user_id,ip_address,first_seen_at,last_seen_at) VALUES(date_trunc('hour',NOW()),$1,'9.9.9.9',NOW(),NOW())`, id)
 					require.NoError(t, err)
 				}
 			}

@@ -71,10 +71,10 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 	}
 	repo := &strictAwardTestRepository{checkinSettingRepoStub: newCheckinSettingRepoStub(), client: client}
 	rewardConfig := CheckinConfig{
-		Enabled:       true,
-		Tiers:         []CheckinRewardTier{{Amount: 1, Probability: 100}},
-		StreakEnabled: true,
-		StreakRules:   []CheckinStreakRule{{Day: 1, LotteryAttempts: 2}},
+		Enabled:           true,
+		StreakRewardEndAt: time.Now().AddDate(1, 0, 0).Format(time.RFC3339),
+		StreakEnabled:     true,
+		StreakRules:       []CheckinStreakRule{{Day: 1, LotteryAttempts: 2}},
 	}
 	setCheckinConfig(t, repo.checkinSettingRepoStub, rewardConfig)
 	rewardData, err := json.Marshal(rewardConfig)
@@ -91,6 +91,8 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 	svc.rewardRoll = func() float64 { return 0 }
 	first := createCheckinTestUser(t, ctx, client, "strict-first@example.org", 0)
 	second := createCheckinTestUser(t, ctx, client, "strict-second@example.org", 0)
+	createCheckinUsageAt(t, ctx, client, first.ID, "spend-first", 1, svc.now().Add(-24*time.Hour))
+	createCheckinUsageAt(t, ctx, client, second.ID, "spend-second", 1, svc.now().Add(-24*time.Hour))
 	_, err = db.ExecContext(ctx, `INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at)
 	SELECT id,'login','9.9.9.9',$1::timestamptz-n*interval '1 day' FROM (VALUES($2::bigint),($3::bigint)) u(id) CROSS JOIN generate_series(0,2) n`, now.Add(-time.Minute), first.ID, second.ID)
 	require.NoError(t, err)
@@ -215,6 +217,8 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 	t.Run("invitation and matching registration IP alone permit rewards", func(t *testing.T) {
 		inviter := createCheckinTestUser(t, ctx, client, "inviter@example.org", 0)
 		invitee := createCheckinTestUser(t, ctx, client, "invitee@example.org", 0)
+		createCheckinUsageAt(t, ctx, client, invitee.ID, "spend-invitee", 1, svc.now().Add(-24*time.Hour))
+		createCheckinUsageAt(t, ctx, client, inviter.ID, "spend-inviter", 1, svc.now().Add(-24*time.Hour))
 		_, err := db.ExecContext(ctx, `UPDATE users SET registration_ip='8.8.8.8' WHERE id IN ($1,$2)`, inviter.ID, invitee.ID)
 		require.NoError(t, err)
 		_, err = db.ExecContext(ctx, `INSERT INTO user_affiliates VALUES ($1,$2)`, invitee.ID, inviter.ID)

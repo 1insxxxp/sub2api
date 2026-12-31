@@ -34,14 +34,9 @@ MOCKS = {
                                              ignored_error_categories=[], refresh_interval_seconds=60),
     '/admin/checkins/risk/reviews': paged(),
     '/admin/checkins/config': dict(
-        enabled=True, min_total_usage_usd=5, min_total_recharge_usd=20, min_daily_usage_count=5,
-        min_daily_usage_bypass_weekdays=[6, 7], whitelist=['checkin@example.invalid'],
-        tiers=[dict(amount=0.1, probability=50, sort_order=1),
-               dict(amount=0.5, probability=40, sort_order=2),
-               dict(amount=1, probability=10, sort_order=3)],
+        enabled=True, min_total_usage_usd=5, min_total_recharge_usd=20, whitelist=['checkin@example.invalid'],
         streak_enabled=True, streak_rules=[dict(day=7, lottery_attempts=1), dict(day=30, lottery_attempts=3)],
-        usage_rebate_enabled=True, usage_rebate_rate_percent=8, usage_rebate_cap=8, total_reward_cap=10,
-        probability_total=100, preview=dict(min_reward=0.1, max_reward=1, average_reward=0.35)),
+        streak_reward_end_at='2027-01-01T00:00:00+08:00'),
     '/admin/checkins/stats': dict(today_count=12, today_reward_total=8.5, seven_day_count=120,
                                  seven_day_reward_total=85, thirty_day_count=480, thirty_day_reward_total=340,
                                  active_blacklist_count=1, current_checkin_day='2026-12-21'),
@@ -51,7 +46,7 @@ MOCKS = {
         bonus_reward_amount=0.2, lottery_attempts_reward=1, reward_cap_adjustment=0, total_reward_amount=1.5,
         balance_before=10, balance_after=11.5, created_at=NOW)),
     '/admin/checkins/blacklist': paged(),
-    '/admin/checkins/campaigns': [], '/admin/checkins/risk': {},
+    '/admin/checkins/risk': {},
     '/admin/groups': paged(dict(GROUP, account_count=0, created_at=NOW, subscription_type='standard')),
     '/admin/groups/all': [GROUP],
     '/admin/proxies': paged(dict(id=3, name='本地示例', protocol='http', host='example.invalid', port=8080,
@@ -198,18 +193,18 @@ def check(browser, args, width, mode):
                 expect(tabs.nth(1)).to_be_focused()
                 expect(tabs.nth(1)).to_have_attribute('aria-selected', 'true')
             if slug == 'checkins':
-                expect(root.locator('.checkins-grid-panel input')).to_have_count(6)
+                expect(root.locator('[data-test="checkin-reward-mode-settings"]')).to_have_count(0)
                 expect(root.locator('.checkins-streak-card')).to_have_count(2)
-                surfaces = root.locator('.checkins-stat-card, .checkins-summary-strip, .checkins-grid-panel, .checkins-streak-card')
+                surfaces = root.locator('.checkins-stat-card, .checkins-streak-card')
                 assert surfaces.evaluate_all('els => els.every(el => getComputedStyle(el).backgroundImage === "none" && getComputedStyle(el).boxShadow === "none")'), 'Decorative check-in surface'
-                rows = root.locator('.checkins-grid-panel > div')
+                rows = root.locator('.checkins-streak-card > div')
                 assert rows.evaluate_all('els => els.every(el => el.scrollWidth <= el.clientWidth + 1)'), 'Reward row overflow'
                 if width < 1024:
-                    for action in root.locator('[data-test="remove-reward-tier"], [data-test="remove-streak-rule"]').all():
+                    for action in root.locator('[data-test="remove-streak-rule"]').all():
                         bounds = action.bounding_box()
                         assert bounds['width'] >= 44 and bounds['height'] >= 44, ('Small reward action', bounds)
                 if args.screenshots:
-                    for name, selector in [('rewards', '.checkins-grid-panel'), ('streak', '.checkins-streak-card')]:
+                    for name, selector in [('rules', '.checkins-editor-card'), ('streak', '.checkins-streak-card')]:
                         root.locator(selector).first.scroll_into_view_if_needed()
                         page.screenshot(path=args.screenshots / f'checkins-{name}-{width}-{mode}.png', animations='disabled')
                     page.evaluate('scrollTo(0, 0)')

@@ -37,9 +37,8 @@ describe('admin surface token adoption', () => {
   it('gives check-in reward rows flexible numeric columns and a stable icon action', () => {
     const source = readPage('CheckinsView.vue')
 
-    expect(source).toContain('class="checkins-tier-row')
-    expect(source).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--p-size-touch-target);')
-    expect(source).toContain('data-test="remove-reward-tier"')
+    expect(source).toContain('class="checkins-streak-card')
+    expect(source).toContain('class="grid grid-cols-2 gap-2"')
     expect(source).toContain('data-test="remove-streak-rule"')
     expect(source).not.toContain('minmax(92px,1fr)')
     expect(source).not.toContain('minmax(84px,auto)')
@@ -58,7 +57,6 @@ describe('admin surface token adoption', () => {
     'groups/CategoryDefaultGroupDialog.vue',
     'workbench/ModelProbeConfigDialog.vue',
     'account/AccountStatsModal.vue',
-    'checkin/CheckinRewardCampaignPanel.vue',
   ])('%s uses neutral surfaces without decorative gradients or lifted cards', (path) => {
     const source = readComponent(path)
     const style = source.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? ''

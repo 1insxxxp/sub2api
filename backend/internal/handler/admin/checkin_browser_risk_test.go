@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -58,7 +59,7 @@ func TestCheckinRiskActionsAcceptOptionalReason(t *testing.T) {
 					method, path = http.MethodPut, "/whitelist"
 					body = fmt.Sprintf(`{"email":"independent@example.com","enabled":%t%s}`, action == "whitelist_add", reason)
 				}
-				recorder := performCheckinCampaignRequest(t, router, method, path, body)
+				recorder := performCheckinRiskRequest(t, router, method, path, body)
 				require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 				var savedReason string
 				require.NoError(t, db.QueryRow(`SELECT reason FROM checkin_browser_audit WHERE action=$1`, action).Scan(&savedReason))
@@ -70,4 +71,15 @@ func TestCheckinRiskActionsAcceptOptionalReason(t *testing.T) {
 			})
 		}
 	}
+}
+
+func performCheckinRiskRequest(t *testing.T, router http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, req)
+	return recorder
 }

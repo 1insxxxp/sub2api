@@ -7,10 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"math"
-	"slices"
 	"strconv"
-	"sync"
 	"testing"
 	"time"
 
@@ -42,7 +39,7 @@ func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 	repo := newCheckinSettingRepoStub()
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
+	configureCheckinAwardBaseline(t, ctx, svc)
 	repo.values["checkin_browser_risk_mode"] = "enforce"
 	repo.values[associationThresholdKey] = "2"
 	first := createCheckinTestUser(t, ctx, client, "first@example.com", 0)
@@ -73,7 +70,7 @@ func TestCheckinRequiresExistingBrowserCookieInEnforcementMode(t *testing.T) {
 	repo := newCheckinSettingRepoStub()
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
+	configureCheckinAwardBaseline(t, ctx, svc)
 	repo.values["checkin_browser_risk_mode"] = "enforce"
 	user := createCheckinTestUser(t, ctx, client, "cookie@example.com", 0)
 	createCheckinUsage(t, ctx, client, user.ID, 5, 5)
@@ -90,7 +87,7 @@ func TestCheckinRequiresExistingBrowserCookieInStrictMode(t *testing.T) {
 	repo := newCheckinSettingRepoStub()
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
+	configureCheckinAwardBaseline(t, ctx, svc)
 	repo.values[checkinModeKey] = "strict"
 	u := createCheckinTestUser(t, ctx, client, "strict-cookie@example.com", 0)
 	createCheckinUsage(t, ctx, client, u.ID, 5, 5)
@@ -119,99 +116,8 @@ type checkinSettingRepoStub struct {
 	values map[string]string
 }
 
-type sequencedCheckinSettingRepo struct {
-	*checkinSettingRepoStub
-	mu        sync.Mutex
-	snapshots []map[string]string
-	reads     int
-}
-
-type barrierCheckinSettingRepo struct {
-	*checkinSettingRepoStub
-	mu               sync.Mutex
-	firstReadStarted chan struct{}
-	releaseFirstRead chan struct{}
-	firstRead        bool
-}
-
-func newBarrierCheckinSettingRepo(values map[string]string) *barrierCheckinSettingRepo {
-	if _, ok := values[SettingKeyCheckinMinDailyUsageCount]; !ok {
-		values[SettingKeyCheckinMinDailyUsageCount] = "0"
-	}
-	return &barrierCheckinSettingRepo{
-		checkinSettingRepoStub: &checkinSettingRepoStub{values: values},
-		firstReadStarted:       make(chan struct{}),
-		releaseFirstRead:       make(chan struct{}),
-	}
-}
-
-func (r *barrierCheckinSettingRepo) GetMultiple(ctx context.Context, keys []string) (map[string]string, error) {
-	r.mu.Lock()
-	out := make(map[string]string, len(keys))
-	for _, key := range keys {
-		if value, ok := r.values[key]; ok {
-			out[key] = value
-		}
-	}
-	firstRead := !r.firstRead
-	if firstRead {
-		r.firstRead = true
-		close(r.firstReadStarted)
-	}
-	r.mu.Unlock()
-	if firstRead {
-		select {
-		case <-r.releaseFirstRead:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	return out, nil
-}
-
-func (r *barrierCheckinSettingRepo) SetMultiple(_ context.Context, values map[string]string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for key, value := range values {
-		r.values[key] = value
-	}
-	return nil
-}
-
-func (r *sequencedCheckinSettingRepo) GetMultiple(_ context.Context, keys []string) (map[string]string, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	// Only reward configuration reads advance the simulated shared snapshot.
-	if !slices.Contains(keys, SettingKeyCheckinRewardConfig) {
-		out := make(map[string]string, len(keys))
-		for _, key := range keys {
-			if value, ok := r.values[key]; ok {
-				out[key] = value
-			}
-		}
-		return out, nil
-	}
-	index := r.reads
-	if index >= len(r.snapshots) {
-		index = len(r.snapshots) - 1
-	}
-	r.reads++
-	out := make(map[string]string, len(keys))
-	if index < 0 {
-		return out, nil
-	}
-	for _, key := range keys {
-		if value, ok := r.snapshots[index][key]; ok {
-			out[key] = value
-		} else if key == SettingKeyCheckinMinDailyUsageCount {
-			out[key] = "0"
-		}
-	}
-	return out, nil
-}
-
 func newCheckinSettingRepoStub() *checkinSettingRepoStub {
-	return &checkinSettingRepoStub{values: map[string]string{SettingKeyCheckinMinDailyUsageCount: "0"}}
+	return &checkinSettingRepoStub{values: map[string]string{}}
 }
 
 func (s *checkinSettingRepoStub) Get(_ context.Context, key string) (*Setting, error) {
@@ -270,7 +176,6 @@ func setCheckinConfig(t *testing.T, repo *checkinSettingRepoStub, cfg CheckinCon
 	repo.values[SettingKeyCheckinEnabled] = strconv.FormatBool(cfg.Enabled)
 	repo.values[SettingKeyCheckinMinTotalUsageUSD] = strconv.FormatFloat(cfg.MinTotalUsageUSD, 'f', -1, 64)
 	repo.values[SettingKeyCheckinMinTotalRechargeUSD] = strconv.FormatFloat(cfg.MinTotalRechargeUSD, 'f', -1, 64)
-	repo.values[SettingKeyCheckinMinDailyUsageCount] = strconv.Itoa(cfg.MinDailyUsageCount)
 }
 
 func createCheckinTestUser(t *testing.T, ctx context.Context, client *dbent.Client, email string, balance float64) *dbent.User {
@@ -314,6 +219,7 @@ func createCheckinUsage(t *testing.T, ctx context.Context, client *dbent.Client,
 		SetModel("claude-test").
 		SetTotalCost(totalCost).
 		SetActualCost(actualCost).
+		SetCreatedAt(time.Now().In(time.FixedZone("CST", 8*60*60)).AddDate(0, 0, -1)).
 		Save(ctx)
 	require.NoError(t, err)
 }
@@ -376,27 +282,24 @@ func createCheckinUsageWithThresholdExempt(t *testing.T, ctx context.Context, cl
 		SetThresholdExemptCost(thresholdExemptCost)
 	if createdAt != nil {
 		create.SetCreatedAt(*createdAt)
+	} else {
+		create.SetCreatedAt(time.Now().In(time.FixedZone("CST", 8*60*60)).AddDate(0, 0, -1))
 	}
 	_, err = create.Save(ctx)
 	require.NoError(t, err)
 }
 
-func configureCheckinCampaignAwardBaseline(t *testing.T, ctx context.Context, svc *CheckinService) {
+func configureCheckinAwardBaseline(t *testing.T, ctx context.Context, svc *CheckinService) {
 	t.Helper()
 	_, err := svc.UpdateConfig(ctx, CheckinConfig{
 		Enabled:             true,
 		MinTotalUsageUSD:    5,
 		MinTotalRechargeUSD: 20,
-		Tiers:               []CheckinRewardTier{{Amount: 1, Probability: 100}},
 		StreakEnabled:       true,
 		StreakRules: []CheckinStreakRule{
 			{Day: 7, LotteryAttempts: 4},
 			{Day: 14, LotteryAttempts: 8},
 		},
-		UsageRebateEnabled:     true,
-		UsageRebateRatePercent: 8,
-		UsageRebateCap:         8,
-		TotalRewardCap:         10,
 	})
 	require.NoError(t, err)
 }
@@ -418,407 +321,6 @@ func createPreviousCheckinDays(t *testing.T, ctx context.Context, client *dbent.
 			Save(ctx)
 		require.NoError(t, err)
 	}
-}
-
-func TestCheckinStatusShowsActiveRewardCampaign(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "campaign-status@example.com", 10)
-	repo := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	campaign := createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "暑期签到加码", domain.CheckinRewardCampaignStatusEnabled,
-		"2026-08-15", "2026-08-17", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-	createCheckinUsageAt(t, ctx, client, user.ID, "campaign-status-usage", 50, time.Date(2026, 8, 14, 12, 0, 0, 0, beijing))
-
-	status, err := svc.GetStatus(ctx, user.ID)
-	require.NoError(t, err)
-	require.False(t, status.CheckedIn)
-	require.NotNil(t, status.RewardCampaignID)
-	require.Equal(t, campaign.ID, *status.RewardCampaignID)
-	require.Equal(t, "暑期签到加码", status.RewardCampaignName)
-	require.Equal(t, 4.0, status.EstimatedUsageRebate, "campaigns must not change the baseline usage rebate")
-	require.Equal(t, 5.0, status.MinTotalUsageUSD, "campaigns must not change baseline eligibility")
-}
-
-func TestCheckinStatusUsesAtomicBaselineCampaignSnapshot(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "atomic-status-snapshot@example.com", 10)
-	repo := newBarrierCheckinSettingRepo(map[string]string{
-		SettingKeyCheckinEnabled: "true",
-		SettingKeyCheckinRewardConfig: `{
-			"tiers":[{"amount":1,"probability":100}],
-			"usage_rebate_enabled":true,
-			"usage_rebate_rate_percent":10,
-			"usage_rebate_cap":1,
-			"total_reward_cap":2
-		}`,
-	})
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	draft := createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "原子状态快照", domain.CheckinRewardCampaignStatusDraft,
-		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-
-	statusResult := make(chan *CheckinStatus, 1)
-	statusErr := make(chan error, 1)
-	go func() {
-		status, err := svc.GetStatus(ctx, user.ID)
-		statusResult <- status
-		statusErr <- err
-	}()
-	<-repo.firstReadStarted
-
-	writerDone := make(chan error, 1)
-	go func() {
-		_, err := svc.UpdateConfig(ctx, CheckinConfig{
-			Enabled:                true,
-			Tiers:                  []CheckinRewardTier{{Amount: 1, Probability: 100}},
-			UsageRebateEnabled:     true,
-			UsageRebateRatePercent: 10,
-			UsageRebateCap:         1,
-			TotalRewardCap:         5,
-		})
-		if err == nil {
-			_, err = svc.EnableRewardCampaign(ctx, draft.ID, 99)
-		}
-		writerDone <- err
-	}()
-	var writerErr error
-	select {
-	case writerErr = <-writerDone:
-		close(repo.releaseFirstRead)
-	case <-time.After(50 * time.Millisecond):
-		close(repo.releaseFirstRead)
-		writerErr = <-writerDone
-	}
-	require.NoError(t, writerErr)
-
-	require.NoError(t, <-statusErr)
-	status := <-statusResult
-	require.NotNil(t, status)
-	require.Nil(t, status.RewardCampaignID, "status must expose a complete old or new snapshot, never old baseline plus new campaign")
-}
-
-func TestCheckinPreflightUsesAtomicBaselineCampaignSnapshot(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "atomic-preflight-snapshot@example.com", 10)
-	repo := newBarrierCheckinSettingRepo(map[string]string{
-		SettingKeyCheckinEnabled: "true",
-		SettingKeyCheckinRewardConfig: `{
-			"tiers":[{"amount":1,"probability":100}],
-			"usage_rebate_enabled":true,
-			"usage_rebate_rate_percent":10,
-			"usage_rebate_cap":1,
-			"total_reward_cap":2
-		}`,
-	})
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	svc.rewardRoll = func() float64 { return 0 }
-	draft := createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "原子预检快照", domain.CheckinRewardCampaignStatusDraft,
-		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-
-	checkinResult := make(chan *CheckinResult, 1)
-	checkinErr := make(chan error, 1)
-	go func() {
-		result, err := svc.Checkin(ctx, user.ID)
-		checkinResult <- result
-		checkinErr <- err
-	}()
-	<-repo.firstReadStarted
-
-	writerDone := make(chan error, 1)
-	go func() {
-		_, err := svc.UpdateConfig(ctx, CheckinConfig{
-			Enabled:                true,
-			Tiers:                  []CheckinRewardTier{{Amount: 1, Probability: 100}},
-			UsageRebateEnabled:     true,
-			UsageRebateRatePercent: 10,
-			UsageRebateCap:         1,
-			TotalRewardCap:         5,
-		})
-		if err == nil {
-			_, err = svc.EnableRewardCampaign(ctx, draft.ID, 99)
-		}
-		writerDone <- err
-	}()
-	var writerErr error
-	select {
-	case writerErr = <-writerDone:
-		close(repo.releaseFirstRead)
-	case <-time.After(50 * time.Millisecond):
-		close(repo.releaseFirstRead)
-		writerErr = <-writerDone
-	}
-	require.NoError(t, writerErr)
-
-	require.NoError(t, <-checkinErr)
-	result := <-checkinResult
-	require.NotNil(t, result)
-	switch result.BaseRewardAmount {
-	case 1:
-		require.Nil(t, result.RewardCampaignID)
-	case 5:
-		require.NotNil(t, result.RewardCampaignID)
-	default:
-		t.Fatalf("check-in used a mixed preflight snapshot: base reward = %v", result.BaseRewardAmount)
-	}
-}
-
-func TestCheckinAwardsCampaignBaseButPreservesUsageAndStreakRewards(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "campaign-award@example.com", 10)
-	repo := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	svc.rewardRoll = func() float64 { return 0 }
-	createPreviousCheckinDays(t, ctx, client, user.ID, time.Date(2026, 8, 9, 9, 0, 0, 0, beijing), 6)
-	createCheckinUsageAt(t, ctx, client, user.ID, "campaign-award-usage", 50, time.Date(2026, 8, 14, 12, 0, 0, 0, beijing))
-	campaign := createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "七夕基础奖励", domain.CheckinRewardCampaignStatusEnabled,
-		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-
-	result, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	require.Equal(t, 7, result.StreakDay)
-	require.Equal(t, 5.0, result.BaseRewardAmount)
-	require.Equal(t, 50.0, result.PreviousDayUsageAmount)
-	require.Equal(t, 4.0, result.UsageRebateAmount)
-	require.Zero(t, result.BonusRewardAmount)
-	require.Equal(t, 4, result.LotteryAttemptsReward)
-	require.Zero(t, result.RewardCapAdjustment)
-	require.Equal(t, 9.0, result.TotalRewardAmount)
-	require.Equal(t, 19.0, result.BalanceAfter)
-	require.Equal(t, 4, client.LotteryAttemptWallet.Query().OnlyX(ctx).Balance)
-	require.NotNil(t, result.RewardCampaignID)
-	require.Equal(t, campaign.ID, *result.RewardCampaignID)
-	require.Equal(t, "七夕基础奖励", result.RewardCampaignName)
-	require.NotNil(t, result.NextStreakRule)
-}
-
-func TestCheckinAuthorityReadsBaselineAndCampaignFromOneSharedSnapshot(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "campaign-shared-snapshot@example.com", 10)
-	oldSnapshot := map[string]string{
-		SettingKeyCheckinEnabled:      "true",
-		SettingKeyCheckinRewardConfig: `{"tiers":[{"amount":1,"probability":100,"sort_order":1}]}`,
-	}
-	newSnapshot := map[string]string{
-		SettingKeyCheckinEnabled: "true",
-		SettingKeyCheckinRewardConfig: `{
-			"tiers":[{"amount":1,"probability":100,"sort_order":1}],
-			"usage_rebate_enabled":true,
-			"usage_rebate_rate_percent":10,
-			"usage_rebate_cap":5,
-			"total_reward_cap":10
-		}`,
-	}
-	repo := &sequencedCheckinSettingRepo{
-		checkinSettingRepoStub: newCheckinSettingRepoStub(),
-		snapshots:              []map[string]string{oldSnapshot, newSnapshot},
-	}
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	svc.rewardRoll = func() float64 { return 0 }
-	createCheckinUsageAt(t, ctx, client, user.ID, "campaign-shared-snapshot-usage", 50, time.Date(2026, 8, 14, 12, 0, 0, 0, beijing))
-	createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "共享快照", domain.CheckinRewardCampaignStatusEnabled,
-		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-
-	result, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	require.Equal(t, 5.0, result.BaseRewardAmount)
-	require.Equal(t, 5.0, result.UsageRebateAmount)
-	require.Equal(t, 10.0, result.TotalRewardAmount)
-	require.Equal(t, 2, repo.reads, "preflight and authoritative transaction must read separate snapshots")
-}
-
-func TestCheckinPersistsCampaignAuditSnapshot(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "campaign-audit@example.com", 10)
-	repo := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
-	createCheckinUsage(t, ctx, client, user.ID, 5, 5)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	svc.rewardRoll = func() float64 { return 0 }
-	tiers := []domain.CheckinRewardTier{
-		{Amount: 6, Probability: 25, SortOrder: 20},
-		{Amount: 5, Probability: 75, SortOrder: 10},
-	}
-	normalizedTiers := []domain.CheckinRewardTier{
-		{Amount: 5, Probability: 75, SortOrder: 1},
-		{Amount: 6, Probability: 25, SortOrder: 2},
-	}
-	campaign := createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "审计快照活动", domain.CheckinRewardCampaignStatusEnabled,
-		"2026-08-15", "2026-08-15", tiers,
-	)
-
-	_, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	entity, err := client.UserCheckin.Query().Only(ctx)
-	require.NoError(t, err)
-	require.NotNil(t, entity.RewardCampaignID)
-	require.Equal(t, campaign.ID, *entity.RewardCampaignID)
-	require.Equal(t, "审计快照活动", entity.RewardCampaignName)
-	require.Equal(t, normalizedTiers, entity.RewardCampaignTiersSnapshot)
-
-	history, err := svc.ListHistoryForUser(ctx, user.ID, 7)
-	require.NoError(t, err)
-	require.Len(t, history, 1)
-	require.NotNil(t, history[0].RewardCampaignID)
-	require.Equal(t, campaign.ID, *history[0].RewardCampaignID)
-	require.Equal(t, "审计快照活动", history[0].RewardCampaignName)
-	require.Empty(t, history[0].RewardCampaignTiers)
-
-	adminRecords, total, err := svc.ListRecords(ctx, 1, 10, CheckinListFilters{UserID: user.ID})
-	require.NoError(t, err)
-	require.Equal(t, int64(1), total)
-	require.Equal(t, history[0].RewardCampaignID, adminRecords[0].RewardCampaignID)
-	require.Equal(t, normalizedTiers, adminRecords[0].RewardCampaignTiers)
-
-	*history[0].RewardCampaignID = 999
-	require.Equal(t, campaign.ID, *entity.RewardCampaignID, "DTO pointers must not alias entity storage")
-}
-
-func TestCheckinRechecksCampaignInsideTransaction(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "campaign-recheck@example.com", 10)
-	repo := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
-	createCheckinUsage(t, ctx, client, user.ID, 5, 5)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	campaign := createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "发奖前停用", domain.CheckinRewardCampaignStatusEnabled,
-		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-	// The preflight blacklist lookup runs after the policy snapshot has closed,
-	// and before the award transaction starts. Commit the change in that gap.
-	var disableOnce sync.Once
-	var disableErr error
-	client.UserCheckinBlacklist.Intercept(dbent.InterceptFunc(func(next dbent.Querier) dbent.Querier {
-		return dbent.QuerierFunc(func(queryCtx context.Context, query dbent.Query) (dbent.Value, error) {
-			disableOnce.Do(func() {
-				_, disableErr = svc.DisableRewardCampaign(queryCtx, campaign.ID, 99)
-			})
-			if disableErr != nil {
-				return nil, disableErr
-			}
-			return next.Query(queryCtx, query)
-		})
-	}))
-
-	result, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	require.Equal(t, 1.0, result.BaseRewardAmount, "transaction-time disabled campaign must fall back to baseline")
-	require.Nil(t, result.RewardCampaignID)
-	require.Empty(t, result.RewardCampaignName)
-	entity, err := client.UserCheckin.Query().Only(ctx)
-	require.NoError(t, err)
-	require.Nil(t, entity.RewardCampaignID)
-	require.Empty(t, entity.RewardCampaignName)
-	require.Empty(t, entity.RewardCampaignTiersSnapshot)
-}
-
-func TestAlreadyCheckedInKeepsOriginalCampaignReward(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "campaign-history@example.com", 10)
-	repo := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
-	createCheckinUsage(t, ctx, client, user.ID, 5, 5)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 15, 9, 0, 0, 0, beijing) }
-	campaign := createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "领取后停用", domain.CheckinRewardCampaignStatusEnabled,
-		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-	first, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	_, err = client.CheckinRewardCampaign.UpdateOneID(campaign.ID).
-		SetStatus(domain.CheckinRewardCampaignStatusDisabled).
-		Save(ctx)
-	require.NoError(t, err)
-	repo.values[SettingKeyCheckinEnabled] = "false"
-
-	status, err := svc.GetStatus(ctx, user.ID)
-	require.NoError(t, err)
-	require.True(t, status.CheckedIn)
-	require.NotNil(t, status.RewardCampaignID)
-	require.Equal(t, campaign.ID, *status.RewardCampaignID)
-	require.Equal(t, "领取后停用", status.RewardCampaignName)
-	require.Equal(t, first.BaseRewardAmount, status.BaseRewardAmount)
-	require.Equal(t, first.TotalRewardAmount, status.TotalRewardAmount)
-
-	repo.values[SettingKeyCheckinEnabled] = "true"
-	second, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	require.True(t, second.AlreadyCheckedIn)
-	require.NotNil(t, second.RewardCampaignID)
-	require.Equal(t, campaign.ID, *second.RewardCampaignID)
-	require.Equal(t, first.TotalRewardAmount, second.TotalRewardAmount)
-}
-
-func TestCheckinAfterCampaignEndUsesBaseline(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "campaign-ended@example.com", 10)
-	repo := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(repo)
-	configureCheckinCampaignAwardBaseline(t, ctx, svc)
-	createCheckinUsage(t, ctx, client, user.ID, 5, 5)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 8, 16, 9, 0, 0, 0, beijing) }
-	createCheckinRewardCampaignForResolverTest(
-		t, ctx, svc, client, "已经结束", domain.CheckinRewardCampaignStatusEnabled,
-		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
-	)
-
-	status, err := svc.GetStatus(ctx, user.ID)
-	require.NoError(t, err)
-	require.Nil(t, status.RewardCampaignID)
-	require.Empty(t, status.RewardCampaignName)
-	result, err := svc.Checkin(ctx, user.ID)
-	require.NoError(t, err)
-	require.Equal(t, 1.0, result.BaseRewardAmount)
-	require.Nil(t, result.RewardCampaignID)
-	require.Empty(t, result.RewardCampaignName)
-	require.Empty(t, result.RecentRecords[0].RewardCampaignTiers)
 }
 
 func TestCheckinRecordFromEntityClonesCampaignAuditFields(t *testing.T) {
@@ -843,6 +345,36 @@ func TestCheckinRecordFromEntityClonesCampaignAuditFields(t *testing.T) {
 	require.Nil(t, baseline.RewardCampaignID)
 	require.Empty(t, baseline.RewardCampaignName)
 	require.Empty(t, baseline.RewardCampaignTiers)
+}
+
+func TestCheckinRetiredCampaignReviewKeepsOriginalAwardOnce(t *testing.T) {
+	ctx := context.Background()
+	client := newCheckinServiceTestClient(t)
+	svc := NewCheckinService(client, nil, nil)
+	user := createCheckinTestUser(t, ctx, client, "pending-campaign@example.com", 10)
+	day := time.Date(2026, 8, 15, 0, 0, 0, 0, svc.beijingLocation)
+	campaign := client.CheckinRewardCampaign.Create().SetName("Summer").
+		SetStatus(domain.CheckinRewardCampaignStatusEnabled).SetStartDate(day).SetEndDate(day).
+		SetRewardTiers([]domain.CheckinRewardTier{{Amount: 3, Probability: 100}}).SaveX(ctx)
+	_, err := client.ExecContext(ctx, `CREATE TABLE checkin_risk_rewards(user_id BIGINT, checkin_date TEXT, snapshot TEXT, settled_at TIMESTAMP)`)
+	require.NoError(t, err)
+	const date = "2026-08-15"
+	_, err = client.ExecContext(ctx, `INSERT INTO checkin_risk_rewards(user_id,checkin_date,snapshot) VALUES($1,$2,$3)`, user.ID, date,
+		fmt.Sprintf(`{"Calculation":{"BaseReward":3,"UsageRebate":0.8,"TotalReward":3.8},"StreakDay":3,"Campaign":{"id":%d,"name":"Summer","reward_tiers":[{"amount":3,"probability":100}]}}`, campaign.ID))
+	require.NoError(t, err)
+	snapshot, err := loadCheckinRiskReward(ctx, client, user.ID, date)
+	require.NoError(t, err)
+	require.NotNil(t, snapshot)
+	for range 2 {
+		require.NoError(t, svc.settleCheckinRiskReward(ctx, client, user.ID, date, *snapshot))
+	}
+	stored := client.UserCheckin.Query().OnlyX(ctx)
+	require.Equal(t, &campaign.ID, stored.RewardCampaignID)
+	require.Equal(t, campaign.Name, stored.RewardCampaignName)
+	require.Equal(t, campaign.RewardTiers, stored.RewardCampaignTiersSnapshot)
+	require.Equal(t, 3.8, stored.TotalRewardAmount)
+	require.Equal(t, 13.8, client.User.GetX(ctx, user.ID).Balance)
+	require.Equal(t, 1, client.RedeemCode.Query().CountX(ctx))
 }
 
 func TestCheckinRetryAfterPolicyChangeReturnsStoredAward(t *testing.T) {
@@ -935,7 +467,7 @@ func TestAlreadyCheckedInReflectsCurrentPolicyState(t *testing.T) {
 			svc := NewCheckinService(client, nil, nil)
 			svc.SetSettingRepository(repo)
 			svc.now = func() time.Time { return rewardedAt }
-
+			createCheckinUsageAt(t, ctx, client, user.ID, "prev", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 			status, err := svc.GetStatus(ctx, user.ID)
 			require.NoError(t, err)
 			result, err := svc.Checkin(ctx, user.ID)
@@ -962,6 +494,7 @@ func TestCheckinTransactionExistingRecordSkipsBalanceMutation(t *testing.T) {
 	svc.SetSettingRepository(newCheckinSettingRepoStub())
 	rewardedAt := time.Date(2026, 8, 15, 9, 0, 0, 0, time.FixedZone("CST", 8*60*60))
 	svc.now = func() time.Time { return rewardedAt }
+	createCheckinUsageAt(t, ctx, client, user.ID, "prev", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	outerQueries := 0
 	client.UserCheckin.Intercept(dbent.InterceptFunc(func(next dbent.Querier) dbent.Querier {
 		return dbent.QuerierFunc(func(queryCtx context.Context, query dbent.Query) (dbent.Value, error) {
@@ -1096,6 +629,7 @@ func TestCheckinNonUniqueConstraintDoesNotBecomeNotFound(t *testing.T) {
 	client := newCheckinServiceTestClient(t)
 	ctx := context.Background()
 	user := createCheckinTestUser(t, ctx, client, "non-unique-constraint@example.com", 10)
+	createCheckinUsage(t, ctx, client, user.ID, 1, 1)
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(newCheckinSettingRepoStub())
 	client.UserCheckin.Use(func(next dbent.Mutator) dbent.Mutator {
@@ -1111,20 +645,6 @@ func TestCheckinNonUniqueConstraintDoesNotBecomeNotFound(t *testing.T) {
 	require.Error(t, err)
 	require.NotErrorIs(t, err, ErrCheckinNotFound)
 	require.ErrorContains(t, err, "create check-in record")
-}
-
-func TestCheckinRewardForRollUsesWeightedTiers(t *testing.T) {
-	cfg := *DefaultCheckinConfig()
-	require.Equal(t, 1.0, selectCheckinReward(cfg, 0))
-	require.Equal(t, 1.0, selectCheckinReward(cfg, 0.3199))
-	require.Equal(t, 2.0, selectCheckinReward(cfg, 0.32))
-	require.Equal(t, 2.0, selectCheckinReward(cfg, 0.5699))
-	require.Equal(t, 3.0, selectCheckinReward(cfg, 0.5701))
-	require.Equal(t, 4.0, selectCheckinReward(cfg, 0.75))
-	require.Equal(t, 4.5, selectCheckinReward(cfg, 0.85))
-	require.Equal(t, 5.0, selectCheckinReward(cfg, 0.93))
-	require.Equal(t, 10.0, selectCheckinReward(cfg, 0.98))
-	require.Equal(t, 10.0, selectCheckinReward(cfg, 0.9999))
 }
 
 func TestCheckinServiceCheckinAwardsBalanceForBeijingDate(t *testing.T) {
@@ -1146,7 +666,7 @@ func TestCheckinServiceCheckinAwardsBalanceForBeijingDate(t *testing.T) {
 		return time.Date(2026, 6, 4, 16, 30, 0, 0, time.UTC)
 	}
 	svc.rewardRoll = func() float64 { return 0.5 }
-
+	createCheckinUsageAt(t, ctx, client, createdUser.ID, "prev", 34, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	result, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.False(t, result.AlreadyCheckedIn)
@@ -1156,7 +676,7 @@ func TestCheckinServiceCheckinAwardsBalanceForBeijingDate(t *testing.T) {
 	require.Equal(t, 10.0, result.BalanceBefore)
 	require.Equal(t, 12.0, result.BalanceAfter)
 	require.Equal(t, 1, result.StreakDay)
-	require.Equal(t, 2.0, result.BaseRewardAmount)
+	require.Equal(t, 0.3, result.BaseRewardAmount)
 	require.Equal(t, 0.0, result.BonusRewardAmount)
 
 	updatedUser, err := client.User.Get(ctx, createdUser.ID)
@@ -1198,7 +718,7 @@ func TestCheckinServiceSecondCheckinSameBeijingDateDoesNotAwardAgain(t *testing.
 		return time.Date(2026, 6, 5, 8, 0, 0, 0, time.FixedZone("CST", 8*60*60))
 	}
 	svc.rewardRoll = func() float64 { return 0 }
-
+	createCheckinUsageAt(t, ctx, client, createdUser.ID, "prev", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	first, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.Equal(t, 1.0, first.RewardAmount)
@@ -1326,23 +846,7 @@ func TestCheckinWhitelistMatchesEmailOrUsernameIgnoringCaseAndWhitespace(t *test
 	}
 }
 
-func TestCheckinDailyUsageBypassWeekdaysUsesISOWeekday(t *testing.T) {
-	require.True(t, checkinDailyUsageBypassWeekday("2026-09-05", []int{6, 7}))
-	require.True(t, checkinDailyUsageBypassWeekday("2026-09-06", []int{6, 7}))
-	require.False(t, checkinDailyUsageBypassWeekday("2026-09-04", []int{6, 7}))
-}
-
-func TestNormalizeCheckinConfigSortsAndDeduplicatesBypassWeekdays(t *testing.T) {
-	cfg, err := normalizeCheckinConfig(CheckinConfig{
-		MinDailyUsageCount:          5,
-		MinDailyUsageBypassWeekdays: []int{7, 2, 7, 2},
-		Tiers:                       []CheckinRewardTier{{Amount: 1, Probability: 100}},
-	})
-	require.NoError(t, err)
-	require.Equal(t, []int{2, 7}, cfg.MinDailyUsageBypassWeekdays)
-}
-
-func TestCheckinServiceWhitelistBypassesAllQualificationThresholds(t *testing.T) {
+func TestCheckinServiceWhitelistBypassesOnlyCumulativeThresholds(t *testing.T) {
 	client := newCheckinServiceTestClient(t)
 	ctx := context.Background()
 	createdUser, err := client.User.Create().
@@ -1360,13 +864,14 @@ func TestCheckinServiceWhitelistBypassesAllQualificationThresholds(t *testing.T)
 		Enabled:             true,
 		MinTotalUsageUSD:    100,
 		MinTotalRechargeUSD: 100,
-		MinDailyUsageCount:  5,
 	})
 	settings.values[SettingKeyCheckinWhitelist] = `[" WHITELISTED@EXAMPLE.COM "]`
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
 	svc.rewardRoll = func() float64 { return 0 }
-
+	_, err = svc.Checkin(ctx, createdUser.ID)
+	require.ErrorIs(t, err, ErrCheckinInsufficientPreviousDayUsage)
+	createCheckinUsageAt(t, ctx, client, createdUser.ID, "prev", 1, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	status, err := svc.GetStatus(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.True(t, status.Eligible)
@@ -1382,7 +887,7 @@ func TestCheckinServiceWhitelistDoesNotOverrideBlacklist(t *testing.T) {
 	ctx := context.Background()
 	createdUser := createCheckinTestUser(t, ctx, client, "blacklisted-whitelisted@example.com", 10)
 	settings := newCheckinSettingRepoStub()
-	setCheckinConfig(t, settings, CheckinConfig{Enabled: true, MinDailyUsageCount: 5})
+	setCheckinConfig(t, settings, CheckinConfig{Enabled: true})
 	settings.values[SettingKeyCheckinWhitelist] = `["blacklisted-whitelisted@example.com"]`
 	_, err := client.UserCheckinBlacklist.Create().SetUserID(createdUser.ID).SetReason("blocked").Save(ctx)
 	require.NoError(t, err)
@@ -1419,8 +924,8 @@ func TestCheckinServiceMinimumSpendAllowsEligibleUser(t *testing.T) {
 	result, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.False(t, result.AlreadyCheckedIn)
-	require.Equal(t, 1.0, result.RewardAmount)
-	require.Equal(t, 11.0, result.BalanceAfter)
+	require.Equal(t, 0.48, result.RewardAmount)
+	require.Equal(t, 10.48, result.BalanceAfter)
 
 	usageRows, err := client.UsageLog.Query().
 		Where(usagelog.UserIDEQ(createdUser.ID)).
@@ -1516,11 +1021,11 @@ func TestCheckinServiceRechargeEligibility(t *testing.T) {
 		eligible       bool
 	}{
 		{name: "usage route met", minUsage: 5, minRecharge: 10, totalUsage: 5, eligible: true},
-		{name: "recharge route met", minUsage: 5, minRecharge: 10, totalRecharged: 10, eligible: true},
+		{name: "recharge route met", totalUsage: 1, minUsage: 5, minRecharge: 10, totalRecharged: 10, eligible: true},
 		{name: "neither route met", minUsage: 5, minRecharge: 10, totalUsage: 4, totalRecharged: 9, eligible: false},
 		{name: "recharge only enabled", minRecharge: 10, totalUsage: 100, totalRecharged: 9, eligible: false},
 		{name: "usage only remains compatible", minUsage: 5, totalUsage: 5, eligible: true},
-		{name: "both disabled is unrestricted", eligible: true},
+		{name: "no cumulative thresholds", totalUsage: 1, eligible: true},
 	}
 
 	for _, tt := range tests {
@@ -1577,7 +1082,6 @@ func TestCheckinServiceRejectsNegativeRechargeThreshold(t *testing.T) {
 	_, err := svc.UpdateConfig(context.Background(), CheckinConfig{
 		Enabled:             true,
 		MinTotalRechargeUSD: -1,
-		Tiers:               DefaultCheckinConfig().Tiers,
 	})
 	require.Error(t, err)
 }
@@ -1593,7 +1097,6 @@ func TestCheckinServicePersistsRechargeThreshold(t *testing.T) {
 		Enabled:             true,
 		MinTotalUsageUSD:    5,
 		MinTotalRechargeUSD: 20,
-		Tiers:               defaults.Tiers,
 		StreakEnabled:       defaults.StreakEnabled,
 		StreakRules:         defaults.StreakRules,
 	})
@@ -1605,29 +1108,6 @@ func TestCheckinServicePersistsRechargeThreshold(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 5.0, loaded.MinTotalUsageUSD)
 	require.Equal(t, 20.0, loaded.MinTotalRechargeUSD)
-}
-
-func TestCheckinConfig_NormalizesUsageRebateWithLegacyStreakRule(t *testing.T) {
-	cfg := CheckinConfig{
-		Enabled:                true,
-		Tiers:                  []CheckinRewardTier{{Amount: 0.3, Probability: 100}},
-		StreakEnabled:          true,
-		StreakRules:            []CheckinStreakRule{{Day: 7, BonusAmount: 10}},
-		UsageRebateEnabled:     true,
-		UsageRebateRatePercent: 8,
-		UsageRebateCap:         8,
-		TotalRewardCap:         10,
-	}
-
-	normalized, err := normalizeCheckinConfig(cfg)
-	require.NoError(t, err)
-	require.True(t, normalized.UsageRebateEnabled)
-	require.Equal(t, 8.0, normalized.UsageRebateRatePercent)
-	require.Equal(t, 8.0, normalized.UsageRebateCap)
-	require.Equal(t, 10.0, normalized.TotalRewardCap)
-	require.Equal(t, 1, normalized.StreakRules[0].LotteryAttempts)
-	require.Zero(t, normalized.StreakRules[0].BonusAmount)
-	require.Zero(t, normalized.StreakRules[0].BonusRatePercent)
 }
 
 func TestNextCheckinStreakRuleForConfigRespectsStreakEnabled(t *testing.T) {
@@ -1649,135 +1129,19 @@ func TestNextCheckinStreakRuleForConfigRespectsStreakEnabled(t *testing.T) {
 func TestCheckinConfig_LegacyFixedStreakBecomesOneLotteryAttempt(t *testing.T) {
 	cfg := CheckinConfig{
 		Enabled:       true,
-		Tiers:         []CheckinRewardTier{{Amount: 1, Probability: 100}},
 		StreakEnabled: true,
 		StreakRules:   []CheckinStreakRule{{Day: 7, BonusAmount: 4}},
 	}
 
 	normalized, err := normalizeCheckinConfig(cfg)
 	require.NoError(t, err)
-	require.False(t, normalized.UsageRebateEnabled)
 	require.Equal(t, 1, normalized.StreakRules[0].LotteryAttempts)
 	require.Zero(t, normalized.StreakRules[0].BonusAmount)
-	require.Zero(t, normalized.StreakRules[0].BonusRatePercent)
 }
 
-func TestCheckinConfig_UsageRebatePreservesStreakLotteryAttempts(t *testing.T) {
-	cfg := CheckinConfig{
-		Enabled:                true,
-		Tiers:                  []CheckinRewardTier{{Amount: 1, Probability: 100}},
-		StreakEnabled:          true,
-		StreakRules:            []CheckinStreakRule{{Day: 7, BonusAmount: 4}},
-		UsageRebateEnabled:     true,
-		UsageRebateRatePercent: 8,
-		UsageRebateCap:         8,
-		TotalRewardCap:         10,
-	}
-
-	normalized, err := normalizeCheckinConfig(cfg)
-	require.NoError(t, err)
-	require.Equal(t, 1, normalized.StreakRules[0].LotteryAttempts)
-	require.Zero(t, normalized.StreakRules[0].BonusAmount)
-	require.Zero(t, normalized.StreakRules[0].BonusRatePercent)
-}
-
-func TestCheckinConfig_RejectsInvalidUsageRebateValues(t *testing.T) {
-	valid := func() CheckinConfig {
-		return CheckinConfig{
-			Enabled:                true,
-			Tiers:                  []CheckinRewardTier{{Amount: 0.3, Probability: 100}},
-			UsageRebateEnabled:     true,
-			UsageRebateRatePercent: 8,
-			UsageRebateCap:         8,
-			TotalRewardCap:         10,
-		}
-	}
-	tests := []struct {
-		name   string
-		mutate func(*CheckinConfig)
-	}{
-		{"nan rate", func(cfg *CheckinConfig) { cfg.UsageRebateRatePercent = math.NaN() }},
-		{"infinite cap", func(cfg *CheckinConfig) { cfg.UsageRebateCap = math.Inf(1) }},
-		{"negative rate", func(cfg *CheckinConfig) { cfg.UsageRebateRatePercent = -1 }},
-		{"rate over one hundred", func(cfg *CheckinConfig) { cfg.UsageRebateRatePercent = 101 }},
-		{"zero rebate cap", func(cfg *CheckinConfig) { cfg.UsageRebateCap = 0 }},
-		{"zero total cap", func(cfg *CheckinConfig) { cfg.TotalRewardCap = 0 }},
-		{"total cap below minimum base", func(cfg *CheckinConfig) { cfg.TotalRewardCap = 0.2 }},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg := valid()
-			tt.mutate(&cfg)
-			_, err := normalizeCheckinConfig(cfg)
-			require.Error(t, err)
-		})
-	}
-}
-
-func TestCheckinServicePersistsUsageRebateConfig(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	settings := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(settings)
-
-	updated, err := svc.UpdateConfig(context.Background(), CheckinConfig{
-		Enabled:                true,
-		Tiers:                  []CheckinRewardTier{{Amount: 0.3, Probability: 100}},
-		StreakEnabled:          true,
-		StreakRules:            []CheckinStreakRule{{Day: 7, BonusAmount: 10}},
-		UsageRebateEnabled:     true,
-		UsageRebateRatePercent: 8,
-		UsageRebateCap:         8,
-		TotalRewardCap:         10,
-	})
-	require.NoError(t, err)
-	require.True(t, updated.UsageRebateEnabled)
-	require.JSONEq(t, `{
-		"tiers":[{"amount":0.3,"probability":100,"sort_order":1}],
-		"streak_enabled":true,
-		"streak_rules":[{"day":7,"lottery_attempts":1}],
-		"streak_reward_end_at":"2027-01-01T00:00:00+08:00",
-		"usage_rebate_enabled":true,
-		"usage_rebate_rate_percent":8,
-		"usage_rebate_cap":8,
-		"total_reward_cap":10
-	}`, settings.values[SettingKeyCheckinRewardConfig])
-
-	loaded, err := svc.GetConfig(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, updated, loaded)
-}
-
-func TestCheckinServiceLoadsLegacyRewardConfigWithUsageRebateDisabled(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	settings := newCheckinSettingRepoStub()
-	settings.values[SettingKeyCheckinRewardConfig] = `{
-		"tiers":[{"amount":1,"probability":100,"sort_order":1}],
-		"streak_enabled":true,
-		"streak_rules":[{"day":7,"bonus_amount":4}]
-	}`
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(settings)
-
-	loaded, err := svc.GetConfig(context.Background())
-	require.NoError(t, err)
-	require.False(t, loaded.UsageRebateEnabled)
-	require.Zero(t, loaded.UsageRebateRatePercent)
-	require.Zero(t, loaded.UsageRebateCap)
-	require.Zero(t, loaded.TotalRewardCap)
-	require.Equal(t, 1, loaded.StreakRules[0].LotteryAttempts)
-	require.Zero(t, loaded.StreakRules[0].BonusAmount)
-	require.Zero(t, loaded.StreakRules[0].BonusRatePercent)
-}
-
-func TestCheckinConfigDefaultsToFiveDailyUsageRecordsAndOneAttemptPerMilestone(t *testing.T) {
+func TestCheckinConfigDefaultsToOneAttemptPerMilestone(t *testing.T) {
 	cfg := DefaultCheckinConfig()
 
-	require.Equal(t, 5, cfg.MinDailyUsageCount)
-	require.Equal(t, CheckinRewardModeLegacy, cfg.RewardMode)
-	require.Equal(t, CheckinRewardModeConsumption, cfg.ScheduledRewardMode)
-	require.Equal(t, "2027-01-01", cfg.ScheduledRewardDate)
 	require.Equal(t, "2027-01-01T00:00:00+08:00", cfg.StreakRewardEndAt)
 	require.NotEmpty(t, cfg.StreakRules)
 	for _, rule := range cfg.StreakRules {
@@ -1811,15 +1175,13 @@ func TestCheckinServiceDisablesStreakRewardsAfterConfiguredEndAt(t *testing.T) {
 	svc.rewardRoll = func() float64 { return 0 }
 
 	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:            true,
-		MinDailyUsageCount: 0,
-		Tiers:              []CheckinRewardTier{{Amount: 1, Probability: 100}},
-		StreakEnabled:      true,
-		StreakRewardEndAt:  "2026-09-07T00:00:00+08:00",
-		StreakRules:        []CheckinStreakRule{{Day: 1, LotteryAttempts: 5}},
+		Enabled:           true,
+		StreakEnabled:     true,
+		StreakRewardEndAt: "2026-09-07T00:00:00+08:00",
+		StreakRules:       []CheckinStreakRule{{Day: 1, LotteryAttempts: 5}},
 	})
 	require.NoError(t, err)
-
+	createCheckinUsageAt(t, ctx, client, user.ID, "prev", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	status, err := svc.GetStatus(ctx, user.ID)
 	require.NoError(t, err)
 	require.False(t, status.StreakEnabled)
@@ -1832,27 +1194,18 @@ func TestCheckinServiceDisablesStreakRewardsAfterConfiguredEndAt(t *testing.T) {
 	require.Equal(t, 0, client.LotteryAttemptWallet.Query().CountX(ctx))
 }
 
-func TestCheckinRewardModeUsesScheduledModeStartingOnConfiguredBeijingDate(t *testing.T) {
-	cfg := CheckinConfig{
-		RewardMode:          CheckinRewardModeLegacy,
-		ScheduledRewardMode: CheckinRewardModeConsumption,
-		ScheduledRewardDate: "2027-01-01",
-	}
-
-	require.Equal(t, CheckinRewardModeLegacy, checkinRewardModeForDate(cfg, "2026-12-31"))
-	require.Equal(t, CheckinRewardModeConsumption, checkinRewardModeForDate(cfg, "2027-01-01"))
-	require.Equal(t, CheckinRewardModeConsumption, checkinRewardModeForDate(cfg, "2027-01-02"))
-}
-
 func TestCheckinConsumptionModeUsesPreviousDaySpendWithoutDailyRequestThreshold(t *testing.T) {
 	ctx := context.Background()
 	client := newCheckinServiceTestClient(t)
 	user := createCheckinTestUser(t, ctx, client, "consumption-checkin@example.com", 0)
 	settings := newCheckinSettingRepoStub()
-	setCheckinConfig(t, settings, CheckinConfig{Enabled: true, MinDailyUsageCount: 5})
-	settings.values[SettingKeyCheckinRewardMode] = CheckinRewardModeConsumption
-	settings.values[SettingKeyCheckinScheduledRewardMode] = ""
-	settings.values[SettingKeyCheckinScheduledRewardDate] = ""
+	setCheckinConfig(t, settings, CheckinConfig{Enabled: true})
+	// An existing installation may still have the old mode and request gate saved.
+	settings.values["checkin_reward_mode"] = "legacy"
+	settings.values["checkin_scheduled_reward_mode"] = "legacy"
+	settings.values["checkin_scheduled_reward_date"] = "2026-12-01"
+	settings.values["checkin_min_daily_usage_count"] = "999"
+	settings.values[SettingKeyCheckinRewardConfig] = `{"tiers":[{"amount":20,"probability":100}],"usage_rebate_enabled":false,"total_reward_cap":0.01}`
 	beijing := time.FixedZone("CST", 8*60*60)
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
@@ -1864,8 +1217,6 @@ func TestCheckinConsumptionModeUsesPreviousDaySpendWithoutDailyRequestThreshold(
 	require.NoError(t, err)
 	require.True(t, status.Eligible)
 	require.Equal(t, CheckinRewardModeConsumption, status.RewardMode)
-	require.Zero(t, status.MinDailyUsageCount)
-	require.Zero(t, status.TodayUsageCount)
 
 	result, err := svc.Checkin(ctx, user.ID)
 	require.NoError(t, err)
@@ -1874,15 +1225,35 @@ func TestCheckinConsumptionModeUsesPreviousDaySpendWithoutDailyRequestThreshold(
 	require.InDelta(t, 0.15, result.TotalRewardAmount, 0.001)
 }
 
+func TestCheckinIgnoresRetiredSettingsWhenSaving(t *testing.T) {
+	ctx := context.Background()
+	settings := newCheckinSettingRepoStub()
+	svc := NewCheckinService(newCheckinServiceTestClient(t), nil, nil)
+	svc.SetSettingRepository(settings)
+	_, err := svc.UpdateConfig(ctx, *DefaultCheckinConfig())
+	require.NoError(t, err)
+	require.NotContains(t, settings.values, "checkin_min_daily_usage_count")
+	require.NotContains(t, settings.values, "checkin_reward_mode")
+	require.NotContains(t, settings.values, "checkin_scheduled_reward_mode")
+	require.NotContains(t, settings.values, "checkin_scheduled_reward_date")
+	require.NotContains(t, settings.values[SettingKeyCheckinRewardConfig], "tiers")
+	require.NotContains(t, settings.values[SettingKeyCheckinRewardConfig], "usage_rebate")
+}
+
+func TestCheckinCalculationMatchesExactSpendBandAndCapsRebate(t *testing.T) {
+	calculation := calculateConsumptionBasedCheckinReward(4.999, 1)
+	require.Equal(t, 4.999, calculation.PreviousDayUsage)
+	require.Equal(t, 0.1, calculation.BaseReward)
+	require.Equal(t, 0.25, calculation.UsageRebate)
+	require.Equal(t, 10.0, calculateConsumptionBasedCheckinReward(500, 0).UsageRebate)
+}
+
 func TestCheckinConsumptionModeRejectsPreviousDaySpendBelowTenCents(t *testing.T) {
 	ctx := context.Background()
 	client := newCheckinServiceTestClient(t)
 	user := createCheckinTestUser(t, ctx, client, "low-spend-checkin@example.com", 0)
 	settings := newCheckinSettingRepoStub()
-	setCheckinConfig(t, settings, CheckinConfig{Enabled: true, MinDailyUsageCount: 5})
-	settings.values[SettingKeyCheckinRewardMode] = CheckinRewardModeConsumption
-	settings.values[SettingKeyCheckinScheduledRewardMode] = ""
-	settings.values[SettingKeyCheckinScheduledRewardDate] = ""
+	setCheckinConfig(t, settings, CheckinConfig{Enabled: true})
 	beijing := time.FixedZone("CST", 8*60*60)
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
@@ -1896,29 +1267,6 @@ func TestCheckinConsumptionModeRejectsPreviousDaySpendBelowTenCents(t *testing.T
 	require.Equal(t, CheckinIneligibleReasonInsufficientPreviousDayUsage, status.IneligibleReason)
 	_, err = svc.Checkin(ctx, user.ID)
 	require.ErrorIs(t, err, ErrCheckinInsufficientPreviousDayUsage)
-}
-
-func TestCheckinConfigUpdateReturnsEffectiveScheduledMode(t *testing.T) {
-	settings := newCheckinSettingRepoStub()
-	svc := NewCheckinService(newCheckinServiceTestClient(t), nil, nil)
-	svc.SetSettingRepository(settings)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc.now = func() time.Time { return time.Date(2026, 12, 31, 12, 0, 0, 0, beijing) }
-	cfg := DefaultCheckinConfig()
-	cfg.RewardMode = CheckinRewardModeConsumption
-	cfg.ScheduledRewardMode = CheckinRewardModeLegacy
-	cfg.ScheduledRewardDate = "2027-01-01"
-
-	updated, err := svc.UpdateConfig(context.Background(), *cfg)
-	require.NoError(t, err)
-	require.Equal(t, CheckinRewardModeConsumption, updated.EffectiveRewardMode)
-	require.Equal(t, CheckinRewardModeConsumption, updated.RewardMode)
-
-	svc.now = func() time.Time { return time.Date(2027, 1, 1, 0, 1, 0, 0, beijing) }
-	loaded, err := svc.GetConfig(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, CheckinRewardModeLegacy, loaded.EffectiveRewardMode)
-	require.Equal(t, CheckinRewardModeLegacy, loaded.ScheduledRewardMode)
 }
 
 func TestSelectConsumptionBasedCheckinRewardUsesPreviousDayUsageBands(t *testing.T) {
@@ -1975,121 +1323,6 @@ func TestCheckinServiceLoadsLegacyStreakMoneyRulesAsOneLotteryAttempt(t *testing
 	}, loaded.StreakRules)
 }
 
-func TestCheckinServiceDailyUsageThresholdUsesBeijingCalendarDay(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	ctx := context.Background()
-	user := createCheckinTestUser(t, ctx, client, "daily-usage-threshold@example.com", 0)
-	beijing := time.FixedZone("CST", 8*60*60)
-	svc := NewCheckinService(client, nil, nil)
-	svc.now = func() time.Time { return time.Date(2026, 9, 2, 12, 0, 0, 0, beijing) }
-
-	createCheckinUsageAt(t, ctx, client, user.ID, "previous-day", 1, time.Date(2026, 9, 1, 23, 59, 59, 0, beijing))
-	for index := 0; index < 4; index++ {
-		createCheckinUsageAt(
-			t, ctx, client, user.ID, fmt.Sprintf("today-%d", index), 1,
-			time.Date(2026, 9, 2, 8+index, 0, 0, 0, beijing),
-		)
-	}
-
-	status, err := svc.GetStatus(ctx, user.ID)
-	require.NoError(t, err)
-	require.False(t, status.Eligible)
-	require.Equal(t, CheckinIneligibleReasonInsufficientDailyUsage, status.IneligibleReason)
-	require.Equal(t, 4, status.TodayUsageCount)
-	require.Equal(t, 5, status.MinDailyUsageCount)
-
-	_, err = svc.Checkin(ctx, user.ID)
-	require.ErrorIs(t, err, ErrCheckinInsufficientDailyUsage)
-
-	createCheckinUsageAt(t, ctx, client, user.ID, "today-4", 1, time.Date(2026, 9, 2, 12, 30, 0, 0, beijing))
-	status, err = svc.GetStatus(ctx, user.ID)
-	require.NoError(t, err)
-	require.True(t, status.Eligible)
-	require.Equal(t, 5, status.TodayUsageCount)
-}
-
-func TestCheckinServicePersistsDailyUsageThreshold(t *testing.T) {
-	client := newCheckinServiceTestClient(t)
-	settings := newCheckinSettingRepoStub()
-	svc := NewCheckinService(client, nil, nil)
-	svc.SetSettingRepository(settings)
-	defaults := DefaultCheckinConfig()
-	defaults.MinDailyUsageCount = 8
-
-	updated, err := svc.UpdateConfig(context.Background(), *defaults)
-	require.NoError(t, err)
-	require.Equal(t, 8, updated.MinDailyUsageCount)
-	require.Equal(t, "8", settings.values[SettingKeyCheckinMinDailyUsageCount])
-
-	loaded, err := svc.GetConfig(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, 8, loaded.MinDailyUsageCount)
-}
-
-func TestCalculateUsageLinkedCheckinReward(t *testing.T) {
-	tests := []struct {
-		name              string
-		base              float64
-		usage             float64
-		streakBonus       float64
-		wantRebate        float64
-		wantStreak        float64
-		wantTotal         float64
-		wantCapAdjustment float64
-	}{
-		{name: "zero usage", base: 0.5, usage: 0, wantTotal: 0.5},
-		{name: "normal usage", base: 0.8, usage: 50, wantRebate: 4, wantTotal: 4.8},
-		{name: "rebate cap", base: 0.3, usage: 500, wantRebate: 8, wantTotal: 8.3, wantCapAdjustment: 32},
-		{name: "streak attempts do not change balance cap", base: 3, usage: 100, streakBonus: 4, wantRebate: 7, wantStreak: 0, wantTotal: 10, wantCapAdjustment: 1},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg := CheckinConfig{
-				Tiers:                  []CheckinRewardTier{{Amount: tt.base, Probability: 100}},
-				UsageRebateEnabled:     true,
-				UsageRebateRatePercent: 8,
-				UsageRebateCap:         8,
-				TotalRewardCap:         10,
-				StreakEnabled:          tt.streakBonus > 0,
-			}
-			streakDay := 0
-			if tt.streakBonus > 0 {
-				streakDay = 7
-				cfg.StreakRules = []CheckinStreakRule{{Day: streakDay, BonusAmount: tt.streakBonus}}
-			}
-
-			got := calculateUsageLinkedCheckinReward(cfg, tt.usage, tt.base, streakDay)
-			require.Equal(t, tt.usage, got.PreviousDayUsage)
-			require.Equal(t, tt.base, got.BaseReward)
-			require.Equal(t, tt.wantRebate, got.UsageRebate)
-			require.Equal(t, tt.wantStreak, got.StreakBonus)
-			require.Equal(t, tt.wantTotal, got.TotalReward)
-			require.Equal(t, tt.wantCapAdjustment, got.CapAdjustment)
-		})
-	}
-}
-
-func TestCalculateUsageLinkedCheckinReward_ExcludesStreakAttemptsFromBalance(t *testing.T) {
-	cfg := CheckinConfig{
-		Tiers:                  []CheckinRewardTier{{Amount: 3, Probability: 100}},
-		UsageRebateEnabled:     true,
-		UsageRebateRatePercent: 8,
-		UsageRebateCap:         8,
-		TotalRewardCap:         10,
-		StreakEnabled:          true,
-		StreakRules:            []CheckinStreakRule{{Day: 7, BonusAmount: 4}},
-	}
-
-	got := calculateUsageLinkedCheckinReward(cfg, 100, 3, 7)
-
-	require.Equal(t, 3.0, got.BaseReward)
-	require.Equal(t, 7.0, got.UsageRebate)
-	require.Zero(t, got.StreakBonus)
-	require.Equal(t, 10.0, got.TotalReward)
-	require.Equal(t, 1.0, got.CapAdjustment)
-}
-
 func TestPreviousBeijingDayUsage(t *testing.T) {
 	client := newCheckinServiceTestClient(t)
 	ctx := context.Background()
@@ -2133,7 +1366,7 @@ func TestPreviousBeijingDayUsage(t *testing.T) {
 	createCheckinUsageWithThresholdExempt(t, ctx, client, createdUser.ID, "previous-day-gift-funded", 6, 6, &fullyGiftFundedAt)
 
 	svc := NewCheckinService(client, nil, nil)
-	usage, err := svc.previousBeijingDayUsageUSDWithClient(ctx, client, createdUser.ID, "2026-08-02")
+	usage, err := svc.previousBeijingDayUsageExactUSDWithClient(ctx, client, createdUser.ID, "2026-08-02")
 	require.NoError(t, err)
 	require.Equal(t, 10.0, usage, "previous-day rebate must use full actual cost, including gift-funded usage")
 }
@@ -2146,12 +1379,7 @@ func TestCheckinService_Checkin_UsageRebate(t *testing.T) {
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
 	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:                true,
-		Tiers:                  []CheckinRewardTier{{Amount: 0.8, Probability: 100}},
-		UsageRebateEnabled:     true,
-		UsageRebateRatePercent: 8,
-		UsageRebateCap:         8,
-		TotalRewardCap:         10,
+		Enabled: true,
 	})
 	require.NoError(t, err)
 	svc.rewardRoll = func() float64 { return 0 }
@@ -2162,22 +1390,22 @@ func TestCheckinService_Checkin_UsageRebate(t *testing.T) {
 	status, err := svc.GetStatus(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.Equal(t, 50.0, status.PreviousDayUsageAmount)
-	require.Equal(t, 4.0, status.EstimatedUsageRebate)
+	require.Equal(t, 2.5, status.EstimatedUsageRebate)
 
 	result, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.False(t, result.AlreadyCheckedIn)
 	require.Equal(t, 50.0, result.PreviousDayUsageAmount)
-	require.Equal(t, 0.8, result.BaseRewardAmount)
-	require.Equal(t, 4.0, result.UsageRebateAmount)
+	require.Equal(t, 0.5, result.BaseRewardAmount)
+	require.Equal(t, 2.5, result.UsageRebateAmount)
 	require.Zero(t, result.BonusRewardAmount)
-	require.Equal(t, 4.8, result.TotalRewardAmount)
-	require.Equal(t, 14.8, result.BalanceAfter)
+	require.Equal(t, 3.0, result.TotalRewardAmount)
+	require.Equal(t, 13.0, result.BalanceAfter)
 
 	record, err := client.UserCheckin.Query().Only(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 50.0, record.PreviousDayUsageAmount)
-	require.Equal(t, 4.0, record.UsageRebateAmount)
+	require.Equal(t, 2.5, record.UsageRebateAmount)
 	require.Zero(t, record.RewardCapAdjustment)
 }
 
@@ -2189,12 +1417,7 @@ func TestCheckinService_Checkin_IdempotentUsageSnapshot(t *testing.T) {
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
 	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:                true,
-		Tiers:                  []CheckinRewardTier{{Amount: 0.5, Probability: 100}},
-		UsageRebateEnabled:     true,
-		UsageRebateRatePercent: 8,
-		UsageRebateCap:         8,
-		TotalRewardCap:         10,
+		Enabled: true,
 	})
 	require.NoError(t, err)
 	svc.rewardRoll = func() float64 { return 0 }
@@ -2204,8 +1427,8 @@ func TestCheckinService_Checkin_IdempotentUsageSnapshot(t *testing.T) {
 
 	first, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
-	require.Equal(t, 0.8, first.UsageRebateAmount)
-	require.Equal(t, 1.3, first.TotalRewardAmount)
+	require.Equal(t, 0.5, first.UsageRebateAmount)
+	require.Equal(t, 0.6, first.TotalRewardAmount)
 
 	createCheckinUsageAt(t, ctx, client, createdUser.ID, "usage-retry-late", 90, time.Date(2026, 8, 1, 11, 0, 0, 0, beijing))
 	second, err := svc.Checkin(ctx, createdUser.ID)
@@ -2217,7 +1440,7 @@ func TestCheckinService_Checkin_IdempotentUsageSnapshot(t *testing.T) {
 
 	userAfter, err := client.User.Get(ctx, createdUser.ID)
 	require.NoError(t, err)
-	require.Equal(t, 11.3, userAfter.Balance)
+	require.Equal(t, 10.6, userAfter.Balance)
 }
 
 func TestCheckinServiceCustomRewardConfigAndStreakLotteryAttempts(t *testing.T) {
@@ -2230,20 +1453,18 @@ func TestCheckinServiceCustomRewardConfigAndStreakLotteryAttempts(t *testing.T) 
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
 	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled: true,
-		Tiers: []CheckinRewardTier{
-			{Amount: 1, Probability: 100, SortOrder: 1},
-		},
+		Enabled:       true,
 		StreakEnabled: true,
 		StreakRules: []CheckinStreakRule{
 			{Day: 3, LotteryAttempts: 7},
 		},
 	})
 	require.NoError(t, err)
-
+	svc.rewardRoll = func() float64 { return 0 }
 	svc.now = func() time.Time {
 		return time.Date(2026, 6, 1, 8, 0, 0, 0, time.FixedZone("CST", 8*60*60))
 	}
+	createCheckinUsageAt(t, ctx, client, createdUser.ID, "first", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	first, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.Equal(t, 1, first.StreakDay)
@@ -2252,6 +1473,7 @@ func TestCheckinServiceCustomRewardConfigAndStreakLotteryAttempts(t *testing.T) 
 	svc.now = func() time.Time {
 		return time.Date(2026, 6, 2, 8, 0, 0, 0, time.FixedZone("CST", 8*60*60))
 	}
+	createCheckinUsageAt(t, ctx, client, createdUser.ID, "second", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	second, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.Equal(t, 2, second.StreakDay)
@@ -2260,10 +1482,11 @@ func TestCheckinServiceCustomRewardConfigAndStreakLotteryAttempts(t *testing.T) 
 	svc.now = func() time.Time {
 		return time.Date(2026, 6, 3, 8, 0, 0, 0, time.FixedZone("CST", 8*60*60))
 	}
+	createCheckinUsageAt(t, ctx, client, createdUser.ID, "third", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	third, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.Equal(t, 3, third.StreakDay)
-	require.Equal(t, 1.0, third.BaseRewardAmount)
+	require.Equal(t, 0.1, third.BaseRewardAmount)
 	require.Zero(t, third.BonusRewardAmount)
 	require.Equal(t, 7, third.LotteryAttemptsReward)
 	require.Equal(t, 1.0, third.RewardAmount)
@@ -2283,15 +1506,13 @@ func TestCheckinServiceStreakMilestoneCreditsLotteryAttemptsWithoutBonusBalance(
 	svc.rewardRoll = func() float64 { return 0 }
 
 	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled:            true,
-		MinDailyUsageCount: 0,
-		Tiers:              []CheckinRewardTier{{Amount: 2, Probability: 100}},
-		StreakEnabled:      true,
-		StreakRules:        []CheckinStreakRule{{Day: 7, LotteryAttempts: 3}},
+		Enabled:       true,
+		StreakEnabled: true,
+		StreakRules:   []CheckinStreakRule{{Day: 7, LotteryAttempts: 3}},
 	})
 	require.NoError(t, err)
 	createPreviousCheckinDays(t, ctx, client, user.ID, time.Date(2026, 9, 1, 9, 0, 0, 0, beijing), 6)
-
+	createCheckinUsageAt(t, ctx, client, user.ID, "prev", 38, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	first, err := svc.Checkin(ctx, user.ID)
 	require.NoError(t, err)
 	require.False(t, first.AlreadyCheckedIn)
@@ -2324,10 +1545,7 @@ func TestCheckinServiceLongStreakUsesFullHistory(t *testing.T) {
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
 	_, err := svc.UpdateConfig(ctx, CheckinConfig{
-		Enabled: true,
-		Tiers: []CheckinRewardTier{
-			{Amount: 1, Probability: 100, SortOrder: 1},
-		},
+		Enabled:       true,
 		StreakEnabled: true,
 		StreakRules: []CheckinStreakRule{
 			{Day: 120, LotteryAttempts: 50},
@@ -2357,6 +1575,8 @@ func TestCheckinServiceLongStreakUsesFullHistory(t *testing.T) {
 	svc.now = func() time.Time {
 		return start.AddDate(0, 0, 119)
 	}
+	svc.rewardRoll = func() float64 { return 0 }
+	createCheckinUsageAt(t, ctx, client, createdUser.ID, "prev", 18, svc.now().In(svc.beijingLocation).AddDate(0, 0, -1))
 	result, err := svc.Checkin(ctx, createdUser.ID)
 	require.NoError(t, err)
 	require.Equal(t, 120, result.StreakDay)

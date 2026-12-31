@@ -16,40 +16,11 @@ vi.mock('@/api/client', () => ({
   },
 }))
 
-import checkinsAPI, {
-  copyCampaign,
-  createCampaign,
-  deleteCampaign,
-  disableCampaign,
-  enableCampaign,
-  getCampaign,
-  listCampaigns,
-  updateCampaign,
-} from '@/api/admin/checkins'
+import checkinsAPI from '@/api/admin/checkins'
 import type {
   AdminCheckinConfig,
   AdminCheckinRecord,
-  AdminCheckinRewardCampaign,
-  CopyCheckinRewardCampaignRequest,
-  CreateCheckinRewardCampaignRequest,
-  UpdateCheckinRewardCampaignRequest,
 } from '@/api/admin'
-
-const campaign = {
-  id: 42,
-  name: 'Summer bonus',
-  status: 'draft',
-  lifecycle_status: 'draft',
-  start_date: '2026-08-16',
-  end_date: '2026-08-18',
-  reward_tiers: [{ amount: 1, probability: 100, sort_order: 1 }],
-  probability_total: 100,
-  preview: { min_reward: 1, max_reward: 1, average_reward: 1 },
-  created_by: 7,
-  updated_by: null,
-  created_at: '2026-08-15T01:02:03Z',
-  updated_at: '2026-08-15T01:02:03Z',
-} satisfies AdminCheckinRewardCampaign
 
 const campaignRecord = {
   id: 7,
@@ -108,22 +79,14 @@ describe('admin check-ins api', () => {
     expect(deleteRequest).toHaveBeenCalledWith('/admin/checkins/blacklist/99')
   })
 
-  it('loads and saves usage-linked reward configuration', async () => {
+  it('loads and saves eligibility and streak configuration', async () => {
     const config = {
       enabled: true,
-      reward_mode: 'legacy',
       min_total_usage_usd: 25,
       min_total_recharge_usd: 50,
       whitelist: [],
-      tiers: [{ amount: 0.3, probability: 100, sort_order: 1 }],
       streak_enabled: true,
-      streak_rules: [{ day: 7, bonus_amount: 0, bonus_rate_percent: 10 }],
-      usage_rebate_enabled: true,
-      usage_rebate_rate_percent: 8,
-      usage_rebate_cap: 8,
-      total_reward_cap: 10,
-      probability_total: 100,
-      preview: { min_reward: 0.3, max_reward: 0.3, average_reward: 0.3 },
+      streak_rules: [{ day: 7, lottery_attempts: 1 }],
     } satisfies AdminCheckinConfig
     get.mockResolvedValueOnce({ data: config })
     put.mockResolvedValueOnce({ data: config })
@@ -133,105 +96,5 @@ describe('admin check-ins api', () => {
 
     expect(get).toHaveBeenCalledWith('/admin/checkins/config')
     expect(put).toHaveBeenCalledWith('/admin/checkins/config', config)
-  })
-
-  it('lists campaigns with a lifecycle filter and abort signal', async () => {
-    const controller = new AbortController()
-    get.mockResolvedValueOnce({ data: [campaign] })
-
-    await expect(listCampaigns('active', { signal: controller.signal })).resolves.toEqual([
-      campaign,
-    ])
-
-    expect(get).toHaveBeenCalledWith('/admin/checkins/campaigns', {
-      params: { lifecycle: 'active' },
-      signal: controller.signal,
-    })
-  })
-
-  it('gets one campaign with an abort signal', async () => {
-    const controller = new AbortController()
-    get.mockResolvedValueOnce({ data: campaign })
-
-    await expect(getCampaign(42, { signal: controller.signal })).resolves.toBe(campaign)
-
-    expect(get).toHaveBeenCalledWith('/admin/checkins/campaigns/42', {
-      signal: controller.signal,
-    })
-  })
-
-  it('creates a campaign with the exact backend request body', async () => {
-    const request: CreateCheckinRewardCampaignRequest = {
-      name: 'Summer bonus',
-      start_date: '2026-08-16',
-      end_date: '2026-08-18',
-      reward_tiers: [{ amount: 1, probability: 100, sort_order: 1 }],
-    }
-    post.mockResolvedValueOnce({ data: campaign })
-
-    await expect(createCampaign(request)).resolves.toBe(campaign)
-
-    expect(post).toHaveBeenCalledWith('/admin/checkins/campaigns', request)
-  })
-
-  it('updates a campaign with the exact backend request body', async () => {
-    const request: UpdateCheckinRewardCampaignRequest = {
-      name: 'Extended summer bonus',
-      start_date: '2026-08-16',
-      end_date: '2026-08-20',
-      reward_tiers: [{ amount: 2, probability: 100, sort_order: 1 }],
-    }
-    put.mockResolvedValueOnce({ data: campaign })
-
-    await expect(updateCampaign(42, request)).resolves.toBe(campaign)
-
-    expect(put).toHaveBeenCalledWith('/admin/checkins/campaigns/42', request)
-  })
-
-  it('enables a campaign without sending a request body', async () => {
-    post.mockResolvedValueOnce({ data: campaign })
-
-    await expect(enableCampaign(42)).resolves.toBe(campaign)
-
-    expect(post).toHaveBeenCalledWith('/admin/checkins/campaigns/42/enable')
-  })
-
-  it('disables a campaign without sending a request body', async () => {
-    post.mockResolvedValueOnce({ data: campaign })
-
-    await expect(disableCampaign(42)).resolves.toBe(campaign)
-
-    expect(post).toHaveBeenCalledWith('/admin/checkins/campaigns/42/disable')
-  })
-
-  it('copies a campaign with the exact backend request body', async () => {
-    const request: CopyCheckinRewardCampaignRequest = { name: 'Summer bonus copy' }
-    post.mockResolvedValueOnce({ data: campaign })
-
-    await expect(copyCampaign(42, request)).resolves.toBe(campaign)
-
-    expect(post).toHaveBeenCalledWith('/admin/checkins/campaigns/42/copy', request)
-  })
-
-  it('deletes a campaign and returns the stable deletion payload', async () => {
-    const deleted = { id: 42, deleted: true }
-    deleteRequest.mockResolvedValueOnce({ data: deleted })
-
-    await expect(deleteCampaign(42)).resolves.toEqual(deleted)
-
-    expect(deleteRequest).toHaveBeenCalledWith('/admin/checkins/campaigns/42')
-  })
-
-  it('exposes every campaign method through the check-ins API object', () => {
-    expect(checkinsAPI).toMatchObject({
-      listCampaigns,
-      getCampaign,
-      createCampaign,
-      updateCampaign,
-      enableCampaign,
-      disableCampaign,
-      copyCampaign,
-      deleteCampaign,
-    })
   })
 })

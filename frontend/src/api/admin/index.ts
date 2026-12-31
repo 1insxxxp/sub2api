@@ -155,16 +155,7 @@ export type {
   AdminCheckinRecord,
   AdminCheckinBlacklistEntry,
   AddCheckinBlacklistRequest,
-  AdminCheckinRewardCampaign,
-  CheckinRewardCampaignStatus,
-  CheckinRewardCampaignLifecycle,
-  CreateCheckinRewardCampaignRequest,
-  UpdateCheckinRewardCampaignRequest,
-  CopyCheckinRewardCampaignRequest,
-  DeleteCheckinRewardCampaignResponse,
-  CheckinRewardTier,
-  CheckinStreakRule,
-  CheckinRewardPreview
+  CheckinStreakRule
 } from './checkins'
 export type {
   PluginInstallation,

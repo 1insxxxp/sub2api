@@ -11,7 +11,7 @@ export interface CheckinStatus {
   blacklisted: boolean
   checked_in: boolean
   checkin_date: string
-  reward_mode?: 'legacy' | 'consumption_based'
+  reward_mode?: 'consumption_based'
   streak_enabled?: boolean
   estimated_base_reward_min?: number | null
   estimated_base_reward_max?: number | null
@@ -35,10 +35,7 @@ export interface CheckinStatus {
   total_usage_usd: number
   min_total_recharge_usd: number
   total_recharge_usd: number
-  min_daily_usage_count?: number
-  today_usage_count?: number
   whitelist_exempt?: boolean
-  daily_usage_count_exempt?: boolean
   lottery_attempts_reward?: number
   ineligible_reason?: string
   next_streak_rule?: CheckinStreakRule | null
@@ -53,9 +50,7 @@ export interface CheckinResult extends CheckinStatus {
 
 export interface CheckinStreakRule {
   day: number
-  lottery_attempts?: number
-  bonus_amount?: number
-  bonus_rate_percent?: number
+  lottery_attempts: number
 }
 
 export interface CheckinRecord {

@@ -5,7 +5,7 @@
         <template #actions>
           <PButton
             type="button"
-            :disabled="configLoading || statsLoading || recordsLoading || blacklistLoading"
+            :disabled="configSaving || configLoading || statsLoading || recordsLoading || blacklistLoading"
             @click="refreshAll"
           >
             <Icon name="refresh" size="sm" :class="(configLoading || statsLoading || recordsLoading || blacklistLoading) ? 'animate-spin' : ''" />
@@ -15,7 +15,7 @@
             type="button"
             data-test="save-checkin-config"
             variant="primary"
-            :disabled="configSaving || configLoading"
+            :disabled="configSaving || configLoading || !configReady"
             @click="handleSaveConfig"
           >
             <Icon name="check" size="sm" />
@@ -33,12 +33,7 @@
               <span>{{ t('admin.checkins.activeBlacklist') }}</span>
               <strong>{{ stats?.active_blacklist_count ?? 0 }}</strong>
             </span>
-            <span class="admin-page-meta-chip">
-              <span>{{ t('admin.checkins.rewardRules') }}</span>
-              <strong>{{ t('admin.checkins.tierCount', { count: configForm.tiers.length }) }}</strong>
-            </span>
           </div>
-
         </div>
       </div>
 
@@ -83,6 +78,7 @@
                 </h3>
                 <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
                   {{ t('admin.checkins.baseRulesHint') }}
+                  <span class="block">{{ t('checkin.rewardRuleRebate') }}: {{ t('checkin.rewardRuleRebateValue') }}</span>
                 </p>
               </div>
             </div>
@@ -107,65 +103,6 @@
                 class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               />
             </label>
-
-            <section class="admin-form-section space-y-4 p-4" data-test="checkin-reward-mode-settings">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-                    {{ t('admin.checkins.rewardModeTitle') }}
-                  </h4>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-                    {{ t('admin.checkins.rewardModeHint') }}
-                  </p>
-                </div>
-                <PBadge :tone="effectiveRewardMode === 'consumption_based' ? 'success' : 'neutral'">
-                  {{ t(effectiveRewardMode === 'consumption_based' ? 'admin.checkins.consumptionMode' : 'admin.checkins.legacyMode') }}
-                </PBadge>
-              </div>
-
-              <div>
-                <label class="input-label" for="checkin-reward-mode">{{ t('admin.checkins.immediateRewardMode') }}</label>
-                <select id="checkin-reward-mode" v-model="configForm.reward_mode" data-test="checkin-reward-mode" class="input">
-                  <option value="legacy">{{ t('admin.checkins.legacyMode') }}</option>
-                  <option value="consumption_based">{{ t('admin.checkins.consumptionMode') }}</option>
-                </select>
-              </div>
-
-              <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                <input
-                  v-model="configForm.schedule_enabled"
-                  data-test="checkin-schedule-enabled"
-                  type="checkbox"
-                  class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                />
-                {{ t('admin.checkins.scheduleRewardMode') }}
-              </label>
-
-              <div v-if="configForm.schedule_enabled" class="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label class="input-label" for="checkin-scheduled-reward-mode">{{ t('admin.checkins.scheduledRewardMode') }}</label>
-                  <select
-                    id="checkin-scheduled-reward-mode"
-                    v-model="configForm.scheduled_reward_mode"
-                    data-test="checkin-scheduled-reward-mode"
-                    class="input"
-                  >
-                    <option value="legacy">{{ t('admin.checkins.legacyMode') }}</option>
-                    <option value="consumption_based">{{ t('admin.checkins.consumptionMode') }}</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="input-label" for="checkin-scheduled-reward-date">{{ t('admin.checkins.scheduledRewardDate') }}</label>
-                  <input
-                    id="checkin-scheduled-reward-date"
-                    v-model="configForm.scheduled_reward_date"
-                    data-test="checkin-scheduled-reward-date"
-                    type="date"
-                    class="input"
-                  />
-                </div>
-              </div>
-            </section>
 
             <div>
               <label class="input-label">{{ t('admin.checkins.minTotalUsageUsd') }}</label>
@@ -202,44 +139,6 @@
               </p>
             </div>
 
-            <div>
-              <label class="input-label">{{ t('admin.checkins.minDailyUsageCount') }}</label>
-              <input
-                v-model.number="configForm.min_daily_usage_count"
-                data-test="min-daily-usage-count"
-                type="number"
-                min="0"
-                step="1"
-                class="input"
-              />
-              <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.checkins.minDailyUsageCountHint') }}
-              </p>
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="input-label">{{ t('admin.checkins.minDailyUsageBypassWeekdays') }}</label>
-              <div class="mt-2 flex flex-wrap gap-2">
-                <label
-                  v-for="weekday in weekdays"
-                  :key="weekday.value"
-                  class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 dark:border-dark-700 dark:text-gray-200"
-                >
-                  <input
-                    v-model="configForm.min_daily_usage_bypass_weekdays"
-                    :data-test="`checkin-bypass-weekday-${weekday.value}`"
-                    type="checkbox"
-                    :value="weekday.value"
-                    class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                  />
-                  {{ t(weekday.label) }}
-                </label>
-              </div>
-              <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.checkins.minDailyUsageBypassWeekdaysHint') }}
-              </p>
-            </div>
-
             <div class="sm:col-span-2">
               <label class="input-label">{{ t('admin.checkins.whitelist') }}</label>
               <textarea
@@ -253,202 +152,25 @@
                 {{ t('admin.checkins.whitelistHint') }}
               </p>
             </div>
-
-            <div class="checkins-summary-strip admin-form-section !space-y-0 px-4 py-3">
-              <div class="flex items-center justify-between gap-3 text-sm">
-                <span class="text-gray-500 dark:text-dark-400">{{ t('admin.checkins.rewardRules') }}</span>
-                <span class="font-semibold text-gray-900 dark:text-white">
-                  {{ t('admin.checkins.tierCount', { count: configForm.tiers.length }) }}
-                </span>
-              </div>
-              <div class="mt-2 flex items-center justify-between gap-3 text-sm">
-                <span class="text-gray-500 dark:text-dark-400">{{ t('admin.checkins.streakRules') }}</span>
-                <span class="font-semibold text-gray-900 dark:text-white">
-                  {{ t('admin.checkins.ruleCount', { count: configForm.streak_rules.length }) }}
-                </span>
-              </div>
-            </div>
           </div>
         </div>
 
         <div class="admin-surface checkins-editor-card">
           <div class="admin-panel-header">
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <div class="flex items-center gap-3">
-                  <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
-                    <Icon name="gift" size="sm" />
-                  </div>
-                  <div>
-                    <h3 class="text-base font-semibold text-gray-900 dark:text-white">
-                      {{ t('admin.checkins.rewardStrategy') }}
-                    </h3>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-                      {{ t('admin.checkins.rewardRulesHint') }}
-                    </p>
-                  </div>
-                </div>
+            <div class="flex items-center gap-3">
+              <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
+                <Icon name="gift" size="sm" />
               </div>
-              <div
-                class="flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs"
-                :class="rewardProbabilityTotalValid ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-200' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-200'"
-              >
-                <span class="font-semibold">{{ t('admin.checkins.probabilityTotal', { total: rewardProbabilityTotal.toFixed(2) }) }}</span>
-                <span class="text-gray-400 dark:text-dark-500">/</span>
-                <span>{{ t('admin.checkins.averageReward', { amount: formatUsd(estimatedAverageReward) }) }}</span>
+              <div>
+                <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('admin.checkins.streakMilestones') }}</h3>
+                <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.checkins.streakRulesHint') }}</p>
               </div>
             </div>
           </div>
 
-          <div class="space-y-6 p-5">
+          <div class="p-5">
             <section>
-              <div class="mb-3 flex items-center justify-between gap-3">
-                <div>
-                  <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-                    {{ t('admin.checkins.rewardRules') }}
-                  </h4>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-                    {{ t('admin.checkins.rewardRulesHint') }}
-                  </p>
-                </div>
-                <PButton type="button" size="compact" @click="addRewardTier">
-                  <Icon name="plus" size="sm" />
-                  {{ t('admin.checkins.addTier') }}
-                </PButton>
-              </div>
-
-              <div class="checkins-grid-panel">
-                <div class="checkins-tier-row checkins-tier-heading">
-                  <span>{{ t('admin.checkins.rewardAmountUsd') }}</span>
-                  <span>{{ t('admin.checkins.probabilityPercent') }}</span>
-                  <span class="text-right">{{ t('admin.checkins.columns.actions') }}</span>
-                </div>
-                <div
-                  v-for="(tier, index) in configForm.tiers"
-                  :key="`reward-tier-${index}`"
-                  class="checkins-tier-row"
-                >
-                  <div class="flex items-center gap-2">
-                    <span class="hidden min-w-8 text-xs font-semibold text-gray-400 sm:inline">
-                      #{{ index + 1 }}
-                    </span>
-                    <input v-model.number="tier.amount" type="number" min="0.01" step="0.01" class="input h-9" />
-                  </div>
-                  <input v-model.number="tier.probability" type="number" min="0.01" step="0.01" class="input h-9" />
-                  <div class="flex justify-end">
-                    <PIconButton
-                      icon="trash"
-                      data-test="remove-reward-tier"
-                      :disabled="configForm.tiers.length <= 1"
-                      :label="t('common.delete')"
-                      @click="removeRewardTier(index)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section class="border-t border-gray-100 pt-5 dark:border-dark-700">
-              <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0">
-                  <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-                    {{ t('admin.checkins.usageRebateTitle') }}
-                  </h4>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-                    {{ t('admin.checkins.usageRebateHint') }}
-                  </p>
-                </div>
-                <label class="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                  <input
-                    v-model="configForm.usage_rebate_enabled"
-                    data-test="usage-rebate-enabled"
-                    type="checkbox"
-                    class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                  />
-                  {{ t('admin.checkins.usageRebateEnabled') }}
-                </label>
-              </div>
-
-              <div v-if="configForm.usage_rebate_enabled" class="space-y-4">
-                <div class="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label class="input-label">{{ t('admin.checkins.usageRebateRate') }}</label>
-                    <div class="relative">
-                      <input
-                        v-model.number="configForm.usage_rebate_rate_percent"
-                        data-test="usage-rebate-rate"
-                        type="number"
-                        min="0.01"
-                        max="100"
-                        step="0.01"
-                        class="input pr-8"
-                      />
-                      <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">%</span>
-                    </div>
-                  </div>
-                  <div>
-                    <label class="input-label">{{ t('admin.checkins.usageRebateCap') }}</label>
-                    <div class="relative">
-                      <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">$</span>
-                      <input
-                        v-model.number="configForm.usage_rebate_cap"
-                        data-test="usage-rebate-cap"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        class="input pl-7"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="input-label">{{ t('admin.checkins.totalRewardCap') }}</label>
-                    <div class="relative">
-                      <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">$</span>
-                      <input
-                        v-model.number="configForm.total_reward_cap"
-                        data-test="total-reward-cap"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        class="input pl-7"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div class="admin-form-section !space-y-0 overflow-hidden">
-                  <div class="checkins-rebate-row text-xs font-semibold text-gray-500 dark:text-dark-300">
-                    <span>{{ t('admin.checkins.previewUsage') }}</span>
-                    <span class="text-right">{{ t('admin.checkins.previewRebate') }}</span>
-                    <span class="text-right">{{ t('admin.checkins.previewAverageTotal') }}</span>
-                  </div>
-                  <div
-                    v-for="usage in usagePreviewAmounts"
-                    :key="usage"
-                    :data-test="`usage-rebate-preview-${usage}`"
-                    class="checkins-rebate-row text-sm"
-                  >
-                    <span class="text-gray-600 dark:text-gray-300">{{ formatUsd(usage) }}</span>
-                    <span class="text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-300">{{ formatUsd(previewUsageRebate(usage)) }}</span>
-                    <span class="text-right font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatUsd(previewAverageTotal(usage)) }}</span>
-                  </div>
-                </div>
-                <p class="text-xs text-gray-500 dark:text-dark-400">
-                  {{ t('admin.checkins.previewAverageBase', { amount: formatUsd(estimatedAverageReward) }) }}
-                </p>
-              </div>
-            </section>
-
-            <section class="border-t border-gray-100 pt-5 dark:border-dark-700">
-              <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-                    {{ t('admin.checkins.streakMilestones') }}
-                  </h4>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-                    {{ t('admin.checkins.streakRulesHint') }}
-                  </p>
-                </div>
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2">
                   <label class="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 dark:border-dark-700 dark:text-gray-200">
                     <input
@@ -530,13 +252,6 @@
       </section>
 
       <CheckinRiskPanel />
-
-      <CheckinRewardCampaignPanel
-        :default-tiers="campaignDefaultTiers"
-        :default-tiers-ready="campaignDefaultTiersReady"
-        :create-disabled="configLoading || !campaignDefaultTiersReady"
-        :default-tiers-loading="configLoading"
-      />
 
       <section data-test="checkin-records-section" class="admin-surface checkins-table-card rounded-2xl">
         <div class="admin-panel-header">
@@ -848,7 +563,6 @@ import type {
   AdminCheckinConfig,
   AdminCheckinRecord,
   AdminCheckinStats,
-  CheckinRewardTier,
   CheckinStreakRule,
 } from '@/api/admin'
 import type { AdminUser } from '@/types'
@@ -863,7 +577,6 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Icon from '@/components/icons/Icon.vue'
 import CheckinRiskPanel from '@/components/admin/checkin/CheckinRiskPanel.vue'
-import CheckinRewardCampaignPanel from '@/components/admin/checkin/CheckinRewardCampaignPanel.vue'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -873,7 +586,7 @@ function normalizedCampaignName(value?: string | null): string {
 }
 
 const stats = ref<AdminCheckinStats | null>(null)
-const config = ref<AdminCheckinConfig | null>(null)
+const configReady = ref(false)
 const records = ref<AdminCheckinRecord[]>([])
 const blacklist = ref<AdminCheckinBlacklistEntry[]>([])
 const userCandidates = ref<AdminUser[]>([])
@@ -882,7 +595,6 @@ const selectedBlacklistUser = ref<AdminUser | null>(null)
 const statsLoading = ref(false)
 const configLoading = ref(false)
 const configSaving = ref(false)
-const campaignDefaultTiersReady = ref(false)
 let configGeneration = 0
 const recordsLoading = ref(false)
 const blacklistLoading = ref(false)
@@ -918,21 +630,10 @@ const configForm = reactive({
   enabled: true,
   min_total_usage_usd: 0,
   min_total_recharge_usd: 0,
-  min_daily_usage_count: 5,
-  min_daily_usage_bypass_weekdays: [] as number[],
   whitelistText: '',
-  tiers: [] as CheckinRewardTier[],
   streak_enabled: true,
   streak_rules: [] as CheckinStreakRule[],
   streak_reward_end_at: '2027-01-01T00:00',
-  usage_rebate_enabled: false,
-  usage_rebate_rate_percent: 0,
-  usage_rebate_cap: 0,
-  total_reward_cap: 0,
-  reward_mode: 'legacy' as 'legacy' | 'consumption_based',
-  schedule_enabled: false,
-  scheduled_reward_mode: 'consumption_based' as 'legacy' | 'consumption_based',
-  scheduled_reward_date: '',
 })
 const streakClock = ref(Date.now())
 let streakCountdownTimer: ReturnType<typeof setInterval> | undefined
@@ -967,16 +668,6 @@ const streakRewardCountdownText = computed(() => {
     seconds: String(remaining % 60).padStart(2, '0'),
   })
 })
-const usagePreviewAmounts = [0, 10, 20, 50, 100]
-const weekdays = [
-  { value: 1, label: 'admin.checkins.weekdayMonday' },
-  { value: 2, label: 'admin.checkins.weekdayTuesday' },
-  { value: 3, label: 'admin.checkins.weekdayWednesday' },
-  { value: 4, label: 'admin.checkins.weekdayThursday' },
-  { value: 5, label: 'admin.checkins.weekdayFriday' },
-  { value: 6, label: 'admin.checkins.weekdaySaturday' },
-  { value: 7, label: 'admin.checkins.weekdaySunday' },
-]
 let recordSearchTimeout: ReturnType<typeof setTimeout> | undefined
 let blacklistSearchTimeout: ReturnType<typeof setTimeout> | undefined
 
@@ -1014,8 +705,6 @@ const statsCards = computed(() => [
     iconClass: 'checkins-stat-icon-danger',
   },
 ])
-const effectiveRewardMode = computed(() => config.value?.effective_reward_mode ?? configForm.reward_mode)
-
 const recordColumns = computed<Column[]>(() => [
   { key: 'user', label: t('admin.checkins.columns.user') },
   { key: 'checkin_date', label: t('admin.checkins.columns.checkinDate') },
@@ -1034,30 +723,6 @@ const blacklistColumns = computed<Column[]>(() => [
   { key: 'actions', label: t('admin.checkins.columns.actions') },
 ])
 
-const rewardProbabilityTotal = computed(() => {
-  return configForm.tiers.reduce((sum, tier) => sum + safeNumber(tier.probability), 0)
-})
-
-const rewardProbabilityTotalValid = computed(() => Math.abs(rewardProbabilityTotal.value - 100) < 0.0001)
-
-const estimatedAverageReward = computed(() => {
-  return configForm.tiers.reduce((sum, tier) => {
-    return sum + safeNumber(tier.amount) * safeNumber(tier.probability) / 100
-  }, 0)
-})
-
-const campaignDefaultTiers = computed(() => cloneTiers(configForm.tiers))
-
-function previewUsageRebate(usage: number): number {
-  const rawRebate = usage * safeNumber(configForm.usage_rebate_rate_percent) / 100
-  return Math.max(0, Math.min(rawRebate, safeNumber(configForm.usage_rebate_cap)))
-}
-
-function previewAverageTotal(usage: number): number {
-  const uncapped = estimatedAverageReward.value + previewUsageRebate(usage)
-  return Math.max(0, Math.min(uncapped, safeNumber(configForm.total_reward_cap)))
-}
-
 function formatUsd(value: number): string {
   const amount = Number.isFinite(value) ? value : 0
   return `$${amount.toFixed(2)}`
@@ -1068,18 +733,10 @@ function safeNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function cloneTiers(tiers: CheckinRewardTier[] | undefined): CheckinRewardTier[] {
-  return (tiers || []).map((tier, index) => ({
-    amount: safeNumber(tier.amount),
-    probability: safeNumber(tier.probability),
-    sort_order: index + 1,
-  }))
-}
-
 function cloneStreakRules(rules: CheckinStreakRule[] | undefined): CheckinStreakRule[] {
   return (rules || []).map((rule) => ({
     day: Math.floor(safeNumber(rule.day)),
-    lottery_attempts: Math.max(1, Math.floor(safeNumber(rule.lottery_attempts) || (safeNumber(rule.bonus_amount) > 0 ? 1 : 0))),
+    lottery_attempts: Math.max(1, Math.floor(safeNumber(rule.lottery_attempts))),
   }))
 }
 
@@ -1098,33 +755,25 @@ async function loadStats() {
   }
 }
 
+function applyConfig(config: AdminCheckinConfig) {
+  configForm.enabled = config.enabled
+  configForm.min_total_usage_usd = config.min_total_usage_usd
+  configForm.min_total_recharge_usd = config.min_total_recharge_usd
+  configForm.whitelistText = (config.whitelist ?? []).join('\n')
+  configForm.streak_enabled = config.streak_enabled
+  configForm.streak_rules = cloneStreakRules(config.streak_rules)
+  configForm.streak_reward_end_at = streakRewardEndAtInput(config.streak_reward_end_at)
+  configReady.value = true
+}
+
 async function loadConfig() {
   const generation = ++configGeneration
   configLoading.value = true
-  campaignDefaultTiersReady.value = false
+  configReady.value = false
   try {
     const nextConfig = await adminAPI.checkins.getConfig()
     if (generation !== configGeneration) return
-    config.value = nextConfig
-    configForm.enabled = nextConfig.enabled
-    configForm.min_total_usage_usd = nextConfig.min_total_usage_usd
-    configForm.min_total_recharge_usd = nextConfig.min_total_recharge_usd
-    configForm.min_daily_usage_count = nextConfig.min_daily_usage_count ?? 5
-    configForm.min_daily_usage_bypass_weekdays = [...(nextConfig.min_daily_usage_bypass_weekdays ?? [])]
-    configForm.whitelistText = (nextConfig.whitelist ?? []).join('\n')
-    configForm.tiers = cloneTiers(nextConfig.tiers)
-    configForm.streak_enabled = nextConfig.streak_enabled
-    configForm.streak_rules = cloneStreakRules(nextConfig.streak_rules)
-    configForm.streak_reward_end_at = streakRewardEndAtInput(nextConfig.streak_reward_end_at)
-    configForm.usage_rebate_enabled = nextConfig.usage_rebate_enabled
-    configForm.usage_rebate_rate_percent = safeNumber(nextConfig.usage_rebate_rate_percent)
-    configForm.usage_rebate_cap = safeNumber(nextConfig.usage_rebate_cap)
-    configForm.total_reward_cap = safeNumber(nextConfig.total_reward_cap)
-    configForm.reward_mode = nextConfig.reward_mode ?? 'legacy'
-    configForm.schedule_enabled = Boolean(nextConfig.scheduled_reward_mode)
-    configForm.scheduled_reward_mode = nextConfig.scheduled_reward_mode || 'consumption_based'
-    configForm.scheduled_reward_date = nextConfig.scheduled_reward_date || ''
-    campaignDefaultTiersReady.value = configForm.tiers.length > 0
+    applyConfig(nextConfig)
   } catch (error) {
     if (generation !== configGeneration) return
     appStore.showError(extractApiErrorMessage(error, t('admin.checkins.failedToLoadConfig')))
@@ -1142,77 +791,30 @@ async function handleSaveConfig() {
     appStore.showError(t('admin.checkins.invalidMinTotalRechargeUsd'))
     return
   }
-  if (!Number.isInteger(Number(configForm.min_daily_usage_count)) || configForm.min_daily_usage_count < 0) {
-    appStore.showError(t('admin.checkins.invalidMinDailyUsageCount'))
-    return
-  }
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(configForm.streak_reward_end_at) || !Number.isFinite(parseStreakRewardEndAt(configForm.streak_reward_end_at))) {
     appStore.showError(t('admin.checkins.invalidStreakRewardEndAt'))
-    return
-  }
-  if (configForm.schedule_enabled && !/^\d{4}-\d{2}-\d{2}$/.test(configForm.scheduled_reward_date)) {
-    appStore.showError(t('admin.checkins.invalidScheduledRewardDate'))
     return
   }
   const whitelist = configForm.whitelistText
     .split(/[\n,]+/)
     .map((entry) => entry.trim())
     .filter(Boolean)
-  if (!validateRewardRules()) return
-  if (!validateUsageRebateSettings()) return
+  if (!validateStreakRules()) return
   configSaving.value = true
   try {
-    config.value = await adminAPI.checkins.updateConfig({
+    const saved = await adminAPI.checkins.updateConfig({
       enabled: configForm.enabled,
       min_total_usage_usd: Number(configForm.min_total_usage_usd),
       min_total_recharge_usd: Number(configForm.min_total_recharge_usd),
-      min_daily_usage_count: Number(configForm.min_daily_usage_count),
-      min_daily_usage_bypass_weekdays: [...configForm.min_daily_usage_bypass_weekdays].sort((a, b) => a - b),
       whitelist,
-      tiers: configForm.tiers.map((tier, index) => ({
-        amount: Number(tier.amount),
-        probability: Number(tier.probability),
-        sort_order: index + 1,
-      })),
       streak_enabled: configForm.streak_enabled,
       streak_rules: configForm.streak_rules.map((rule) => ({
         day: Math.floor(Number(rule.day)),
         lottery_attempts: Math.floor(Number(rule.lottery_attempts)),
       })),
       streak_reward_end_at: streakRewardEndAtPayload(configForm.streak_reward_end_at),
-      usage_rebate_enabled: configForm.usage_rebate_enabled,
-      usage_rebate_rate_percent: Number(configForm.usage_rebate_rate_percent),
-      usage_rebate_cap: Number(configForm.usage_rebate_cap),
-      total_reward_cap: Number(configForm.total_reward_cap),
-      reward_mode: configForm.reward_mode,
-      scheduled_reward_mode: configForm.schedule_enabled ? configForm.scheduled_reward_mode : '',
-      scheduled_reward_date: configForm.schedule_enabled ? configForm.scheduled_reward_date : '',
-      probability_total: rewardProbabilityTotal.value,
-      preview: {
-        min_reward: 0,
-        max_reward: 0,
-        average_reward: estimatedAverageReward.value,
-      },
     })
-    configForm.enabled = config.value.enabled
-    configForm.min_total_usage_usd = config.value.min_total_usage_usd
-    configForm.min_total_recharge_usd = config.value.min_total_recharge_usd
-    configForm.min_daily_usage_count = config.value.min_daily_usage_count ?? configForm.min_daily_usage_count
-    configForm.min_daily_usage_bypass_weekdays = [...(config.value.min_daily_usage_bypass_weekdays ?? [])]
-    configForm.whitelistText = (config.value.whitelist ?? []).join('\n')
-    configForm.tiers = cloneTiers(config.value.tiers)
-    campaignDefaultTiersReady.value = configForm.tiers.length > 0
-    configForm.streak_enabled = config.value.streak_enabled
-    configForm.streak_rules = cloneStreakRules(config.value.streak_rules)
-    configForm.streak_reward_end_at = streakRewardEndAtInput(config.value.streak_reward_end_at)
-    configForm.usage_rebate_enabled = config.value.usage_rebate_enabled
-    configForm.usage_rebate_rate_percent = safeNumber(config.value.usage_rebate_rate_percent)
-    configForm.usage_rebate_cap = safeNumber(config.value.usage_rebate_cap)
-    configForm.total_reward_cap = safeNumber(config.value.total_reward_cap)
-    configForm.reward_mode = config.value.reward_mode ?? configForm.reward_mode
-    configForm.schedule_enabled = Boolean(config.value.scheduled_reward_mode)
-    configForm.scheduled_reward_mode = config.value.scheduled_reward_mode || 'consumption_based'
-    configForm.scheduled_reward_date = config.value.scheduled_reward_date || ''
+    applyConfig(saved)
     appStore.showSuccess(t('admin.checkins.configSaved'))
   } catch (error) {
     appStore.showError(extractApiErrorMessage(error, t('admin.checkins.failedToSaveConfig')))
@@ -1221,28 +823,7 @@ async function handleSaveConfig() {
   }
 }
 
-function validateRewardRules(): boolean {
-  if (configForm.tiers.length === 0) {
-    appStore.showError(t('admin.checkins.rewardTierRequired'))
-    return false
-  }
-  if (!rewardProbabilityTotalValid.value) {
-    appStore.showError(t('admin.checkins.invalidProbabilityTotal'))
-    return false
-  }
-  const amounts = new Set<string>()
-  for (const tier of configForm.tiers) {
-    if (safeNumber(tier.amount) <= 0 || safeNumber(tier.probability) <= 0) {
-      appStore.showError(t('admin.checkins.invalidRewardTier'))
-      return false
-    }
-    const amountKey = safeNumber(tier.amount).toFixed(2)
-    if (amounts.has(amountKey)) {
-      appStore.showError(t('admin.checkins.duplicateRewardAmount'))
-      return false
-    }
-    amounts.add(amountKey)
-  }
+function validateStreakRules(): boolean {
   const days = new Set<number>()
   for (const rule of configForm.streak_rules) {
     const day = Math.floor(safeNumber(rule.day))
@@ -1258,46 +839,6 @@ function validateRewardRules(): boolean {
     days.add(day)
   }
   return true
-}
-
-function validateUsageRebateSettings(): boolean {
-  if (!configForm.usage_rebate_enabled) return true
-  const rate = Number(configForm.usage_rebate_rate_percent)
-  const rebateCap = Number(configForm.usage_rebate_cap)
-  const totalCap = Number(configForm.total_reward_cap)
-  if (!Number.isFinite(rate) || rate <= 0 || rate > 100) {
-    appStore.showError(t('admin.checkins.invalidUsageRebateRate'))
-    return false
-  }
-  if (!Number.isFinite(rebateCap) || rebateCap <= 0) {
-    appStore.showError(t('admin.checkins.invalidUsageRebateCap'))
-    return false
-  }
-  if (!Number.isFinite(totalCap) || totalCap <= 0) {
-    appStore.showError(t('admin.checkins.invalidTotalRewardCap'))
-    return false
-  }
-  const minimumTier = Math.min(...configForm.tiers.map((tier) => safeNumber(tier.amount)))
-  if (totalCap < minimumTier) {
-    appStore.showError(t('admin.checkins.totalRewardCapBelowTier'))
-    return false
-  }
-  return true
-}
-
-function addRewardTier() {
-  configForm.tiers.push({
-    amount: 1,
-    probability: 1,
-    sort_order: configForm.tiers.length + 1,
-  })
-}
-
-function removeRewardTier(index: number) {
-  configForm.tiers.splice(index, 1)
-  configForm.tiers.forEach((tier, idx) => {
-    tier.sort_order = idx + 1
-  })
 }
 
 function addStreakRule() {
@@ -1514,53 +1055,8 @@ onUnmounted(() => {
   background: var(--p-color-danger-soft);
 }
 
-.checkins-summary-strip,
-.checkins-grid-panel {
-  min-width: 0;
-  border: 1px solid var(--p-color-border-subtle);
-  border-radius: var(--p-radius-control);
-  background: var(--p-color-surface);
-  box-shadow: none;
-}
-
-.checkins-grid-panel {
-  overflow: hidden;
-}
-
-.checkins-tier-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--p-size-touch-target);
-  align-items: center;
-  gap: var(--p-space-12);
-  padding: var(--p-space-8) var(--p-space-12);
-}
-
-.checkins-tier-row + .checkins-tier-row {
-  border-top: 1px solid var(--p-color-border-subtle);
-}
-
-.checkins-tier-row > *,
-.checkins-tier-row input,
 .checkins-streak-card input {
   min-width: 0;
-}
-
-.checkins-tier-heading {
-  color: var(--p-color-text-secondary);
-  background: var(--p-color-surface-muted);
-  font: var(--p-type-caption);
-}
-
-.checkins-rebate-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--p-space-8);
-  padding: var(--p-space-8) var(--p-space-12);
-  overflow-wrap: anywhere;
-}
-
-.checkins-rebate-row:not(:last-child) {
-  border-bottom: 1px solid var(--p-color-border-subtle);
 }
 
 .checkins-streak-card {

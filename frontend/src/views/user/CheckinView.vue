@@ -77,9 +77,8 @@
             </div>
           </section>
 
-          <aside class="checkin-detail-panel" :aria-label="consumptionBased ? t('checkin.rewardRulesTitle') : t('checkin.eligibilityTitle')"
-            :data-test="consumptionBased ? 'consumption-reward-rules' : undefined">
-            <section v-if="consumptionBased" class="checkin-reward-rules">
+          <aside class="checkin-detail-panel" :aria-label="t('checkin.rewardRulesTitle')" data-test="consumption-reward-rules">
+            <section class="checkin-reward-rules">
               <h2><PIcon name="gift" />{{ t('checkin.rewardRulesTitle') }}</h2>
               <table class="checkin-rule-tiers">
                 <thead><tr><th scope="col">{{ t('checkin.previousDayUsage') }}</th><th scope="col">{{ t('checkin.tierReward') }}</th></tr></thead>
@@ -97,7 +96,7 @@
             </section>
 
             <section class="checkin-eligibility">
-              <h2>{{ consumptionBased ? t('checkin.rewardRuleEligibility') : t('checkin.eligibilityTitle') }}</h2>
+              <h2>{{ t('checkin.rewardRuleEligibility') }}</h2>
               <p>{{ eligibilityRule }}</p>
               <div v-if="eligibilityCriteria.length" class="checkin-rule-progress" data-test="checkin-rule-progress">
                 <div v-for="criterion in eligibilityCriteria" :key="criterion.key" class="checkin-rule-progress-item">
@@ -108,15 +107,6 @@
                   <PProgress :label="criterion.label" :value="criterion.percent"
                     :value-text="t('checkin.criterionProgress', { current: formatUsd(criterion.current), min: formatUsd(criterion.min) })" />
                 </div>
-              </div>
-              <div v-if="!consumptionBased && status.enabled && !status.blacklisted && !status.whitelist_exempt && status.min_daily_usage_count"
-                class="checkin-daily-criterion">
-                <div class="checkin-rule-progress-label">
-                  <span>{{ t('checkin.dailyUsageCriterion') }}</span>
-                  <strong v-if="!status.daily_usage_count_exempt">{{ status.today_usage_count || 0 }} / {{ status.min_daily_usage_count }}</strong>
-                </div>
-                <p v-if="status.daily_usage_count_exempt">{{ t('checkin.dailyUsageWeekdayExempt') }}</p>
-                <PProgress v-else :label="t('checkin.dailyUsageCriterion')" :value="dailyUsageProgress" />
               </div>
             </section>
           </aside>
@@ -149,13 +139,12 @@ const visibleMonth = ref('')
 let requestId = 0
 
 const todayKey = computed(() => status.value?.checkin_date || '')
-const consumptionBased = computed(() => status.value?.reward_mode === 'consumption_based')
 const canCheckin = computed(() => {
   const current = status.value
   return current?.enabled && !current.blacklisted && current.eligible && !current.checked_in
 })
 const basePreview = computed(() => {
-  if (!canCheckin.value || !consumptionBased.value) return ''
+  if (!canCheckin.value) return ''
   const min = status.value?.estimated_base_reward_min
   const max = status.value?.estimated_base_reward_max
   if (min == null || max == null || max <= 0) return ''
@@ -249,12 +238,6 @@ const eligibilityRule = computed(() => {
   if (usageMin > 0) return t('checkin.rewardRuleUsageThreshold', { amount: formatUsd(usageMin) })
   if (rechargeMin > 0) return t('checkin.rewardRuleRechargeThreshold', { amount: formatUsd(rechargeMin) })
   return t('checkin.rewardRuleNoThreshold')
-})
-const dailyUsageProgress = computed(() => {
-  const current = status.value
-  if (!current?.min_daily_usage_count) return 0
-  if (current.whitelist_exempt || current.daily_usage_count_exempt) return 100
-  return Math.min(100, Number(current.today_usage_count || 0) / current.min_daily_usage_count * 100)
 })
 async function loadStatus() {
   const id = ++requestId
@@ -533,10 +516,8 @@ onMounted(() => void loadStatus())
 .checkin-rebate strong { flex: none; font-weight: 600; }
 .checkin-rebate span { color: var(--muted); font-weight: 400; }
 .checkin-reward-rules + .checkin-eligibility { padding-top: var(--p-space-20); border-top: var(--rule); }
-.checkin-rule-progress,
-.checkin-daily-criterion { display: grid; gap: var(--p-space-16); margin-top: var(--p-space-16); }
-.checkin-rule-progress-item,
-.checkin-daily-criterion { display: grid; gap: var(--p-space-8); }
+.checkin-rule-progress { display: grid; gap: var(--p-space-16); margin-top: var(--p-space-16); }
+.checkin-rule-progress-item { display: grid; gap: var(--p-space-8); }
 .checkin-rule-progress-label { font: var(--p-type-label); }
 .checkin-eligibility { padding-inline-end: var(--p-space-24); }
 .checkin-reward-rules h2 { min-height: var(--p-space-32); }

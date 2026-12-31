@@ -9,12 +9,19 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 )
 
+// Only reviews saved before campaign retirement have these audit fields.
+type checkinCampaignSnapshot struct {
+	ID          int64               `json:"id"`
+	Name        string              `json:"name"`
+	RewardTiers []CheckinRewardTier `json:"reward_tiers"`
+}
+
 // Saved only once so retries and cross-day reviews retain the original reward.
 type checkinRiskRewardSnapshot struct {
 	Calculation     checkinRewardCalculation
 	StreakDay       int
 	LotteryAttempts int
-	Campaign        *CheckinRewardCampaign
+	Campaign        *checkinCampaignSnapshot `json:"Campaign,omitempty"`
 }
 
 func saveCheckinRiskReward(ctx context.Context, client *dbent.Client, userID int64, date string, snapshot checkinRiskRewardSnapshot) error {

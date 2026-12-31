@@ -716,21 +716,11 @@ const (
 	// Defaults to 0 when unset, which disables this individual criterion.
 	SettingKeyCheckinMinTotalRechargeUSD = "checkin_min_total_recharge_usd"
 
-	// SettingKeyCheckinMinDailyUsageCount requires this many usage records in
-	// the current Beijing calendar day before a user can check in.
-	SettingKeyCheckinMinDailyUsageCount = "checkin_min_daily_usage_count"
-	// SettingKeyCheckinMinDailyUsageBypassWeekdays stores ISO weekdays exempt from
-	// the minimum daily usage count requirement.
-	SettingKeyCheckinMinDailyUsageBypassWeekdays = "checkin_min_daily_usage_bypass_weekdays"
-	// SettingKeyCheckinWhitelist stores email/username values exempt from check-in thresholds.
+	// SettingKeyCheckinWhitelist exempts users from the cumulative thresholds only.
 	SettingKeyCheckinWhitelist = "checkin_whitelist"
 
-	// SettingKeyCheckinRewardConfig stores JSON config for random reward tiers and
-	// streak bonus rules.
-	SettingKeyCheckinRewardConfig        = "checkin_reward_config"
-	SettingKeyCheckinRewardMode          = "checkin_reward_mode"
-	SettingKeyCheckinScheduledRewardMode = "checkin_scheduled_reward_mode"
-	SettingKeyCheckinScheduledRewardDate = "checkin_scheduled_reward_date"
+	// SettingKeyCheckinRewardConfig stores the streak rules and their cutoff.
+	SettingKeyCheckinRewardConfig = "checkin_reward_config"
 
 	// =========================
 	// Overload Cooldown (529)

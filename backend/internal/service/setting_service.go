@@ -107,8 +107,8 @@ type SettingRepository interface {
 	Delete(ctx context.Context, key string) error
 }
 
-// CheckinCampaignConfigTransactionRepository serializes baseline check-in
-// configuration changes with reward-campaign lifecycle changes. Implementations
+// CheckinCampaignConfigTransactionRepository serializes check-in settings
+// changes with awards using the existing advisory lock. Implementations
 // must invoke fn with an Ent client and setting repository bound to the same
 // transaction and commit only when fn succeeds.
 type CheckinCampaignConfigTransactionRepository interface {
@@ -119,8 +119,7 @@ type CheckinCampaignConfigTransactionRepository interface {
 }
 
 // CheckinCampaignConfigReadTransactionRepository keeps one check-in award on
-// a transactionally consistent baseline/campaign snapshot. Implementations
-// must allow multiple readers while excluding configuration/lifecycle writers.
+// a consistent configuration snapshot. Allow concurrent awards while excluding writers.
 type CheckinCampaignConfigReadTransactionRepository interface {
 	WithCheckinCampaignConfigReadTx(
 		ctx context.Context,

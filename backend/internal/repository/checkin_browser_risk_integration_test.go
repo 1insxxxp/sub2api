@@ -27,7 +27,6 @@ func TestConcurrentCheckinBrowserClaimsAndApprovedRetry(t *testing.T) {
 		service.SettingKeyCheckinMinTotalUsageUSD:       "0",
 		service.SettingKeyCheckinMinTotalRechargeUSD:    "0",
 		service.SettingKeyCheckinEnabled:                "true",
-		service.SettingKeyCheckinMinDailyUsageCount:     "0",
 	}
 	keys := make([]string, 0, len(values))
 	for k := range values {

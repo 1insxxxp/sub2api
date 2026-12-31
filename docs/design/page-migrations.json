@@ -1552,7 +1552,7 @@
       ],
       "compatibility": [
         "保留现有导航权限、主题/语言切换、公告已读、账户余额刷新、设置与退出行为",
-        "签到继续调用既有接口和奖励逻辑，日历读取最近 42 条记录"
+        "签到仅按北京时间前一日实际消费分档并返利，保留累计资格、连签、历史奖励和审核快照；日历读取最近 42 条记录"
       ],
       "remaining": [
         "真实登录账号下桌面与手机的交互、读屏及跨浏览器验收"
@@ -3753,8 +3753,13 @@
         {
           "path": "frontend/src/views/admin/CheckinsView.vue",
           "publicComponents": [
+            "PBadge",
             "PButton",
-            "PIconButton"
+            "PFormField",
+            "PIconButton",
+            "PInput",
+            "PPageHeader",
+            "PSearchInput"
           ]
         },
         {
