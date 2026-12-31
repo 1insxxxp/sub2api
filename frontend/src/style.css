@@ -1535,8 +1535,17 @@
 
   .admin-tag-input {
     @apply flex min-h-11 flex-wrap gap-1.5 rounded-2xl border p-2 transition-all duration-150;
-    border-color: var(--p-color-border-control);
+    border-color: var(--p-color-input-border);
     background: var(--p-color-surface);
+    box-shadow: none;
+  }
+
+  .admin-tag-input > input {
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    outline: none;
     box-shadow: none;
   }
 
@@ -1547,7 +1556,7 @@
   }
 
   .dark .admin-tag-input {
-    border-color: var(--p-color-border-control);
+    border-color: var(--p-color-input-border);
     background: var(--p-color-surface);
     box-shadow: none;
   }

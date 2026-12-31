@@ -116,6 +116,31 @@ describe('Select dropdown viewport constraints', () => {
     expect(dropdown?.style.minWidth).toBe('0px')
     expect(dropdown?.style.maxWidth).toBe('0px')
   })
+
+  it('keeps its menu in the nearest native dialog top layer', async () => {
+    const dialog = document.createElement('dialog')
+    dialog.setAttribute('open', '')
+    const mountTarget = document.createElement('div')
+    dialog.append(mountTarget)
+    document.body.append(dialog)
+
+    const wrapper = mount(Select, {
+      attachTo: mountTarget,
+      props: {
+        modelValue: null,
+        mobileSheet: false,
+        options: [{ value: 'token', label: 'Token' }],
+      },
+    })
+    unmountWrapper = () => wrapper.unmount()
+
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+
+    const dropdown = dialog.querySelector('.select-dropdown-portal')
+    expect(dropdown).not.toBeNull()
+    expect(dropdown?.closest('dialog')).toBe(dialog)
+  })
 })
 
 describe('Select mobile sheet', () => {

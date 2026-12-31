@@ -45,8 +45,8 @@
       </span>
     </button>
 
-    <!-- Teleport dropdown to body to escape stacking context -->
-    <Teleport to="body">
+    <!-- Keep menus in the native dialog top layer when their trigger is inside one. -->
+    <Teleport :to="teleportTarget">
       <Transition name="select-dropdown">
         <div
           v-if="isOpen"
@@ -232,6 +232,7 @@ const isOpen = ref(false)
 const searchQuery = ref('')
 const focusedIndex = ref(-1)
 const containerRef = ref<HTMLElement | null>(null)
+const teleportTarget = computed(() => containerRef.value?.closest('dialog') ?? 'body')
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
