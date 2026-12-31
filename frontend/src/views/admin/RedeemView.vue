@@ -271,10 +271,12 @@
             <PNumberInput :id="field.controlId" v-model="generateForm.validity_days" :min="1" :max="36500" :precision="0" required />
           </PFormField>
         </template>
-        <PCheckbox v-if="generateForm.type !== 'invitation'" v-model="generateForm.single_use_per_user"
-          data-test="single-use-per-user" :label="t('admin.redeem.singleUsePerUser')">
-          <template #description>{{ t('admin.redeem.singleUsePerUserHint') }}</template>
-        </PCheckbox>
+        <div v-if="generateForm.type !== 'invitation'" data-test="single-use-option" class="redeem-option w-full min-w-0">
+          <PCheckbox v-model="generateForm.single_use_per_user" data-test="single-use-per-user"
+            :label="t('admin.redeem.singleUsePerUser')">
+            <template #description>{{ t('admin.redeem.singleUsePerUserHint') }}</template>
+          </PCheckbox>
+        </div>
         <div v-if="generateForm.type === 'balance'" data-test="threshold-exempt-option" class="redeem-option w-full min-w-0">
           <PCheckbox v-model="generateForm.threshold_exempt" data-test="threshold-exempt" :label="t('admin.redeem.giftCredit')">
             <template #description><span data-test="threshold-exempt-copy" class="min-w-0">{{ t('admin.redeem.giftCreditHint') }}</span></template>

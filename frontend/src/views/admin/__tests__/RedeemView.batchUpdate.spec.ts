@@ -269,6 +269,9 @@ describe('admin RedeemView batch update', () => {
 
     await wrapper.get('[data-test="generate-codes-open"]').trigger('click')
     await flushPromises()
+    const singleUseOption = wrapper.get('[data-test="single-use-option"]')
+    expect(singleUseOption.classes()).toEqual(expect.arrayContaining(['w-full', 'min-w-0']))
+    expect(singleUseOption.find('[data-test="single-use-per-user"]').exists()).toBe(true)
     await wrapper.get('[data-test="single-use-per-user"]').setValue(true)
     await wrapper.get('[data-test="generate-codes-form"]').trigger('submit')
     await flushPromises()
