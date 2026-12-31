@@ -6,16 +6,14 @@ import enDashboard from '@/i18n/locales/en/dashboard'
 import zhDashboard from '@/i18n/locales/zh/dashboard'
 import type { UserAffiliateDetail } from '@/types'
 
-const { getAffiliateDetail, claimAffiliateReward } = vi.hoisted(() => ({
-  getAffiliateDetail: vi.fn(),
-  claimAffiliateReward: vi.fn()
+const { getAffiliateDetail } = vi.hoisted(() => ({
+  getAffiliateDetail: vi.fn()
 }))
 
 vi.mock('@/api/user', () => ({
   default: {
     getAffiliateDetail,
-    transferAffiliateQuota: vi.fn(),
-    claimAffiliateReward
+    transferAffiliateQuota: vi.fn()
   }
 }))
 
@@ -42,9 +40,6 @@ vi.mock('vue-i18n', async (importOriginal) => {
       t: (key: string, params?: Record<string, string | number>) => {
         const messages: Record<string, string> = {
           'affiliate.title': 'Invite rebates',
-          'affiliate.rewards.countdown': '{time} remaining',
-          'affiliate.rewards.countdownDays': '{days}d {time}',
-          'affiliate.rewards.limitedUntil': 'Limited-time rewards, ends {time}',
           'affiliate.tiers.currentLevel': 'Current automatic level',
           'affiliate.tiers.effectiveRate': 'Effective rebate',
           'affiliate.tiers.qualifiedCount': 'Qualified invitees',
@@ -70,7 +65,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
           'affiliate.campaign.subtitle': 'Share your link, track qualified purchases, and transfer available rebate quota into balance.',
           'affiliate.campaign.nextTier': '{count} more qualified invitees to unlock {level}',
           'affiliate.campaign.maxTier': 'Top tier unlocked',
-          'affiliate.campaign.stepsTitle': '3-step reward path',
+          'affiliate.campaign.stepsTitle': 'How to earn rebates',
           'affiliate.campaign.stepRegisterTitle': 'Friend registers',
           'affiliate.campaign.stepRegisterDescription': 'New users bind to you from the invite link or affiliate code.',
           'affiliate.campaign.stepRechargeTitle': 'Friend pays {amount}',
@@ -101,20 +96,6 @@ vi.mock('vue-i18n', async (importOriginal) => {
           'affiliate.policy.cap': 'Per-invitee rebate cap',
           'affiliate.policy.capValue': 'Up to {amount} in total per invitee',
           'affiliate.policy.capNone': 'No limit',
-          'affiliate.rewards.title': 'Milestone rewards',
-          'affiliate.rewards.description': 'Claim redeem codes after qualified-invite milestones.',
-          'affiliate.rewards.requirement': '{count} qualified invitees',
-          'affiliate.rewards.balanceBenefit': '{amount} balance reward',
-          'affiliate.rewards.subscriptionBenefit': '{group} subscription reward for {days} days',
-          'affiliate.rewards.groupFallback': 'Group #{id}',
-          'affiliate.rewards.subscriptionGeneric': 'subscription',
-          'affiliate.rewards.remaining': '{count} more qualified invitees to claim',
-          'affiliate.rewards.claim': 'Claim redeem code',
-          'affiliate.rewards.claiming': 'Claiming...',
-          'affiliate.rewards.claimSuccess': 'Redeem code claimed: {code}',
-          'affiliate.rewards.claimFailed': 'Failed to claim milestone reward',
-          'affiliate.rewards.copyCode': 'Copy code',
-          'affiliate.rewards.codeCopied': 'Redeem code copied',
           'affiliate.invitees.columns.status': 'Invitation status',
           'affiliate.invitees.qualified': 'Qualified',
           'affiliate.invitees.notQualified': 'Not qualified'
@@ -153,63 +134,6 @@ function makeDetail(overrides: Partial<UserAffiliateDetail> = {}): UserAffiliate
     next_level_invitee_threshold: 30,
     remaining_qualified_invitees: 18,
     tiers,
-    rewards: [
-      {
-        id: 1,
-        name: 'Starter bonus',
-        description: 'First milestone',
-        enabled: true,
-        required_qualified_invitees: 3,
-        reward_type: 'balance',
-        balance_value: 10,
-        group_id: null,
-        validity_days: 0,
-        redeem_expires_in_days: 0,
-        sort_order: 1,
-        qualified_invitee_count: 12,
-        remaining_invitees: 0,
-        claimable: false,
-        claimed: true,
-        claimed_at: '2026-07-12T00:00:00Z',
-        redeem_code_id: 88,
-        code: 'CLAIMED-CODE'
-      },
-      {
-        id: 2,
-        name: 'Orbit trial',
-        description: '',
-        enabled: true,
-        required_qualified_invitees: 10,
-        reward_type: 'subscription',
-        balance_value: 0,
-        group_id: 9,
-        group_name: 'GPT Full Models',
-        validity_days: 30,
-        redeem_expires_in_days: 14,
-        sort_order: 2,
-        qualified_invitee_count: 12,
-        remaining_invitees: 0,
-        claimable: true,
-        claimed: false
-      },
-      {
-        id: 3,
-        name: 'Core bonus',
-        description: '',
-        enabled: true,
-        required_qualified_invitees: 30,
-        reward_type: 'balance',
-        balance_value: 100,
-        group_id: null,
-        validity_days: 0,
-        redeem_expires_in_days: 0,
-        sort_order: 3,
-        qualified_invitee_count: 12,
-        remaining_invitees: 18,
-        claimable: false,
-        claimed: false
-      }
-    ],
     invitees: [
       {
         user_id: 2,
@@ -244,56 +168,9 @@ async function mountView(detail: UserAffiliateDetail) {
   return wrapper
 }
 
-it('counts down each second and hides milestone rewards at the deadline', async () => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
-  vi.setSystemTime(new Date('2026-12-02T00:00:00Z'))
-  const wrapper = await mountView(makeDetail({
-    rewards_expires_at: '2026-12-02T00:00:02Z', server_time: '2026-12-02T00:00:00Z'
-  }))
-  try {
-    await wrapper.get('[role="tab"][data-value="rewards"]').trigger('click')
-    expect(wrapper.get('[data-testid="affiliate-milestone-rewards"]').attributes('hidden')).toBeUndefined()
-    expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').text()).toContain('00:00:02')
-    await vi.advanceTimersByTimeAsync(1000)
-    expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').text()).toContain('00:00:01')
-    await vi.advanceTimersByTimeAsync(1000)
-    expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(false)
-    expect(wrapper.find('[role="tab"][data-value="rewards"]').exists()).toBe(false)
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').attributes('data-value')).toBe('invitees')
-    expect(wrapper.get('[data-testid="affiliate-invitees"]').attributes('hidden')).toBeUndefined()
-    expect(claimAffiliateReward).not.toHaveBeenCalled()
-  } finally {
-    wrapper.unmount()
-    expect(vi.getTimerCount()).toBe(0)
-    vi.useRealTimers()
-  }
-})
-
-it('uses server time to hide expired rewards even when the client clock is behind', async () => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
-  vi.setSystemTime(new Date('2026-12-01T00:00:00Z'))
-  const wrapper = await mountView(makeDetail({
-    rewards_expires_at: '2026-12-02T00:00:00Z', server_time: '2026-12-02T00:00:01Z'
-  }))
-  try {
-    expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(false)
-  } finally {
-    wrapper.unmount()
-    vi.useRealTimers()
-  }
-})
-
-it('keeps unlimited rewards visible without a countdown', async () => {
-  const wrapper = await mountView(makeDetail())
-  expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(true)
-  expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').exists()).toBe(false)
-  wrapper.unmount()
-})
-
 describe('AffiliateView promotion tiers', () => {
   beforeEach(() => {
     getAffiliateDetail.mockReset()
-    claimAffiliateReward.mockReset()
   })
 
   it('provides localized accessible text for featured metrics', () => {
@@ -406,24 +283,20 @@ describe('AffiliateView promotion tiers', () => {
     wrapper.unmount()
   })
 
-  it('renders milestone reward tasks with claimed, claimable, and locked states', async () => {
-    const wrapper = await mountView(makeDetail())
-
-    const panel = wrapper.get('[data-testid="affiliate-milestone-rewards"]')
-    expect(panel.text()).toContain('Milestone rewards')
-
-    const tasks = wrapper.findAll('[data-testid="affiliate-reward-task"]')
-    expect(tasks).toHaveLength(3)
-    expect(tasks[0].attributes('data-state')).toBe('claimed')
-    expect(tasks[0].text()).toContain('CLAIMED-CODE')
-    expect(tasks[0].text()).toContain('$10.00 balance reward')
-
-    expect(tasks[1].attributes('data-state')).toBe('claimable')
-    expect(tasks[1].text()).toContain('GPT Full Models subscription reward for 30 days')
-    expect(tasks[1].text()).toContain('Claim redeem code')
-
-    expect(tasks[2].attributes('data-state')).toBe('locked')
-    expect(tasks[2].text()).toContain('18 more qualified invitees to claim')
+  it('ignores retired milestones even when an older server sends claimable rewards', async () => {
+    const legacyDetail = {
+      ...makeDetail(),
+      rewards: [{ id: 1, name: 'Legacy bonus', enabled: true, claimable: true }],
+      rewards_expires_at: '2099-01-01T00:00:00Z'
+    }
+    const wrapper = await mountView(legacyDetail)
+    expect(wrapper.find('[role="tab"][data-value="rewards"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="tier-summary"]').text()).toContain('Orbit')
+    expect(wrapper.get('[data-testid="affiliate-invitees"]').attributes('hidden')).toBeUndefined()
+    await wrapper.get('[role="tab"][data-value="policy"]').trigger('click')
+    expect(wrapper.get('[data-testid="affiliate-rebate-policy"]').attributes('hidden')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it.each([
@@ -638,7 +511,6 @@ describe('AffiliateView promotion tiers', () => {
     }
     expect(wrapper.get('[data-stat="available"]').text()).toContain('$12.00')
     expect(wrapper.get('[data-stat="history"]').text()).toContain('$20.00')
-    expect(wrapper.get('[data-testid="affiliate-milestone-rewards"]').text()).toContain('Starter bonus')
   })
 
   it('declares separate desktop and wrapping mobile invitee layouts without fixed minimum width', async () => {

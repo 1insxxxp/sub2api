@@ -180,7 +180,6 @@ type UpdateSettingsRequest struct {
 	DefaultBalance                            float64                           `json:"default_balance"`
 	AffiliateRebateRate                       *float64                          `json:"affiliate_rebate_rate"`
 	AffiliateQualificationAmount              *float64                          `json:"affiliate_qualification_amount"`
-	AffiliateRewardsExpiresAt                 *string                           `json:"affiliate_rewards_expires_at"`
 	AffiliateBronzeInvitees                   *int                              `json:"affiliate_bronze_invitees"`
 	AffiliateBronzeRate                       *float64                          `json:"affiliate_bronze_rate"`
 	AffiliateSilverInvitees                   *int                              `json:"affiliate_silver_invitees"`
@@ -625,10 +624,6 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		affiliateRebateRate = *req.AffiliateRebateRate
 	}
 	affiliateQualificationAmount := previousSettings.AffiliateQualificationAmount
-	affiliateRewardsExpiresAt := previousSettings.AffiliateRewardsExpiresAt
-	if req.AffiliateRewardsExpiresAt != nil {
-		affiliateRewardsExpiresAt = *req.AffiliateRewardsExpiresAt
-	}
 	if req.AffiliateQualificationAmount != nil {
 		affiliateQualificationAmount = *req.AffiliateQualificationAmount
 	}
@@ -1810,7 +1805,6 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		DefaultBalance:                         req.DefaultBalance,
 		AffiliateRebateRate:                    affiliateRebateRate,
 		AffiliateQualificationAmount:           affiliateQualificationAmount,
-		AffiliateRewardsExpiresAt:              affiliateRewardsExpiresAt,
 		AffiliateBronzeInvitees:                affiliateBronzeInvitees,
 		AffiliateBronzeRate:                    affiliateBronzeRate,
 		AffiliateSilverInvitees:                affiliateSilverInvitees,
@@ -2519,7 +2513,6 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		DefaultBalance:                                         updatedSettings.DefaultBalance,
 		AffiliateRebateRate:                                    updatedSettings.AffiliateRebateRate,
 		AffiliateQualificationAmount:                           updatedSettings.AffiliateQualificationAmount,
-		AffiliateRewardsExpiresAt:                              updatedSettings.AffiliateRewardsExpiresAt,
 		AffiliateBronzeInvitees:                                updatedSettings.AffiliateBronzeInvitees,
 		AffiliateBronzeRate:                                    updatedSettings.AffiliateBronzeRate,
 		AffiliateSilverInvitees:                                updatedSettings.AffiliateSilverInvitees,

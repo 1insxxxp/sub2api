@@ -34,7 +34,6 @@ def settings_fixtures():
         '/admin/settings/beta-policy': dict(rules=[]),
         '/admin/settings/email-templates': dict(events=[], locales=[]),
         '/admin/settings/image-studio': dict(enabled=False, aspect_ratios=[], storage_driver='local'),
-        '/admin/affiliates/rewards': [],
         '/admin/backups/image-storage': dict(config={}, secret_configured=False),
         '/admin/backups': dict(items=[
             dict(backup, id='daily', file_name='daily.sql.gz'),

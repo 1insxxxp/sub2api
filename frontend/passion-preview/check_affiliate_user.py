@@ -1,4 +1,4 @@
-"""Exercise personal referral rewards without sending writes to a server."""
+"""Exercise personal referral rebates without sending writes to a server."""
 
 import argparse
 import json
@@ -28,12 +28,6 @@ def check(browser, args, width, theme):
     link = f'http://127.0.0.1:{args.port}/register?aff={quote(code, safe="")}'
     tiers = [dict(level=level, min_qualified_invitees=n, rate_percent=rate) for level, n, rate in
              [('standard', 0, 5), ('bronze', 3, 8), ('silver', 10, 12), ('gold', 30, 15)]]
-    rewards = [dict(id=1, name='首次达标', description='', required_qualified_invitees=1, reward_type='balance',
-                    balance_value=10, claimed=True, code='REWARD-' * (12 if width == 320 else 1) + '2026'),
-               dict(id=2, name='进阶邀请', description='订阅体验', required_qualified_invitees=10, reward_type='subscription',
-                    group_name='Gemini Pro', validity_days=30, claimable=True, claimed=False),
-               dict(id=3, name='长期伙伴', required_qualified_invitees=30, reward_type='balance', balance_value=50,
-                    claimed=False, claimable=False, remaining_invitees=18)]
     invitees = [dict(user_id=i, email=mail, username='private-fixture', qualified=i == 2, qualifying_payment_amount=1234.56,
                      total_rebate=654.32, created_at='2026-12-21T01:00:00Z') for i, mail in
                 [(2, 'inv***@example.invalid'), (3, 'abc***@' + 'long-domain-' * 4 + 'example.invalid')]]
@@ -41,7 +35,7 @@ def check(browser, args, width, theme):
                   aff_frozen_quota=5, qualification_amount=50, automatic_level='silver', effective_rebate_rate_percent=13.5,
                   has_custom_rebate_rate=True, next_level_invitee_threshold=30, remaining_qualified_invitees=18,
                   rebate_freeze_hours=24, rebate_duration_days=90, rebate_per_invitee_cap=200, tiers=tiers,
-                  rewards=rewards, invitees=invitees, server_time='2026-12-21T00:00:00Z', rewards_expires_at='2026-12-24T12:00:00Z')
+                  invitees=invitees)
     errors, writes = [], []
     fail_read = True
 
@@ -64,9 +58,6 @@ def check(browser, args, width, theme):
             return route.fulfill(json=dict(code=0, data=detail))
         if request.method == 'POST':
             writes.append(path)
-            if path == '/user/aff/rewards/2/claim':
-                rewards[1].update(claimed=True, code='FIXTURE-CLAIM', claimable=False)
-                return route.fulfill(json=dict(code=0, data=dict(code='FIXTURE-CLAIM')))
             if path == '/user/aff/transfer':
                 detail.update(aff_quota=0, invitees=[])
                 fail_read = True
@@ -107,7 +98,9 @@ def check(browser, args, width, theme):
         assert rail_box['x'] >= table_box['x'] + table_box['width'] - 1, (width, rail_box, table_box)
     tabs = panel.get_by_role('tablist')
     records_tab = tabs.locator('[data-value=invitees]')
-    rewards_tab = tabs.locator('[data-value=rewards]')
+    expect(tabs.get_by_role('tab')).to_have_count(2)
+    expect(tabs.locator('[data-value=rewards]')).to_have_count(0)
+    expect(panel.get_by_role('timer')).to_have_count(0)
     policy_tab = tabs.locator('[data-value=policy]')
     expect(records_tab).to_have_attribute('aria-selected', 'true')
     expect(panel.locator('[data-testid=invitees-mobile]' if width < 768 else '[data-testid=invitees-desktop]')).to_be_visible()
@@ -158,16 +151,6 @@ def check(browser, args, width, theme):
     expect(policy.locator('details li:visible')).to_have_count(3)
     if args.screenshots:
         screenshot(page, args.screenshots / f'affiliate-policy-{width}-{theme}.png')
-    rewards_tab.click()
-    expect(panel.get_by_role('timer')).to_contain_text('天')
-    expect(panel.locator('[data-testid=affiliate-reward-task]')).to_have_count(3)
-    if args.screenshots:
-        screenshot(page, args.screenshots / f'affiliate-rewards-{width}-{theme}.png')
-    panel.locator('[data-state=claimed] button').click()
-    assert page.evaluate('window.copied') == rewards[0]['code']
-    panel.locator('[data-state=claimable] button').click()
-    expect(panel.locator('[data-state=claimed]').last).to_contain_text('FIXTURE-CLAIM')
-    expect(rewards_tab.locator('.p-tab-count')).to_have_text('0')
     records_tab.click()
     transfer = panel.locator('[data-test=affiliate-transfer]')
     transfer.click()
@@ -178,7 +161,7 @@ def check(browser, args, width, theme):
     expect(panel.locator('[data-stat=available]')).to_contain_text('$0.00')
     expect(transfer).to_be_disabled()
     expect(panel.locator('.p-empty')).to_be_visible()
-    assert writes == ['/user/aff/rewards/2/claim', '/user/aff/transfer'], writes
+    assert writes == ['/user/aff/transfer'], writes
     assert not errors, errors
     context.close()
     print('affiliate-user', width, theme, 'passed', flush=True)

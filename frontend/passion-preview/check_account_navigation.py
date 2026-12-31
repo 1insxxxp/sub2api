@@ -164,7 +164,7 @@ def check(browser, args, width, theme):
         'user/images/config': CONFIG, 'user/images/options': dict(enabled=True, groups=[group], default_group_id=9),
         'user/images': empty, 'usage/model-ranking': dict(range='day', items=RANKS),
         'user/aff': dict(aff_code='DEMO', aff_count=6, qualified_invitee_count=3,
-            aff_history_quota=24, aff_quota=12, aff_frozen_quota=0, tiers=[], rewards=[], invitees=[]),
+            aff_history_quota=24, aff_quota=12, aff_frozen_quota=0, tiers=[], invitees=[]),
         'redeem/generated': empty,
         'payment/checkout-info': dict(plans=[], methods={}, payment_options=[], balance_disabled=False,
             global_min=0, global_max=0, balance_recharge_multiplier=1, recharge_fee_rate=0,

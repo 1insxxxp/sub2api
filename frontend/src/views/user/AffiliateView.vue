@@ -119,46 +119,6 @@
                 </div>
               </template>
             </section>
-            <section v-if="hasActiveRewards" v-bind="panelAttrs('rewards')" class="affiliate-panel" data-testid="affiliate-milestone-rewards">
-              <div class="affiliate-heading">
-                <div><h2 id="rewards-title">{{ t('affiliate.rewards.title') }}</h2><p class="p-help">{{ t('affiliate.rewards.description') }}</p></div>
-                <span class="p-help">{{ t('affiliate.tiers.qualifiedCount') }} <strong>{{ formatCount(detail.qualified_invitee_count) }}</strong></span>
-              </div>
-              <div v-if="rewardsDeadline !== null" class="affiliate-heading p-help">
-                <span>{{ t('affiliate.rewards.limitedUntil', { time: formatDateTime(detail.rewards_expires_at) }) }}</span>
-                <strong data-testid="affiliate-rewards-countdown" role="timer">{{ t('affiliate.rewards.countdown', { time: rewardsCountdown }) }}</strong>
-              </div>
-              <div class="affiliate-rewards">
-                <article v-for="reward in rewardTasks" :key="reward.id" data-testid="affiliate-reward-task" :data-state="rewardState(reward)">
-                  <div class="affiliate-heading">
-                    <h3>{{ reward.name }}</h3>
-                    <PBadge :tone="reward.claimed ? 'success' : reward.claimable ? 'brand' : 'neutral'">{{ t(`affiliate.rewards.${rewardState(reward)}`) }}</PBadge>
-                  </div>
-                  <div>
-                    <p v-if="reward.description" class="p-help">{{ reward.description }}</p>
-                    <p class="p-help">{{ rewardRequirementText(reward) }}</p>
-                    <p class="benefit">{{ rewardBenefitText(reward) }}</p>
-                  </div>
-                  <div v-if="reward.claimed" class="affiliate-copy-row">
-                    <code dir="ltr">{{ reward.code || '-' }}</code>
-                    <PCopyButton
-                      :text="reward.code || ''"
-                      :label="t('affiliate.rewards.copyCode')"
-                      :success-label="t('affiliate.rewards.codeCopied')"
-                      :error-label="t('common.copyFailed')"
-                      :disabled="!reward.code"
-                      @copied="notifyCopySuccess('affiliate.rewards.codeCopied')"
-                      @error="notifyCopyError"
-                    />
-                  </div>
-                  <PButton v-else-if="reward.claimable" :loading="claimingRewardId === reward.id" :disabled="busy" @click="claimReward(reward.id)">
-                    <template #leading><PIcon name="gift" size="small" /></template>
-                    {{ t(claimingRewardId === reward.id ? 'affiliate.rewards.claiming' : 'affiliate.rewards.claim') }}
-                  </PButton>
-                  <p v-else class="p-help remaining">{{ t('affiliate.rewards.remaining', { count: formatCount(reward.remaining_invitees) }) }}</p>
-                </article>
-              </div>
-            </section>
 
             <section data-testid="affiliate-rebate-policy" v-bind="panelAttrs('policy')" class="affiliate-panel">
               <h2 id="policy-title">{{ t('affiliate.policy.title') }}</h2>
@@ -174,7 +134,6 @@
                 </ol>
               </details>
             </section>
-
           </template>
         </PTabs>
       </template>
@@ -183,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AffiliateTierIdentity from '@/components/affiliate/AffiliateTierIdentity.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -193,7 +152,7 @@ import {
 } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import userAPI from '@/api/user'
-import type { AffiliateRewardProgress, UserAffiliateDetail } from '@/types'
+import type { UserAffiliateDetail } from '@/types'
 import { getAffiliateTierPresentation } from '@/config/affiliateTierPresentation'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -210,10 +169,10 @@ const { copyToClipboard } = useClipboard()
 const loading = ref(true)
 const loadError = ref('')
 const transferring = ref(false)
-const claimingRewardId = ref<number | null>(null)
 const detail = ref<UserAffiliateDetail | null>(null)
-const busy = computed(() => loading.value || !!loadError.value || transferring.value || claimingRewardId.value !== null)
-const canTransfer = computed(() => !busy.value && (detail.value?.aff_quota ?? 0) > 0)
+const canTransfer = computed(() =>
+  !loading.value && !loadError.value && !transferring.value && (detail.value?.aff_quota ?? 0) > 0
+)
 const invitees = computed(() => (detail.value?.invitees ?? []).map(item => ({
   id: item.user_id,
   email: item.email || '-',
@@ -221,26 +180,6 @@ const invitees = computed(() => (detail.value?.invitees ?? []).map(item => ({
   status: t(item.qualified ? 'affiliate.invitees.qualified' : 'affiliate.invitees.notQualified'),
   joined: formatDateTime(item.created_at) || '-'
 })))
-const now = ref(Date.now())
-const serverClockOffset = ref(0)
-let countdownTimer: ReturnType<typeof setInterval> | undefined
-const rewardsDeadline = computed(() => {
-  const raw = detail.value?.rewards_expires_at
-  if (!raw) return null
-  const deadline = Date.parse(raw)
-  return Number.isFinite(deadline) ? deadline : null
-})
-const rewardsRemainingSeconds = computed(() => rewardsDeadline.value === null
-  ? null
-  : Math.max(0, Math.ceil((rewardsDeadline.value - now.value - serverClockOffset.value) / 1000)))
-const rewardsExpired = computed(() => rewardsRemainingSeconds.value === 0)
-const rewardsCountdown = computed(() => {
-  const seconds = rewardsRemainingSeconds.value ?? 0
-  const days = Math.floor(seconds / 86400)
-  const clock = [Math.floor(seconds % 86400 / 3600), Math.floor(seconds % 3600 / 60), seconds % 60]
-    .map(value => String(value).padStart(2, '0')).join(':')
-  return days > 0 ? t('affiliate.rewards.countdownDays', { days, time: clock }) : clock
-})
 
 const inviteLink = computed(() => {
   if (!detail.value?.aff_code) return ''
@@ -338,22 +277,13 @@ const rebatePolicyRows = computed(() => {
     }
   ]
 })
-const rewardTasks = computed(() => detail.value?.rewards ?? [])
-const hasActiveRewards = computed(() => rewardTasks.value.length > 0 && !rewardsExpired.value)
-type RecordTab = 'invitees' | 'rewards' | 'policy'
+
+type RecordTab = 'invitees' | 'policy'
 const activeTab = ref<RecordTab>('invitees')
 const recordTabs = computed(() => [
   { value: 'invitees' as const, label: t('affiliate.invitees.title'), count: invitees.value.length },
-  ...(hasActiveRewards.value ? [{ value: 'rewards' as const, label: t('affiliate.rewards.title'), count: rewardTasks.value.filter(reward => reward.claimable && !reward.claimed).length }] : []),
   { value: 'policy' as const, label: t('affiliate.policy.title') }
 ])
-watch(hasActiveRewards, available => {
-  if (!available && activeTab.value === 'rewards') activeTab.value = 'invitees'
-})
-
-function rewardState(reward: AffiliateRewardProgress) {
-  return reward.claimed ? 'claimed' : reward.claimable ? 'claimable' : 'locked'
-}
 
 function formatCount(value: number): string {
   return normalizeCount(value).toLocaleString()
@@ -363,39 +293,11 @@ function normalizeCount(value: number): number {
   return Number.isFinite(value) ? Math.floor(Math.max(0, value)) : 0
 }
 
-function rewardRequirementText(reward: AffiliateRewardProgress): string {
-  return t('affiliate.rewards.requirement', {
-    count: formatCount(reward.required_qualified_invitees)
-  })
-}
-
-function rewardBenefitText(reward: AffiliateRewardProgress): string {
-  if (reward.reward_type === 'subscription') {
-    return t('affiliate.rewards.subscriptionBenefit', {
-      group: rewardGroupLabel(reward),
-      days: formatCount(reward.validity_days)
-    })
-  }
-  return t('affiliate.rewards.balanceBenefit', {
-    amount: formatCurrency(reward.balance_value)
-  })
-}
-
-function rewardGroupLabel(reward: AffiliateRewardProgress): string {
-  const name = reward.group_name?.trim()
-  if (name) return name
-  if (reward.group_id) return t('affiliate.rewards.groupFallback', { id: reward.group_id })
-  return t('affiliate.rewards.subscriptionGeneric')
-}
-
 async function loadAffiliateDetail(): Promise<void> {
   loading.value = true
   try {
     detail.value = await userAPI.getAffiliateDetail()
     loadError.value = ''
-    now.value = Date.now()
-    const serverTime = Date.parse(detail.value.server_time ?? '')
-    serverClockOffset.value = Number.isFinite(serverTime) ? serverTime - now.value : 0
   } catch (error) {
     loadError.value = extractApiErrorMessage(error, t('affiliate.loadFailed'))
   } finally {
@@ -416,20 +318,6 @@ function notifyCopyError(): void {
   appStore.showError(t('common.copyFailed'))
 }
 
-async function claimReward(ruleId: number): Promise<void> {
-  if (busy.value || rewardsExpired.value) return
-  claimingRewardId.value = ruleId
-  try {
-    const result = await userAPI.claimAffiliateReward(ruleId)
-    appStore.showSuccess(t('affiliate.rewards.claimSuccess', { code: result.code }))
-    await loadAffiliateDetail()
-  } catch (error) {
-    appStore.showError(extractApiErrorMessage(error, t('affiliate.rewards.claimFailed')))
-  } finally {
-    claimingRewardId.value = null
-  }
-}
-
 async function transferQuota(): Promise<void> {
   if (!canTransfer.value) return
   transferring.value = true
@@ -447,14 +335,7 @@ async function transferQuota(): Promise<void> {
   }
 }
 
-onMounted(() => {
-  countdownTimer = setInterval(() => { now.value = Date.now() }, 1000)
-  void loadAffiliateDetail()
-})
-
-onUnmounted(() => {
-  clearInterval(countdownTimer)
-})
+onMounted(loadAffiliateDetail)
 </script>
 
 <style scoped>
@@ -484,9 +365,8 @@ onUnmounted(() => {
 .affiliate-invite-tools h2 { display: flex; gap: var(--p-space-8); align-items: center; }
 .affiliate-invite-tools h2 .p-icon { color: var(--p-color-brand); }
 .affiliate-workspace :deep(.tier-current img) { filter: none; }
-.affiliate-heading, .affiliate-copy-row, h3 { display: flex; align-items: center; gap: var(--p-space-12); min-width: 0; }
-.affiliate-heading, .affiliate-copy-row { justify-content: space-between; }
-.affiliate-heading { flex-wrap: wrap; }
+.affiliate-copy-row, h3 { display: flex; align-items: center; gap: var(--p-space-12); min-width: 0; }
+.affiliate-copy-row { justify-content: space-between; }
 h2, h3 { color: var(--p-color-text); font-size: 14px; line-height: 22px; font-weight: 600; }
 .affiliate-materials { display: grid; min-width: 0; }
 .affiliate-materials .affiliate-copy-row { min-height: var(--p-size-touch-target); padding-block: var(--p-space-8); border-bottom: 1px solid var(--p-color-border-subtle); }
@@ -500,15 +380,7 @@ code { display: block; min-width: 0; font: var(--p-type-code); user-select: all;
 .affiliate-records { min-width: 0; }
 .affiliate-panel { min-width: 0; padding-block-start: var(--p-space-20); }
 .affiliate-panel[hidden] { display: none; }
-.affiliate-panel > :first-child, .affiliate-panel > .affiliate-heading { margin-block-end: var(--p-space-16); }
-.affiliate-panel > .affiliate-heading p { margin-block-start: var(--p-space-4); }
-.affiliate-rewards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-16); margin-block-start: var(--p-space-16); }
-.affiliate-rewards article { display: grid; min-width: 0; gap: var(--p-space-16); grid-template-rows: auto 1fr auto; padding: var(--p-space-20); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
-.affiliate-rewards article[data-state=claimable] { border-color: var(--p-color-text-secondary); }
-.affiliate-rewards .affiliate-heading { align-items: start; }
-.affiliate-rewards h3 { flex: 1 1 100px; }
-.benefit { margin-block-start: var(--p-space-8); color: var(--p-color-text); font-weight: 500; }
-.remaining { display: flex; align-items: center; min-height: max(var(--p-target), var(--p-size-control-default)); }
+.affiliate-panel > :first-child { margin-block-end: var(--p-space-16); }
 .affiliate-policy { display: grid; gap: 0; }
 .affiliate-policy > div { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 3fr); gap: var(--p-space-24); padding-block: var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); }
 .affiliate-policy dd { color: var(--p-color-text-secondary); }
@@ -533,18 +405,17 @@ summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset:
   .affiliate-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .affiliate-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
   .affiliate-invite-tools, .affiliate-workspace > .tier-identity { padding: var(--p-space-16); }
-  .affiliate-rewards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 560px) {
   .affiliate-stats { gap: var(--p-space-8); }
   .affiliate-transfer .p-button { min-height: var(--p-size-touch-target); padding-inline: var(--p-space-8); }
-  .affiliate-rewards, .affiliate-reward-path { grid-template-columns: minmax(0, 1fr); }
+  .affiliate-reward-path { grid-template-columns: minmax(0, 1fr); }
   .affiliate-policy > div { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
 }
 @supports not (container-type: inline-size) {
   @media (max-width: 855px) {
     .affiliate-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-8); }
-    .affiliate-workspace, .affiliate-rewards, .affiliate-reward-path, .affiliate-policy > div {
+    .affiliate-workspace, .affiliate-reward-path, .affiliate-policy > div {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--p-space-12);
     }

@@ -73,7 +73,6 @@ function makeDetail(overrides: Partial<UserAffiliateDetail> = {}): UserAffiliate
     next_level_invitee_threshold: 3,
     remaining_qualified_invitees: 2,
     tiers,
-    rewards: [],
     invitees: [],
     ...overrides
   }

@@ -65,52 +65,18 @@ func TestSettingHandler_UpdateSettings_AffiliateTierReturnsStableBadRequest(t *t
 	require.Equal(t, "INVALID_AFFILIATE_TIER_CONFIG", resp.Reason)
 }
 
-func TestSettingHandler_UpdateSettings_AffiliateRewardsDeadline(t *testing.T) {
-	for _, tc := range []struct {
-		name, input, stored string
-		status              int
-	}{
-		{"offset", "2026-12-31T23:59:59+08:00", "2026-12-31T15:59:59Z", http.StatusOK},
-		{"clear", "", "", http.StatusOK},
-		{"invalid", "tomorrow", "", http.StatusBadRequest},
-		{"missing timezone", "2026-12-31T23:59:59", "", http.StatusBadRequest},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo, rec := updateAffiliateTierSettings(t, map[string]any{"affiliate_rewards_expires_at": tc.input})
-			require.Equal(t, tc.status, rec.Code, rec.Body.String())
-			if tc.status == http.StatusOK {
-				require.Contains(t, repo.lastUpdates, "affiliate_rewards_expires_at")
-				require.Equal(t, tc.stored, repo.lastUpdates["affiliate_rewards_expires_at"])
-				var resp response.Response
-				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-				require.Equal(t, tc.stored, resp.Data.(map[string]any)["affiliate_rewards_expires_at"])
-			} else {
-				require.Nil(t, repo.lastUpdates)
-			}
-		})
-	}
-}
-
-func TestSettingHandler_UpdateSettings_AffiliateRewardsDeadlinePreservedOrCleared(t *testing.T) {
-	for _, clear := range []bool{false, true} {
-		body := map[string]any{"site_name": "Updated"}
-		want := "2026-12-31T15:59:59Z"
-		if clear {
-			body["affiliate_rewards_expires_at"] = ""
-			want = ""
-		}
-		repo, rec := updateAffiliateTierSettingsWithStored(t, body, map[string]string{
-			service.SettingKeyAffiliateRewardsExpiresAt: "2026-12-31T15:59:59Z",
-		})
-		require.Equal(t, http.StatusOK, rec.Code)
-		require.Equal(t, want, repo.values[service.SettingKeyAffiliateRewardsExpiresAt])
-	}
-}
-
-func TestSettingHandler_UpdateSettings_AffiliateRewardsDeadlineDefault(t *testing.T) {
-	repo, rec := updateAffiliateTierSettings(t, map[string]any{"site_name": "Updated"})
+func TestSettingHandler_UpdateSettings_AffiliateIgnoresRetiredMilestones(t *testing.T) {
+	const key = "affiliate_rewards_expires_at"
+	repo, rec := updateAffiliateTierSettingsWithStored(t, map[string]any{
+		key:                 "invalid",
+		"affiliate_enabled": true,
+	}, map[string]string{key: "2099-01-01T00:00:00Z"})
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Equal(t, "2026-12-31T16:00:00Z", repo.values[service.SettingKeyAffiliateRewardsExpiresAt])
+	require.Equal(t, "true", repo.lastUpdates[service.SettingKeyAffiliateEnabled])
+	require.NotContains(t, repo.lastUpdates, key)
+	var resp response.Response
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	require.NotContains(t, resp.Data.(map[string]any), key)
 }
 
 func TestDiffSettings_AffiliateTierIncludesAllFields(t *testing.T) {

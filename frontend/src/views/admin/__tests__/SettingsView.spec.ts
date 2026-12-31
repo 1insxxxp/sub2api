@@ -1975,39 +1975,19 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
-  it("loads, edits and clears the affiliate rewards deadline in local time", async () => {
-    const storedDeadline = "2026-12-31T15:59:45Z";
+  it("ignores retired milestones in older affiliate settings", async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
-      affiliate_rewards_expires_at: storedDeadline,
+      affiliate_rewards_expires_at: "2099-01-01T00:00:00Z",
       affiliate_enabled: true,
     });
-
     const wrapper = mountView();
     await flushPromises();
-    const input = wrapper.get("#affiliate-rewards-expires-at");
-    const storedDate = new Date(storedDeadline);
-    expect(new Date((input.element as HTMLInputElement).value).getTime()).toBe(storedDate.getTime());
-
+    expect(wrapper.find("#affiliate-rewards-expires-at").exists()).toBe(false);
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
-    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
-      affiliate_rewards_expires_at: storedDeadline,
-    }));
-
-    await input.setValue("2027-01-02T12:34:56");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
-      affiliate_rewards_expires_at: new Date(2027, 0, 2, 12, 34, 56).toISOString(),
-    }));
-
-    await input.setValue("");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
-      affiliate_rewards_expires_at: "",
-    }));
+    expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({ affiliate_enabled: true }));
+    expect(updateSettings.mock.calls[0][0]).not.toHaveProperty("affiliate_rewards_expires_at");
     wrapper.unmount();
   });
 

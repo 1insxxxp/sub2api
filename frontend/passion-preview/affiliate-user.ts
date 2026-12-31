@@ -41,16 +41,10 @@ const detail = {
     { level: 'silver', min_qualified_invitees: 10, rate_percent: 12 },
     { level: 'gold', min_qualified_invitees: 30, rate_percent: 15 },
   ],
-  rewards: [
-    { id: 1, name: 'Reward 1', required_qualified_invitees: 1, reward_type: 'balance', balance_value: 10, claimed: true, claimable: false, code: 'FIXTURE-REWARD' },
-    { id: 2, name: 'Reward 2', required_qualified_invitees: 10, reward_type: 'subscription', group_name: 'Gemini Pro', validity_days: 30, claimed: false, claimable: true },
-    { id: 3, name: 'Reward 3', required_qualified_invitees: 30, reward_type: 'balance', balance_value: 50, claimed: false, claimable: false, remaining_invitees: 18 },
-  ],
   invitees: [
     { user_id: 2, email: 'inv***@example.invalid', qualified: true, created_at: '2026-12-21T01:00:00Z' },
     { user_id: 3, email: `abc***@${'long-domain-'.repeat(4)}example.invalid`, qualified: false, created_at: '2026-12-21T01:00:00Z' },
   ],
-  server_time: new Date().toISOString(), rewards_expires_at: new Date(Date.now() + 3 * 86400000).toISOString(),
 }
 
 // This entry never forwards application requests to the local backend or an upstream.
@@ -67,9 +61,6 @@ apiClient.defaults.adapter = async config => {
     user.balance += amount
     detail.aff_quota = 0
     data = { transferred_quota: amount, balance: user.balance }
-  } else if (path === '/user/aff/rewards/2/claim') {
-    Object.assign(detail.rewards[1]!, { claimed: true, claimable: false, code: 'FIXTURE-CLAIM' })
-    data = { rule_id: 2, redeem_code_id: 2, code: 'FIXTURE-CLAIM', claimed_at: new Date().toISOString() }
   } else throw new Error('Unsupported synthetic preview request')
   return { config, status: 200, statusText: 'OK', headers: {}, data: { code: 0, data } }
 }

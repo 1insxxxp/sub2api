@@ -161,129 +161,22 @@ func TestAffiliateService_TierStrictConfigErrorPropagates(t *testing.T) {
 	require.ErrorIs(t, err, wantErr)
 }
 
-func TestAffiliateService_ClaimRewardCreatesSubscriptionRedeemCode(t *testing.T) {
-	groupID := int64(9)
-	repo := &affiliateTierServiceRepoStub{
-		qualifiedCount: 3,
-		rewardRules: []AffiliateRewardRule{{
-			ID:                        7,
-			Name:                      "3 人首充奖励",
-			Enabled:                   true,
-			RequiredQualifiedInvitees: 3,
-			RewardType:                AffiliateRewardTypeSubscription,
-			GroupID:                   &groupID,
-			ValidityDays:              30,
-			RedeemExpiresInDays:       14,
-		}},
-	}
-	svc := NewAffiliateService(repo, NewSettingService(newAffiliateTierServiceSettingRepo(), nil), nil, nil)
-
-	result, err := svc.ClaimAffiliateReward(context.Background(), 42, 7)
-
-	require.NoError(t, err)
-	require.Equal(t, int64(7), result.RuleID)
-	require.Equal(t, "REWARD-CODE-1", result.Code)
-	require.Len(t, repo.createdRewardCodes, 1)
-	require.Equal(t, RedeemTypeSubscription, repo.createdRewardCodes[0].Type)
-	require.Equal(t, groupID, *repo.createdRewardCodes[0].GroupID)
-	require.Equal(t, 30, repo.createdRewardCodes[0].ValidityDays)
-	require.Equal(t, int64(7), repo.createdRewardClaims[0].RuleID)
-	require.Equal(t, 3, repo.createdRewardClaims[0].QualifiedInviteeCountSnapshot)
-}
-
-func TestAffiliateService_ClaimRewardRejectsBeforeThreshold(t *testing.T) {
-	repo := &affiliateTierServiceRepoStub{
-		qualifiedCount: 2,
-		rewardRules: []AffiliateRewardRule{{
-			ID:                        7,
-			Name:                      "3 人首充奖励",
-			Enabled:                   true,
-			RequiredQualifiedInvitees: 3,
-			RewardType:                AffiliateRewardTypeBalance,
-			BalanceValue:              10,
-		}},
-	}
-	svc := NewAffiliateService(repo, NewSettingService(newAffiliateTierServiceSettingRepo(), nil), nil, nil)
-
-	_, err := svc.ClaimAffiliateReward(context.Background(), 42, 7)
-
-	require.ErrorIs(t, err, ErrAffiliateRewardNotQualified)
-	require.Empty(t, repo.createdRewardCodes)
-	require.Empty(t, repo.createdRewardClaims)
-}
-
-func TestAffiliateService_RewardDeadline(t *testing.T) {
-	for _, tc := range []struct {
-		name, deadline string
-		expectError    bool
-	}{
-		{"expired", time.Now().Add(-time.Hour).Format(time.RFC3339), true},
-		{"future", time.Now().Add(time.Hour).Format(time.RFC3339), false},
-		{"unlimited", "", false},
-		{"invalid", "invalid", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := &affiliateTierServiceRepoStub{
-				qualifiedCount: 3,
-				rewardRules: []AffiliateRewardRule{{ID: 7, Name: "bonus", Enabled: true,
-					RequiredQualifiedInvitees: 3, RewardType: AffiliateRewardTypeBalance, BalanceValue: 10}},
-			}
-			settings := newAffiliateTierServiceSettingRepo()
-			settings.values[SettingKeyAffiliateRewardsExpiresAt] = tc.deadline
-			svc := NewAffiliateService(repo, NewSettingService(settings, nil), nil, nil)
-			_, err := svc.ClaimAffiliateReward(context.Background(), 42, 7)
-			if tc.expectError {
-				require.Error(t, err)
-				require.Empty(t, repo.createdRewardCodes)
-			} else {
-				require.NoError(t, err)
-				require.Len(t, repo.createdRewardCodes, 1)
-			}
-			if tc.name == "expired" {
-				require.ErrorIs(t, err, ErrAffiliateRewardExpired)
-				deadline, err := svc.affiliateRewardsDeadline(context.Background())
-				require.NoError(t, err)
-				progress, err := svc.buildAffiliateRewardProgress(context.Background(), 42, 3, deadline)
-				require.NoError(t, err)
-				require.Empty(t, progress)
-			}
-			detail, err := svc.GetAffiliateDetail(context.Background(), 42)
-			if tc.name == "invalid" {
-				require.Error(t, err)
-				return
-			}
-			require.NoError(t, err)
-			require.WithinDuration(t, time.Now(), detail.ServerTime, time.Second)
-			if tc.deadline == "" {
-				require.Nil(t, detail.RewardsExpiresAt)
-			} else {
-				require.Equal(t, tc.deadline, detail.RewardsExpiresAt.Format(time.RFC3339))
-			}
-			if tc.name == "expired" {
-				require.Empty(t, detail.Rewards)
-			} else {
-				require.Len(t, detail.Rewards, 1)
-			}
-		})
-	}
-}
-
-func TestSettingService_AffiliateRewardsDeadlineDefaultsWhenUnset(t *testing.T) {
-	settings := NewSettingService(newAffiliateTierServiceSettingRepo(), nil)
-	deadline, err := settings.GetAffiliateRewardsExpiresAt(context.Background())
-	require.NoError(t, err)
-	require.NotNil(t, deadline)
-	require.Equal(t, "2026-12-31T16:00:00Z", deadline.UTC().Format(time.RFC3339))
-}
-
-func TestAffiliateService_RewardDeadlineReadFailureBlocksClaim(t *testing.T) {
+func TestAffiliateService_DetailIgnoresRetiredMilestones(t *testing.T) {
 	settings := newAffiliateTierServiceSettingRepo()
-	settings.getValueErr = errors.New("settings unavailable")
-	repo := &affiliateTierServiceRepoStub{}
+	settings.values["affiliate_rewards_expires_at"] = "invalid"
+	repo := &affiliateTierServiceRepoStub{qualifiedCount: 3}
 	svc := NewAffiliateService(repo, NewSettingService(settings, nil), nil, nil)
-	_, err := svc.ClaimAffiliateReward(context.Background(), 42, 7)
-	require.ErrorIs(t, err, settings.getValueErr)
-	require.Empty(t, repo.createdRewardCodes)
+
+	detail, err := svc.GetAffiliateDetail(context.Background(), 42)
+	require.NoError(t, err)
+	require.Equal(t, 3, detail.QualifiedInviteeCount)
+	require.Equal(t, AffiliateTierBronze, detail.AutomaticLevel)
+	body, err := json.Marshal(detail)
+	require.NoError(t, err)
+	var fields map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(body, &fields))
+	require.NotContains(t, fields, "rewards")
+	require.NotContains(t, fields, "rewards_expires_at")
 }
 
 func TestAffiliateService_QualificationReconcileMarkerClearsOnlyAfterSuccess(t *testing.T) {
@@ -1003,10 +896,6 @@ type affiliateTierServiceRepoStub struct {
 	reconcileInvitersCalls   int
 	reconcileInviter         func(threshold float64)
 	reconcileInvitees        func(userIDs []int64, threshold float64)
-	rewardRules              []AffiliateRewardRule
-	rewardClaims             []AffiliateRewardClaim
-	createdRewardCodes       []RedeemCode
-	createdRewardClaims      []AffiliateRewardClaim
 	affiliateCodeSummary     *AffiliateSummary
 	affiliateCodeLookupErr   error
 	affiliateCodeLookupCalls int
@@ -1213,74 +1102,6 @@ func (r *affiliateTierServiceRepoStub) ReconcileInvitees(_ context.Context, user
 	return nil
 }
 
-func (r *affiliateTierServiceRepoStub) ListAffiliateRewardRules(_ context.Context, includeDisabled bool) ([]AffiliateRewardRule, error) {
-	rules := make([]AffiliateRewardRule, 0, len(r.rewardRules))
-	for _, rule := range r.rewardRules {
-		if !includeDisabled && !rule.Enabled {
-			continue
-		}
-		rules = append(rules, rule)
-	}
-	return rules, nil
-}
-
-func (r *affiliateTierServiceRepoStub) GetAffiliateRewardRule(_ context.Context, ruleID int64) (*AffiliateRewardRule, error) {
-	for _, rule := range r.rewardRules {
-		if rule.ID == ruleID {
-			cloned := rule
-			return &cloned, nil
-		}
-	}
-	return nil, ErrAffiliateRewardNotFound
-}
-
-func (r *affiliateTierServiceRepoStub) SaveAffiliateRewardRule(_ context.Context, rule AffiliateRewardRule) (*AffiliateRewardRule, error) {
-	r.rewardRules = append(r.rewardRules, rule)
-	return &rule, nil
-}
-
-func (r *affiliateTierServiceRepoStub) DeleteAffiliateRewardRule(_ context.Context, ruleID int64) error {
-	for i, rule := range r.rewardRules {
-		if rule.ID == ruleID {
-			r.rewardRules = append(r.rewardRules[:i], r.rewardRules[i+1:]...)
-			return nil
-		}
-	}
-	return ErrAffiliateRewardNotFound
-}
-
-func (r *affiliateTierServiceRepoStub) ListAffiliateRewardClaims(_ context.Context, userID int64) ([]AffiliateRewardClaim, error) {
-	claims := make([]AffiliateRewardClaim, 0, len(r.rewardClaims))
-	for _, claim := range r.rewardClaims {
-		if claim.UserID == userID {
-			claims = append(claims, claim)
-		}
-	}
-	return claims, nil
-}
-
-func (r *affiliateTierServiceRepoStub) CreateAffiliateRewardClaimWithCode(_ context.Context, userID int64, rule AffiliateRewardRule, code RedeemCode, qualifiedInviteeCount int) (*AffiliateRewardClaim, error) {
-	for _, claim := range r.createdRewardClaims {
-		if claim.UserID == userID && claim.RuleID == rule.ID {
-			return nil, ErrAffiliateRewardAlreadyClaimed
-		}
-	}
-	code.ID = int64(len(r.createdRewardCodes) + 1)
-	code.Code = "REWARD-CODE-" + strconv.Itoa(len(r.createdRewardCodes)+1)
-	r.createdRewardCodes = append(r.createdRewardCodes, code)
-	claim := AffiliateRewardClaim{
-		ID:                            int64(len(r.createdRewardClaims) + 1),
-		UserID:                        userID,
-		RuleID:                        rule.ID,
-		RedeemCodeID:                  code.ID,
-		Code:                          code.Code,
-		QualifiedInviteeCountSnapshot: qualifiedInviteeCount,
-		ClaimedAt:                     time.Now(),
-	}
-	r.createdRewardClaims = append(r.createdRewardClaims, claim)
-	return &claim, nil
-}
-
 func (r *affiliateTierServiceRepoStub) reconcileCallCount() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -1298,7 +1119,6 @@ type affiliateTierServiceSettingRepo struct {
 	mu             sync.Mutex
 	values         map[string]string
 	getMultipleErr error
-	getValueErr    error
 	setErr         error
 	beforeSet      func(key, value string)
 }
@@ -1334,9 +1154,6 @@ func (r *affiliateTierServiceSettingRepo) GetMultiple(_ context.Context, keys []
 func (r *affiliateTierServiceSettingRepo) GetValue(_ context.Context, key string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.getValueErr != nil {
-		return "", r.getValueErr
-	}
 	value, ok := r.values[key]
 	if !ok {
 		return "", ErrSettingNotFound

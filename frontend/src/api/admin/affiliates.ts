@@ -6,7 +6,6 @@
 
 import { apiClient } from '../client'
 import type {
-  AffiliateRewardRule,
   AffiliateTierProgress,
   PaginatedResponse,
 } from '@/types'
@@ -181,11 +180,6 @@ export interface SimpleUser {
   username: string
 }
 
-export type SaveAffiliateRewardRuleRequest = Omit<
-  AffiliateRewardRule,
-  'id' | 'created_at' | 'updated_at'
->
-
 export async function listUsers(
   params: ListAffiliateUsersParams = {},
 ): Promise<PaginatedResponse<AffiliateAdminEntry>> {
@@ -309,41 +303,6 @@ export async function getUserOverview(
   return data
 }
 
-export async function listRewardRules(): Promise<AffiliateRewardRule[]> {
-  const { data } = await apiClient.get<AffiliateRewardRule[]>(
-    '/admin/affiliates/rewards',
-  )
-  return data
-}
-
-export async function createRewardRule(
-  payload: SaveAffiliateRewardRuleRequest,
-): Promise<AffiliateRewardRule> {
-  const { data } = await apiClient.post<AffiliateRewardRule>(
-    '/admin/affiliates/rewards',
-    payload,
-  )
-  return data
-}
-
-export async function updateRewardRule(
-  ruleId: number,
-  payload: SaveAffiliateRewardRuleRequest,
-): Promise<AffiliateRewardRule> {
-  const { data } = await apiClient.put<AffiliateRewardRule>(
-    `/admin/affiliates/rewards/${ruleId}`,
-    payload,
-  )
-  return data
-}
-
-export async function deleteRewardRule(ruleId: number): Promise<{ id: number }> {
-  const { data } = await apiClient.delete<{ id: number }>(
-    `/admin/affiliates/rewards/${ruleId}`,
-  )
-  return data
-}
-
 /**
  * Records an offline withdrawal. `idempotencyKey` identifies one registration:
  * a retry with the same key deducts nothing and returns the first result, with
@@ -377,10 +336,6 @@ export const affiliatesAPI = {
   listRebateRecords,
   listTransferRecords,
   getUserOverview,
-  listRewardRules,
-  createRewardRule,
-  updateRewardRule,
-  deleteRewardRule,
   withdrawUserQuota,
 }
 
