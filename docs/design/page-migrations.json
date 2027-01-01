@@ -3489,7 +3489,7 @@
       "regions": [
         "搜索、筛选展开、创建和刷新操作区",
         "五类筛选按选项规模使用可搜索组合框或紧凑单选，保留平台图标和筛选事件契约",
-        "PC高密度列表及长账号名",
+        "PC高密度列表及长账号名，批量选择容器内由表格负责双向滚动，表头和分页可见",
         "1024px以下H5记录、选择、余额和详情层级",
         "固定操作列菜单、统计弹窗指标、趋势与关闭回焦"
       ],
@@ -3510,6 +3510,7 @@
         "frontend/src/components/admin/account/__tests__/AccountStatsModal.spec.ts",
         "frontend/src/components/admin/account/__tests__/GroupClientModelsDialog.spec.ts",
         "frontend/passion-preview/check_admin_dialogs.py",
+        "frontend/passion-preview/check_account_menu.py",
         "frontend/passion-preview/check_admin.py"
       ]
     },

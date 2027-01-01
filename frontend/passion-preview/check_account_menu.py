@@ -5,8 +5,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
-from check_admin import ADMIN, mock_api
-from check_operations import MOCKS
+from check_admin import ACCOUNTS, ADMIN, mock_api
+from check_operations import MOCKS, paged
 from check_public import intercept
 
 
@@ -19,6 +19,9 @@ def check(browser, args, width, theme):
                               has_touch=width < 1024, locale='zh-CN', service_workers='block',
                               reduced_motion='reduce' if theme == 'light' else 'no-preference')
     errors = []
+    accounts = ACCOUNTS.copy()
+    if width >= 1024:
+        accounts.extend(dict(ACCOUNTS[-1], id=i) for i in range(len(accounts) + 1, 21))
 
     def respond(route):
         req, url = route.request, urlsplit(route.request.url)
@@ -28,6 +31,8 @@ def check(browser, args, width, theme):
         if req.method != 'GET' and not (req.method == 'POST' and path in READ_POSTS):
             errors.append((req.method, path))
             return route.abort()
+        if url.path == '/api/v1/admin/accounts':
+            return route.fulfill(json=dict(code=0, data=paged(*accounts)))
         if url.path.startswith('/api/'):
             return mock_api(route, args.port)
         if req.resource_type == 'document':
@@ -46,7 +51,19 @@ def check(browser, args, width, theme):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(f'http://127.0.0.1:{args.port}/admin/accounts')
     rows = page.locator('[data-mobile-table-row]' if width < 1024 else 'tbody tr[data-row-id]')
-    expect(rows).to_have_count(3, timeout=15000)
+    expect(rows).to_have_count(len(accounts), timeout=15000)
+    if width >= 1024:
+        # scrollIntoView can scroll an overflow:hidden ancestor. Use the wheel to catch clipped rows.
+        scroller = page.locator('.accounts-admin-page .table-wrapper')
+        page.mouse.move(width * 0.6, page.viewport_size['height'] * 0.7)
+        distance = scroller.evaluate('el => el.scrollHeight')
+        page.mouse.wheel(0, distance)
+        expect(rows.last).to_be_in_viewport()
+        expect(page.locator('.admin-pagination-surface')).to_be_in_viewport()
+        expect(scroller.locator('thead')).to_be_in_viewport()
+        page.mouse.wheel(0, -distance)
+        expect(scroller).to_have_js_property('scrollTop', 0)
+        expect(rows.first).to_be_in_viewport()
     opener = rows.last.get_by_role('button', name='更多', exact=True)
     menu = page.get_by_role('menu', name='更多', exact=True)
     choices = menu.get_by_role('menuitem')

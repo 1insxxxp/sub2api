@@ -82,7 +82,8 @@ onUnmounted(() => {
 }
 
 @media (min-width: 1024px) {
-  /* Let the inner table wrapper own scrolling, even through PDataTable's region. */
+  /* Accounts and proxies wrap the table for swipe selection. Keep scrolling on .table-wrapper. */
+  .table-scroll-container > :deep(* > .p-data-table),
   .table-scroll-container > :deep(.p-data-table) {
     display: flex;
     flex: 1;
